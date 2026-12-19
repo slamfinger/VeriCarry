@@ -2281,6 +2281,9 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
         var completedText = ""
         var toolCalls: [ToolCall] = []
         let filter = StreamTokenFilter(disableThinking: thinkingDisabled)
+        // The model's leading "..." stub before a tool call is its own text,
+        // not an answer: drop it before it reaches the client or the ledger.
+        let placeholderFilter = AnswerPlaceholderFilter()
         var tokensPerSecond: Double?
         var promptTokens: Int?
         var generationTokens: Int?
@@ -2305,6 +2308,11 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
         var rawEventCount = 0
         var rawChunkBytes = 0
         var emittedChunkBytes = 0
+        func emitAnswer(_ chunk: String) {
+            emittedChunkBytes += chunk.utf8.count
+            completedText.append(chunk)
+            onChunk(chunk)
+        }
         // T‑1 is the engine's only witness of termination. The vendor
         // provides it only in info events; absence of the event means
         // absence of evidence—must not assume natural end, otherwise a
@@ -2388,9 +2396,7 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
                 rawChunkBytes += text.utf8.count
                 ttft = ttft ?? Date().timeIntervalSince(streamStart)
                 filter.feed(text) { chunk in
-                    emittedChunkBytes += chunk.utf8.count
-                    completedText.append(chunk)
-                    onChunk(chunk)
+                    placeholderFilter.feed(chunk, onChunk: emitAnswer)
                 }
             case .toolCall(let call):
                 emitToolCall(
@@ -2454,9 +2460,9 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
         }
 
         filter.flush { chunk in
-            completedText.append(chunk)
-            onChunk(chunk)
+            placeholderFilter.feed(chunk, onChunk: emitAnswer)
         }
+        placeholderFilter.flush(onChunk: emitAnswer)
 
         return GenerationStreamOutcome(
             ttft: ttft,
