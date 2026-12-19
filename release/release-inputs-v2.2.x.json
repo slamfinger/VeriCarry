@@ -1341,6 +1341,22 @@
       "output": "VeriCarry/App/MultiFormatCollection.swift"
     },
     {
+      "path": "VeriCarry/App/Settings+CloudAPI.swift",
+      "output": "VeriCarry/App/Settings+CloudAPI.swift"
+    },
+    {
+      "path": "VeriCarry/App/Settings+InformationSpace.swift",
+      "output": "VeriCarry/App/Settings+InformationSpace.swift"
+    },
+    {
+      "path": "VeriCarry/App/Settings+ModelCatalog.swift",
+      "output": "VeriCarry/App/Settings+ModelCatalog.swift"
+    },
+    {
+      "path": "VeriCarry/App/Settings+Rooms.swift",
+      "output": "VeriCarry/App/Settings+Rooms.swift"
+    },
+    {
       "path": "VeriCarry/App/Settings.swift",
       "output": "VeriCarry/App/Settings.swift"
     },
@@ -1869,6 +1885,10 @@
       "output": "VeriCarry/Protocol/Wire/TurnDigestRendering.swift"
     },
     {
+      "path": "VeriCarry/System/BackendConfig+Llama.swift",
+      "output": "VeriCarry/System/BackendConfig+Llama.swift"
+    },
+    {
       "path": "VeriCarry/System/BackendConfig.swift",
       "output": "VeriCarry/System/BackendConfig.swift"
     },
@@ -1911,6 +1931,10 @@
     {
       "path": "VeriCarry/System/ProcessTermination.swift",
       "output": "VeriCarry/System/ProcessTermination.swift"
+    },
+    {
+      "path": "VeriCarry/System/Service+ModelCatalog.swift",
+      "output": "VeriCarry/System/Service+ModelCatalog.swift"
     },
     {
       "path": "VeriCarry/System/Service.swift",

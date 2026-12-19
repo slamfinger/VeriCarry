@@ -2,9 +2,9 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `46d8875f`（2026-12-19 现树）。
+**快照**：`main` @ `db176d0b`（2026-12-19 现树）。
 
-**口径**：产品源码 302 个 Swift 文件 / 110,512 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 308 个 Swift 文件 / 110,541 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
@@ -318,7 +318,7 @@
 - **NativeMLXObservation.swift**（193）— MLX 观测（observation 结构）。
 - **SlotProgressMonitor.swift**（568）— 槽位进度监视。
 
-## VeriCarry/App（17 文件 / 7,569 行）— macOS UI 壳
+## VeriCarry/App（21 文件 / 7,591 行）— macOS UI 壳
 
 - **BackendSelection.swift**（17）— 后端选择小件。
 - **BootstrapRunner.swift**（70）— 启动引导跑器（loadLegacyGraph 用 lstat 区分 ENOENT 与 I/O 错）。
@@ -330,7 +330,11 @@
 - **FirstRunWizard.swift**（479）— 首启向导（不自动弹面板、alreadyInstalled 自动收尾）。
 - **MenuApp.swift**（344）— 菜单栏 App 入口（NSApplication 装配）。
 - **MultiFormatCollection.swift**（295）— 多格式采集入口（codex- 前缀剥离等）。
-- **Settings.swift**（1,629）— 设置界面（~29 @State；contractBox/informationSpaceBox 分节）。
+- **Settings+CloudAPI.swift**（126）— 云端上游表单：读取已有声明进入编辑、复位/保存（Key 入 Keychain 并启用）、探测标签、删除声明与 Key。
+- **Settings+InformationSpace.swift**（355）— 信息空间页：合约框（只读全文＋自定义追加）、缺口行、回填修复运行与收尾、归属重试行。
+- **Settings+ModelCatalog.swift**（172）— 模型目录：模型/引擎列表、引擎参数编辑器（按参数显示）、草稿配置加载与保存、权重根目录选择。
+- **Settings+Rooms.swift**（535）— 房间与工作根目录：根目录增删、房间新建/改名/合并/删除与接手、目录采集回执与归属。
+- **Settings.swift**（463）— 设置界面主件（约 30 项 @State；三页 body、设置/版本页、统一命令控制台与小组件；房间/信息空间/云端/模型目录已按领域拆到 `Settings+*.swift`）。
 - **SettingsStatusViews.swift**（111）— 只读状态视图（D7：版本脚注/缺口计数/ownership-retry 三段逐字提取）。
 - **StatusBarCoordinator.swift**（310）— 状态栏协调（菜单装配、processLaunchStartedAt 采样）。
 - **TopicSemanticCoordinator.swift**（164）— 摘要落库后给这一轮打标、必要时开新 genesis 段；不写归属。
@@ -348,8 +352,9 @@
 - **PortableHost.swift**（469）— 非 Apple 宿主：socket 监听＋可选平台 TLS＋可选 llama.cpp 子进程＋云端模型；读取 config.json 的便携键，无路由或无引擎即拒绝。
 - **PortableLocalEngine.swift**（72）— 无头宿主的 llama.cpp 子进程：loopback、单模型单槽；不做孤进程清扫与健康重启（归 App 壳）。
 
-## VeriCarry/System（12 文件 / 4,655 行）— 系统集成、进程与端口共用层
+## VeriCarry/System（14 文件 / 4,662 行）— 系统集成、进程与端口共用层
 
+- **BackendConfig+Llama.swift**（115）— llama.cpp 启动参数构建：chat template/jinja、投机采样、flash-attn、mmproj、采样参数与 shell 查找链。
 - **BackendConfig.swift**（60）— 本地引擎启动配置（可移植）：可执行文件四级解析（custom/shell/managed bin）＋解析来源，供 `ProcessRuntime` 与引擎身份账本使用。
 - **Detector.swift**（340）— 探测器。
 - **EngineIdentityLedger.swift**（295）— 引擎身份账本（只记不判；probeVersion 单探测；append 无 O_APPEND 为已知 P3）。
@@ -361,7 +366,8 @@
 - **ProcessInspection.swift**（174）— 进程表读取（`ps` / Windows 快照）与端口归属查询。
 - **ProcessRunner.swift**（78）— 进程小件（仅 env/hfEndpoint 存活）。
 - **ProcessTermination.swift**（126）— 单进程与进程树终止共用层（含 Linux 僵尸态判定）。
-- **Service.swift**（1,195）— macOS 装配壳（启动路径/端口/清理）；宿主接缝已移到 RuntimeHost.swift。
+- **Service+ModelCatalog.swift**（99）— 模型目录投影：根目录重扫、`/v1/models` 列表刷新、顶层选择加载、按模型编辑/保存参数草稿。
+- **Service.swift**（988）— macOS 装配壳（启动路径/端口/清理）；模型目录已拆到 `Service+ModelCatalog.swift`，llama.cpp 参数构建在 `BackendConfig+Llama.swift`；宿主接缝已移到 RuntimeHost.swift。
 
 ## VeriCarry/Model（11 文件 / 3,502 行）— 模型身份、目录发现、配置与类型
 

@@ -1,7 +1,7 @@
 # VeriCarry 代码骨架入口（CODE_MAP）
 
-**快照**：`main` @ `46d8875f`，2026-12-19 现树。
-**范围**：产品源码 302 个 Swift 文件 / 110,512 行（排除测试、`tools/` 与 `Package.swift`）。
+**快照**：`main` @ `db176d0b`，2026-12-19 现树。
+**范围**：产品源码 308 个 Swift 文件 / 110,541 行（排除测试、`tools/` 与 `Package.swift`）。
 **用法**：先读本页建立模块与入口地图，再按任务进入 [逐文件字典](FILES.md)。
 **边界**：本页是导航，不替代源码与测试；行为以当前源码为准。
 **移植**：Windows / Linux 的目标与缺口见 [PORTABILITY.md](PORTABILITY.md)。
@@ -30,13 +30,13 @@
 | VeriCarry/Inference/Policy | 9 | 2,855 | 门、预算、治理与宿主接缝 |
 | VeriCarry/Inference/Host | 1 | 220 | 无模型的 ES/IS 宿主 |
 | VeriCarry/Inference/Observe | 3 | 845 | 执行状态投影与进度观测 |
-| VeriCarry/App | 17 | 7,569 | macOS UI 壳 |
+| VeriCarry/App | 21 | 7,591 | macOS UI 壳 |
 | VeriCarry/Headless | 7 | 1,888 | 无头宿主与安装/采集入口（产品引导、便携宿主与 LOCALB 管理） |
-| VeriCarry/System | 12 | 4,655 | 系统集成、进程与端口共用层 |
+| VeriCarry/System | 14 | 4,662 | 系统集成、进程与端口共用层 |
 | VeriCarry/Model | 11 | 3,502 | 模型身份、目录发现、配置与类型 |
 | VeriCarry/Lifecycle | 2 | 1,276 | 运行时生命周期 |
 | VeriCarry/Observability | 3 | 484 | 运行状态与 trace |
-| **合计** | **302** | **110,512** | |
+| **合计** | **308** | **110,541** | |
 
 ## 2. 模块依赖
 
@@ -71,8 +71,8 @@ ES/IS 核心文件公共前缀：`Packages/VeriCarryRuntime/Sources/VeriCarryRun
 
 | 任务 | 入口 | 继续读 |
 |---|---|---|
-| App 启动 | `VeriCarry/App/MenuApp.swift`（344） | `StatusBarCoordinator.swift`（310）→ `VeriCarry/System/Service.swift`（1,192） |
-| 服务宿主 | `VeriCarry/System/Service.swift`（1,192） | `VeriCarry/Inference/Host/InfoSpaceRuntime.swift`（220，无模型）或 `Engine/NativeMLX.swift`（3,662）/ `ManagedGGUFRuntime.swift`（315） |
+| App 启动 | `VeriCarry/App/MenuApp.swift`（344） | `StatusBarCoordinator.swift`（310）→ `VeriCarry/System/Service.swift`（988） |
+| 服务宿主 | `VeriCarry/System/Service.swift`（988，模型目录 `Service+ModelCatalog.swift` 99 / llama.cpp 参数 `BackendConfig+Llama.swift` 115） | `VeriCarry/Inference/Host/InfoSpaceRuntime.swift`（220，无模型）或 `Engine/NativeMLX.swift`（3,662）/ `ManagedGGUFRuntime.swift`（315） |
 | HTTP | `VeriCarry/Protocol/Transport/HTTPServer.swift`（2,082，连接上下文 `HTTPServerConnectionContext.swift` 571 / LOCALB 授权 `HTTPServerLOCBAuthorization.swift` 359 / SSE `HTTPServerSSE.swift` 224 / 解析 `HTTPServerParsing.swift` 426 / 参数提取 `HTTPServerParamExtract.swift` 285 / 响应助手 `HTTPServerResponseHelpers.swift` 261） | `Wire/HTTPServerTools.swift`（267，子件 350 / 467 / 320 / 561 / 206 / 296）/ `HTTPServerChat.swift`（204，子件 1,170 / 945 / 736 / 1,086）/ `HTTPServerCompletions.swift`（792）/ `HTTPServerResponses.swift`（191，流式 1,015 / 非流式 607）/ `HTTPServerMgmt.swift`（442，子件 646 / 146 / 347 / 148 / 195） |
 | off-Apple 宿主 | `Packages/VeriCarryServerEntry/Sources/VeriCarryServerEntry/VeriCarryServerMain.swift`（135） | `VeriCarry/Headless/PortableHost.swift`（469）→ `PortableLocalEngine.swift`（72）/ `SocketTransport.swift`（281）/ `PlatformTLS.swift`（435） |
 | 无头中继 | `Packages/VeriCarryHeadless/Sources/VeriCarryHeadless/HeadlessRunner.swift`（20） | `LoopbackHTTPServer.swift`（188）→ `OpenAIRelay.swift`（131） |
@@ -111,6 +111,6 @@ ES/IS 核心文件公共前缀：`Packages/VeriCarryRuntime/Sources/VeriCarryRun
 
 ## 6. 更新
 
-本页与 [逐文件字典](FILES.md) 随 `main` @ `46d8875f`（2026-12-19）现树重算（302 文件 / 110,512 行；`generateUsingChatSession` 完成五个阶段提取（admission / acquisition / stream consumer / cancelled & completed finalization），主函数 1,046 → 334 行，行为不变）。
+本页与 [逐文件字典](FILES.md) 随 `main` @ `db176d0b`（2026-12-19）现树重算（308 文件 / 110,541 行；`Service.swift` 拆出 llama.cpp 参数构建与模型目录、`Settings.swift` 按领域拆成四个扩展文件，均原样搬移、行为不变）。
 计数口径：`git ls-files` 中 `VeriCarry/` 与 `Packages/*/Sources/` 下的产品 Swift 文件，排除 `*Tests*`、`tools/` 与所有 `Package.swift`；
 行数按 `wc -l`；`VeriCarryTests/` 不计入。代码变动后同步重算模块计数并重新生成 FILES.md，不要只改单条数字。
