@@ -93,6 +93,25 @@ enum TurnDigestRendering {
             || text.hasPrefix("[元素摘要") || text.hasPrefix("[leg v")
     }
 
+    /// Text an assistant/tool element carries after this layer's element fold.
+    ///
+    /// One rule, two callers: the renderer applies it to the client's echo on
+    /// every request, and the engine commit applies it to the assistant reply
+    /// it just produced. The fold is a pure function of the element text, so
+    /// both sides land on the same bytes; storing the raw reply while the next
+    /// request renders its digest made the two disagree at that index, which
+    /// failed the continuity prefix gate and forced a full cold prefill
+    /// (measured 2026-12-19 23:56:37, index 21: stored 335 chars, incoming
+    /// digest 272 chars → `reuseMiss prefix=false`, 18,628-token cold prefill).
+    static func foldedElementText(
+        role: String, text: String, op: MechanicalDigest.Operation = .unknown
+    ) -> String {
+        guard !text.isEmpty, !carriesDigest(text) else { return text }
+        let computed = TurnDigestText.elementDigest(role: role, text: text, op: op)
+        guard !computed.isEmpty, computed != text else { return text }
+        return computed
+    }
+
     /// Rewrites `tool_calls[].function.arguments` in place. Ids, names, types and
     /// positions stay; only the argument text shrinks, exactly like content.
     static func substitutingToolArgs(

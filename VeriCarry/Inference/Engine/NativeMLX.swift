@@ -2707,13 +2707,20 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
                 "\(toolChoice.wireName) violated the tool-choice contract")
         }
 
+        // The transcript ledger stores the reply in the same rendered form the
+        // next request's element fold will produce from the client's echo. A
+        // raw reply stored here and folded to `[元素摘要…]` on the next request
+        // is a false prefix fork at this exact index (reuseMiss prefix=false,
+        // full cold prefill). Same pure rule, both sides.
+        let committedText = TurnDigestRendering.foldedElementText(
+            role: "assistant", text: completedText)
         let assistant = Chat.Message.assistant(
-            completedText,
+            committedText,
             toolCalls: toolCalls.isEmpty ? nil : toolCalls
         )
         let completedHistory = incoming + [assistant]
         let completedHistoryJSON = messages + [
-            Self.assistantToJSON(content: completedText, toolCalls: toolCalls)
+            Self.assistantToJSON(content: committedText, toolCalls: toolCalls)
         ]
         state.withLock { state in
             if let current = state.sessions[mapKey], current === managed {
