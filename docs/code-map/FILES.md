@@ -2,9 +2,9 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `e1c45ecd`（2026-12-19 现树）。
+**快照**：`main` @ `4175ef6e`（2026-12-19 现树）。
 
-**口径**：产品源码 302 个 Swift 文件 / 110,073 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 302 个 Swift 文件 / 110,193 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
@@ -205,7 +205,7 @@
 - **SocketTransport.swift**（281）— 无 Network 的 socket 传输：`SocketWireListener` / `SocketWireConnection`，loopback 明文或非 Apple 平台 OpenSSL TLS。
 - **WireTransport.swift**（59）— `WireConnection` / `WireListener` 协议与状态枚举：传输层对 `HTTPServer` 暴露的唯一接缝。
 
-## VeriCarry/Protocol/Wire（43 文件 / 16,590 行）— 四个 wire 面＋管理面
+## VeriCarry/Protocol/Wire（43 文件 / 16,710 行）— 四个 wire 面＋管理面
 
 - **AnthropicMessagesStream.swift**（190）— 把本地答案写成 Anthropic Messages SSE 词表。
 - **ChatInfoRules.swift**（198）— 纯 Chat 信息规则：助手回显、主问题提取、会话转写/结算声明分类、工具续接判断与 owner 根的 `root_id(s)` 校验；无 HTTP/DB 依赖。
@@ -215,7 +215,7 @@
 - **HTTPServerAnthropic.swift**（358）— Anthropic Messages 入口面（/v1/messages）。
 - **HTTPServerBranchRoutes.swift**（195）— 分支路由：/v1/branches 的 fork / delete / list。
 - **HTTPServerChat.swift**（204）— Chat 调度入口与共享小件（Reasoning 暴露、身份 helper、失败面）；信息轮/流式/非流式/复用/Digest 渲染已拆到独立文件。
-- **HTTPServerChatInfo.swift**（1,050）— Chat 信息轮编排：ES demand → IS 检索 → 结算/复用；含 turn eligibility、契约 relay、IS 块挂载/冻结回放（`injectingContextBlock`）、降级包装（prepareInfoTurnDegrading）与 terminal 处理。
+- **HTTPServerChatInfo.swift**（1,170）— Chat 信息轮编排：分类+早期门（side-call / eligibility / 无问题续接）后分三阶段助手——`resolveInformationContext`（检索+冻结）、`adoptInformationTurn`（落轮/身份绑定）、`renderInformationTurn`（契约注入+Digest 替换）；含 turn eligibility、契约 relay、IS 块挂载/冻结回放（`injectingContextBlock`）、降级包装（prepareInfoTurnDegrading）与 terminal 处理。
 - **HTTPServerChatNonStreaming.swift**（945）— Chat Completions 非流式端点：参数解析、keepalive、错误面与终端记账。
 - **HTTPServerChatStreaming.swift**（736）— Chat Completions 流式端点与 cloud relay 分派：SSE 事件、取消与 terminal 语义。
 - **HTTPServerChatTools.swift**（206）— IS/ES 工具分件：chat_round / chat_correct 工具入口与 provider 提示。
