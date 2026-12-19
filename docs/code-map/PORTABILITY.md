@@ -1,6 +1,6 @@
 # 移植地图：Windows / Linux
 
-**快照**：2026-12-19 现树（`main` @ `2363ecf9`）。
+**快照**：2026-12-19 现树（`main` @ `763092d1`）。
 **用途**：回答"要在 Windows 或 Linux 上跑 VeriCarry，得动哪里"。本页只写现状与缺口，不写计划。
 
 ## 1. 判定口径
@@ -50,7 +50,7 @@ run 50341327328（head `35974db2`，2026-12-19）：windows-latest 与 ubuntu-24
 | Inference / Policy | 9 | 2,855 | **宿主接缝与治理已在两条车道编译** | `RuntimeHost` / `ToolGovernance` / `LifecycleGates` / `RequestBudget` 随 `VeriCarryInferenceHost` 与 `VeriCarryHTTPServer` 编译；桌面 `ManagedGGUFRuntime` / `ExecutionPolicy` / `ExecutionLineage` 仍在 Apple 侧（见 §5） |
 | Inference / Memory · Engine | 18 | 6,811 | 不可移植 | MLX / llama.cpp 载体 |
 | Inference / Host · Observe | 4 | 1,065 | 部分 | 依赖引擎快照类型 |
-| App | 15 | 7,525 | macOS 桌面壳（不可移植） | AppKit / SwiftUI / SystemConfiguration；off-Apple 壳是 `VeriCarryTray` |
+| App | 17 | 7,569 | macOS 桌面壳（不可移植） | AppKit / SwiftUI / SystemConfiguration；off-Apple 壳是 `VeriCarryTray` |
 | VeriCarryTray | 18 | 5,085 | **已进跨平台 target** | 托盘 + 设置窗口：Windows Win32 托盘/设置窗、Linux StatusNotifierItem/GTK 设置窗；随 cross-platform 车道编译，并在 Parallels Win11 / Ubuntu 24.04 实跑 |
 | VeriCarryServerEntry · Headless | 8 | 2,023 | **已进跨平台 target** | `vericarry-server` CLI（引擎/模型安装、采集、凭据、便携宿主）；`EngineInstaller` / `ModelInstaller` / `PortableCollection` 在 `VeriCarry/Headless` |
 | System | 12 | 4,652 | 部分 | `EngineOrphanSweep` / 进程三件套已跨平台化；`EnvManager` 仍是 launchctl / brew 路径 |

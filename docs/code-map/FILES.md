@@ -2,14 +2,14 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `2363ecf9`（2026-12-19 现树）。
+**快照**：`main` @ `763092d1`（2026-12-19 现树）。
 
-**口径**：产品源码 296 个 Swift 文件 / 110,013 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 299 个 Swift 文件 / 110,067 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
 
-## VeriCarryRuntimeContract（64 文件 / 30,456 行）— ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`）
+## VeriCarryRuntimeContract（65 文件 / 30,466 行）— ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`）
 
 - **AsyncLock.swift**（52）— 异步锁：FIFO 交接，允许跨 await 持有。
 - **Bootstrap.swift**（205）— 启动预检：fail-closed 报告＋launchedAt 贯通。
@@ -53,7 +53,8 @@
 - **ExecStateContract.swift**（72）— 执行状态后端契约。
 - **ISAdmission.swift**（259）— IS 准入（读端）：缺记录与空值才硬拒；freshness / payload 漂移以 `SettlementRiskNotice` 附着返回，不再走 Refusal（#529）。
 - **ISContextLedger.swift**（314）— IS 上下文台账：冻结渲染块 LRU（仅进程内存）＋已结算摘要内存链（FIFO 64，喂推理不走 IS 读）。
-- **InfoLoop.swift**（2,112）— 产品侧闭环：ES 定 demand → IS 对已结算索引与 chat store 解析 → 结算绑定 → 执行状态记账；检索按 digest 验证，不新增第二条校验路径。被后续评估取代的 demand 在依据回来、且存储结果复核一致时复位为 RESOLVED。
+- **InfoLoop.swift**（1,726）— 产品侧闭环：ES 定 demand → IS 对已结算索引与 chat store 解析 → 结算绑定 → 执行状态记账；检索按 digest 验证，不新增第二条校验路径。被后续评估取代的 demand 在依据回来、且存储结果复核一致时复位为 RESOLVED。文本匹配/评分已拆到 `InfoLoopTextMatcher.swift`。
+- **InfoLoopTextMatcher.swift**（396）— 检索纯文本算法：查询词、ASCII 折叠、最早命中扫描、命中行与引用片段、关键词打分（权重/阈值/命中顺序不变）。
 - **LibC.swift**（311）— 唯一的平台 C 库门：`open` / `openat` / `close` / `read` / `pread` / `lseek` / `stat` / `lstat` / `fstat` / `realpath` / `dup` 包装＋errno 分类＋`FileStat` 时间戳的 Darwin/Glibc/Windows 分支。
 - **ManagedCont.swift**（576）— 受管续接：pinAnchor 依赖闭包校验（TOCTOU 收口）＋sourceDependencies 声明。
 - **ManagedPaths.swift**（128）— 受管路径（databaseURL 等）。
@@ -314,13 +315,14 @@
 - **NativeMLXObservation.swift**（193）— MLX 观测（observation 结构）。
 - **SlotProgressMonitor.swift**（568）— 槽位进度监视。
 
-## VeriCarry/App（15 文件 / 7,525 行）— macOS UI 壳
+## VeriCarry/App（17 文件 / 7,569 行）— macOS UI 壳
 
 - **BackendSelection.swift**（17）— 后端选择小件。
 - **BootstrapRunner.swift**（70）— 启动引导跑器（loadLegacyGraph 用 lstat 区分 ENOENT 与 I/O 错）。
 - **CollectionLifecycle.swift**（178）— 采集生命周期装配。
 - **Config.swift**（911）— 配置读写与 `ConfigStore`（文件/戳/迁移）＋`Tuning` 校准值＋`APIListenMode` 与 `SourceTimeExport`。
-- **ExecutionStateGraph.swift**（1,367）— 执行状态图（单 SQLite 权威＋JSON 迁移/投影；fork 经 mutate 权威面）。
+- **ExecutionStateGraph.swift**（939）— 执行状态图数据层（单 SQLite 权威＋JSON 迁移/投影；fork 经 mutate 权威面）；SwiftUI 视图已拆到 `ExecutionStateGraphView.swift`。
+- **ExecutionStateGraphView.swift**（430）— 执行状态图 SwiftUI 视图（ExecutionStateGraphView / StateNodeView / LiveExecutionStateView）。
 - **ExternalTurnSink.swift**（106）— 外部轮次汇入。
 - **FirstRunWizard.swift**（479）— 首启向导（不自动弹面板、alreadyInstalled 自动收尾）。
 - **MenuApp.swift**（344）— 菜单栏 App 入口（NSApplication 装配）。
@@ -330,7 +332,8 @@
 - **StatusBarCoordinator.swift**（310）— 状态栏协调（菜单装配、processLaunchStartedAt 采样）。
 - **TopicSemanticCoordinator.swift**（164）— 摘要落库后给这一轮打标、必要时开新 genesis 段；不写归属。
 - **TopicSemanticsBackfill.swift**（42）— `--backfill-topic-semantics` 一次性回放：给已有摘要但无语义的历史轮补打标；新轮由 `TopicSemanticCoordinator` 在摘要时写。
-- **TurnDigestScheduler.swift**（1,502）— 摘要调度器：repairLoop 共享骨架＋DigestGenerationGate(limit:1)＋durable ledger refill＋重试分类（有界 badFormat 重试×3＋repeat_penalty）。
+- **TurnDigestScheduler.swift**（1,431）— 摘要调度器：repairLoop 共享骨架＋DigestGenerationGate(limit:1)＋durable ledger refill＋重试分类（有界 badFormat 重试×3＋repeat_penalty）；话题语义队列已拆到 `TurnDigestTopicQueue.swift`（入口保留转发）。
+- **TurnDigestTopicQueue.swift**（113）— 话题语义队列：交接列表、空闲探测、重入与重试、测试等待/复位；持久账本仍是权威来源。
 
 ## VeriCarry/Headless（7 文件 / 1,888 行）— 无头宿主与安装/采集入口（产品引导、便携宿主与 LOCALB 管理）
 
