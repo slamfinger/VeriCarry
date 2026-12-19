@@ -191,6 +191,7 @@ let package = Package(
                 "App/MultiFormatCollection.swift",
                 "App/TopicSemanticCoordinator.swift",
                 "App/TurnDigestScheduler.swift",
+                "App/TurnDigestTopicQueue.swift",
                 "Headless/EngineInstaller.swift",
                 "Headless/ModelInstaller.swift",
                 "Headless/PortableCollection.swift",

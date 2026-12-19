@@ -305,9 +305,9 @@ extension HTTPServer {
         func digest(
             role: String, text: String, op: MechanicalDigest.Operation
         ) -> String? {
-            let computed = TurnDigestText.elementDigest(role: role, text: text, op: op)
-            guard !computed.isEmpty, computed != text else { return nil }
-            return computed
+            let computed = TurnDigestRendering.foldedElementText(
+                role: role, text: text, op: op)
+            return computed == text ? nil : computed
         }
         for index in array.indices where index < out.count {
             guard let role = array[index].object?["role"]?.string,

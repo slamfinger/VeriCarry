@@ -121,8 +121,20 @@
       "output": "Packages/LOCALBCore/Sources/LOCALBCore/LOCALBI0Support.swift"
     },
     {
+      "path": "Packages/LOCALBCore/Sources/LOCALBCore/LOCALBPairingCodec.swift",
+      "output": "Packages/LOCALBCore/Sources/LOCALBCore/LOCALBPairingCodec.swift"
+    },
+    {
       "path": "Packages/LOCALBCore/Sources/LOCALBCore/LOCALBPairingCoordinator.swift",
       "output": "Packages/LOCALBCore/Sources/LOCALBCore/LOCALBPairingCoordinator.swift"
+    },
+    {
+      "path": "Packages/LOCALBCore/Sources/LOCALBCore/LOCALBPairingProof.swift",
+      "output": "Packages/LOCALBCore/Sources/LOCALBCore/LOCALBPairingProof.swift"
+    },
+    {
+      "path": "Packages/LOCALBCore/Sources/LOCALBCore/LOCALBPairingTypes.swift",
+      "output": "Packages/LOCALBCore/Sources/LOCALBCore/LOCALBPairingTypes.swift"
     },
     {
       "path": "Packages/LOCALBCore/Sources/LOCALBCore/LOCALBProductionSigner.swift",
@@ -151,6 +163,10 @@
     {
       "path": "Packages/LOCALBCore/Tests/LOCALBCoreTests/LOCALBPairingCoordinatorTests.swift",
       "output": "Packages/LOCALBCore/Tests/LOCALBCoreTests/LOCALBPairingCoordinatorTests.swift"
+    },
+    {
+      "path": "Packages/LOCALBCore/Tests/LOCALBCoreTests/LOCALBPairingProofFixturesTests.swift",
+      "output": "Packages/LOCALBCore/Tests/LOCALBCoreTests/LOCALBPairingProofFixturesTests.swift"
     },
     {
       "path": "Packages/LOCALBCore/Tests/LOCALBCoreTests/LOCALBProductionSignerTests.swift",
@@ -719,6 +735,10 @@
     {
       "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/InfoLoop.swift",
       "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/InfoLoop.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/InfoLoopTextMatcher.swift",
+      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/InfoLoopTextMatcher.swift"
     },
     {
       "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/LibC.swift",
@@ -1301,6 +1321,10 @@
       "output": "VeriCarry/App/ExecutionStateGraph.swift"
     },
     {
+      "path": "VeriCarry/App/ExecutionStateGraphView.swift",
+      "output": "VeriCarry/App/ExecutionStateGraphView.swift"
+    },
+    {
       "path": "VeriCarry/App/ExternalTurnSink.swift",
       "output": "VeriCarry/App/ExternalTurnSink.swift"
     },
@@ -1315,6 +1339,22 @@
     {
       "path": "VeriCarry/App/MultiFormatCollection.swift",
       "output": "VeriCarry/App/MultiFormatCollection.swift"
+    },
+    {
+      "path": "VeriCarry/App/Settings+CloudAPI.swift",
+      "output": "VeriCarry/App/Settings+CloudAPI.swift"
+    },
+    {
+      "path": "VeriCarry/App/Settings+InformationSpace.swift",
+      "output": "VeriCarry/App/Settings+InformationSpace.swift"
+    },
+    {
+      "path": "VeriCarry/App/Settings+ModelCatalog.swift",
+      "output": "VeriCarry/App/Settings+ModelCatalog.swift"
+    },
+    {
+      "path": "VeriCarry/App/Settings+Rooms.swift",
+      "output": "VeriCarry/App/Settings+Rooms.swift"
     },
     {
       "path": "VeriCarry/App/Settings.swift",
@@ -1339,6 +1379,10 @@
     {
       "path": "VeriCarry/App/TurnDigestScheduler.swift",
       "output": "VeriCarry/App/TurnDigestScheduler.swift"
+    },
+    {
+      "path": "VeriCarry/App/TurnDigestTopicQueue.swift",
+      "output": "VeriCarry/App/TurnDigestTopicQueue.swift"
     },
     {
       "path": "VeriCarry/Headless/EngineInstaller.swift",
@@ -1841,6 +1885,10 @@
       "output": "VeriCarry/Protocol/Wire/TurnDigestRendering.swift"
     },
     {
+      "path": "VeriCarry/System/BackendConfig+Llama.swift",
+      "output": "VeriCarry/System/BackendConfig+Llama.swift"
+    },
+    {
       "path": "VeriCarry/System/BackendConfig.swift",
       "output": "VeriCarry/System/BackendConfig.swift"
     },
@@ -1885,6 +1933,10 @@
       "output": "VeriCarry/System/ProcessTermination.swift"
     },
     {
+      "path": "VeriCarry/System/Service+ModelCatalog.swift",
+      "output": "VeriCarry/System/Service+ModelCatalog.swift"
+    },
+    {
       "path": "VeriCarry/System/Service.swift",
       "output": "VeriCarry/System/Service.swift"
     },
@@ -1895,6 +1947,10 @@
     {
       "path": "VeriCarryTests/AgentShapeProfileTests.swift",
       "output": "VeriCarryTests/AgentShapeProfileTests.swift"
+    },
+    {
+      "path": "VeriCarryTests/AnswerPlaceholderFilterTests.swift",
+      "output": "VeriCarryTests/AnswerPlaceholderFilterTests.swift"
     },
     {
       "path": "VeriCarryTests/AnthropicMessagesTests.swift",
@@ -2627,6 +2683,14 @@
     {
       "path": "docs/releases/PACK_v2.2.8-build45_20261219.md",
       "output": "docs/releases/PACK_v2.2.8-build45_20261219.md"
+    },
+    {
+      "path": "docs/releases/PACK_v2.2.8-build46_20261219.md",
+      "output": "docs/releases/PACK_v2.2.8-build46_20261219.md"
+    },
+    {
+      "path": "docs/releases/PACK_v2.2.8-build47_20261220.md",
+      "output": "docs/releases/PACK_v2.2.8-build47_20261220.md"
     },
     {
       "path": "docs/releases/README.md",

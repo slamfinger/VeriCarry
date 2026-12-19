@@ -152,6 +152,121 @@ nonisolated final class StreamTokenFilter: @unchecked Sendable {
     }
 }
 
+/// Presentation-only filter for the assistant's streamed answer: drops the
+/// model's leading ellipsis placeholder (`...` / `…`) that a local model emits
+/// before a tool call when it has no prose to say.
+///
+/// Measured on Ornith 2026-12-19 23:56:17/21/36: `rawB=3`/`emitB=3` for "..."
+/// and `"...\n\nThe ..."` — the stub is the model's own text, not content the
+/// client should see. Only a standalone ellipsis line/paragraph at the very
+/// start is dropped: a sentence that merely begins with "..." inline
+/// ("...but this is wrong") is kept, and every answer whose first text is
+/// ordinary prose passes through immediately (no extra TTFT holdback).
+nonisolated final class AnswerPlaceholderFilter: @unchecked Sendable {
+    private var buffer = ""
+    private var passthrough = false
+    private var strippedPlaceholder = false
+
+    nonisolated init() {}
+
+    nonisolated func feed(_ text: String, onChunk: (String) -> Void) {
+        guard !text.isEmpty else { return }
+        if passthrough {
+            onChunk(text)
+            return
+        }
+        buffer.append(contentsOf: text)
+        drain(onChunk: onChunk, flush: false)
+    }
+
+    nonisolated func flush(onChunk: (String) -> Void) {
+        drain(onChunk: onChunk, flush: true)
+    }
+
+    private nonisolated func drain(
+        onChunk: (String) -> Void, flush: Bool
+    ) {
+        guard !buffer.isEmpty else { return }
+        while true {
+            // Whitespace inside the placeholder region is dropped too; before
+            // any placeholder is stripped the buffer is still emitted verbatim.
+            var start = buffer.startIndex
+            while start < buffer.endIndex, buffer[start].isWhitespace {
+                start = buffer.index(after: start)
+            }
+            if start == buffer.endIndex {
+                if strippedPlaceholder || flush { buffer = "" }
+                return
+            }
+            let first = buffer[start]
+            if first != "." && first != "…" {
+                emit(strippedPlaceholder ? String(buffer[start...]) : buffer,
+                     onChunk: onChunk)
+                return
+            }
+            // Candidate placeholder line: scan to the end of this line.
+            var cursor = start
+            var lineHasRealCharacter = false
+            while cursor < buffer.endIndex, buffer[cursor] != "\n" {
+                let ch = buffer[cursor]
+                if ch == "." || ch == "…" || ch == " " || ch == "\t" || ch == "\r" {
+                    cursor = buffer.index(after: cursor)
+                } else {
+                    lineHasRealCharacter = true
+                    break
+                }
+            }
+            if lineHasRealCharacter {
+                emit(strippedPlaceholder ? String(buffer[start...]) : buffer,
+                     onChunk: onChunk)
+                return
+            }
+            if cursor == buffer.endIndex {
+                // The line is not complete yet: wait for more bytes unless the
+                // stream has ended.
+                if !flush { return }
+                let line = String(buffer[start...]).trimmingCharacters(in: .whitespaces)
+                if Self.isPlaceholderToken(line) {
+                    buffer = ""
+                    return
+                }
+                emit(strippedPlaceholder ? String(buffer[start...]) : buffer,
+                     onChunk: onChunk)
+                return
+            }
+            // Newline: the line is complete.
+            let line = String(buffer[start..<cursor]).trimmingCharacters(in: .whitespaces)
+            if Self.isPlaceholderToken(line) {
+                buffer = String(buffer[buffer.index(after: cursor)...])
+                strippedPlaceholder = true
+                continue
+            }
+            emit(strippedPlaceholder ? String(buffer[start...]) : buffer,
+                 onChunk: onChunk)
+            return
+        }
+    }
+
+    private nonisolated func emit(_ text: String, onChunk: (String) -> Void) {
+        buffer = ""
+        passthrough = true
+        if !text.isEmpty { onChunk(text) }
+    }
+
+    /// A standalone ellipsis token: `…` or at least three dots, nothing else.
+    private static nonisolated func isPlaceholderToken(_ line: String) -> Bool {
+        guard !line.isEmpty else { return false }
+        var dots = 0
+        var hasEllipsis = false
+        for ch in line {
+            if ch == "." { dots += 1 }
+            else if ch == "…" { hasEllipsis = true }
+            else { return false }
+        }
+        return hasEllipsis || dots >= 3
+    }
+}
+
 nonisolated struct AgentExecutionKey: Hashable, Sendable {
     let agentId: String
     let sessionId: String

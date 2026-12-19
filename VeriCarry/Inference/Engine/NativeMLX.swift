@@ -1816,269 +1816,35 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
             return GenerationResult(text: "", usage: nil, completion: .unconfirmed)
         }
 
-        let thinkingDisabled = config.disableThinking
-        let kvSettings = config.kvCache ?? baseConfig.kvCache
-        let kvConfiguration = try Self.makeKVCacheConfig(kvSettings)
-        var params = GenerateParameters(
-            maxTokens: config.maxTokens > 0 ? config.maxTokens : baseConfig.maxTokens,
-            maxKVSize: RuntimeTuning.maxKVSize,
-            temperature: config.temperature,
-            topP: config.topP,
-            topK: config.topK,
-            minP: config.minP,
-            repetitionPenalty: config.repeatPenalty,
-            presencePenalty: config.presencePenalty
-        )
-        params.kvCache = kvConfiguration
-        // Prefill progress visibility: a trace line every ≥16k tokens (engine pipeline via asyncEval,
-        // value slightly ahead of GPU completion).
-        let prefillLogged = Locked(0)
-        // Actual prefill progress of a cancelled round: retry of the same payload uses this to judge that
-        // this input cannot complete a run on this machine, rather than paying the cost anew each time.
-        // startedAt records the time of the first progress callback: prefill duration must exclude
-        // queuing/loading time, otherwise the projection of an unfinished round would count queue seconds
-        // as prefill speed.
-        let prefillProgress =
-            Locked((processed: 0, total: 0, startedAt: Date?.none))
-            params.prefill.progress = { processed, total in
-                let startedAt = prefillProgress.value.startedAt ?? Date()
-                prefillProgress.set((processed, total, startedAt))
-                // 4096: with roll-forward delta approximately 12k, a mid-sequence zero heartbeat
-                // can be misread as a hang; the threshold must be below the single-round delta magnitude.
-                if processed == total || processed - prefillLogged.value >= 4096 {
-                prefillLogged.set(processed)
-                if processed >= total {
-                    RuntimeTraceLogger.shared.trace("[MLX] prefill \(processed)/\(total)")
-                } else {
-                    RuntimeTraceLogger.shared.traceVerbose("[MLX] prefill \(processed)/\(total)")
-                }
-                if processed == total { self.observation.notePrefillTotal(total) }
-            }
-        }
-        let toolSpecs = Self.makeToolSpecs(tools)
-        let currentToolSchemaFingerprint = Self.toolSchemaFingerprint(tools)
-        let additionalContext: [String: any Sendable]? = thinkingDisabled ? ["enable_thinking": false] : nil
+        let admitted = try await admitGenerationRequest(
+            container: container, executionKey: executionKey, requestId: requestId,
+            messages: messages, tools: tools, config: config)
+        let thinkingDisabled = admitted.thinkingDisabled
+        let kvSettings = admitted.kvSettings
+        var params = admitted.params
+        let prefillProgress = admitted.prefillProgress
+        let toolSpecs = admitted.toolSpecs
+        let currentToolSchemaFingerprint = admitted.currentToolSchemaFingerprint
+        let additionalContext = admitted.additionalContext
 
-        // CONTEXT SAFETY gate: byte shutter admits normal requests;
-        // giant payloads are precisely checked via tokenizer—if lower bound exceeds context limit,
-        // they are rejected. Otherwise, an over-context prompt enters doomed prefill,
-        // leading to monotonic throughput degradation as KV grows.
-        if let budget = Self.contextSafetyBudget(
-            config: config,
-            base: baseConfig,
-            contract: state.withLock({ $0.modelCapabilityContract })
-        ) {
-            let contentBytes = Self.contentByteDemand(messages: messages, tools: tools)
-            if contentBytes > budget {
-                let demand = await Self.contentTokenDemand(
-                    messages: messages,
-                    tools: tools,
-                    container: container
-                )
-                if demand > budget {
-                    // Storm first record keeps a full REJECT line;
-                    // subsequent member records are suppressed, aggregated tail line from burstSuppressed closes out.
-                    let burstMember = RejectBurstTracker.shared.noteReject(
-                        key: executionKey.storageKey,
-                        requestID: requestId,
-                        demand: demand
-                    )
-                    if !burstMember {
-                        traceLogger.trace(
-                            "[CONTEXT SAFETY REJECT] demand=\(demand) budget=\(budget)" +
-                            " contentBytes=\(contentBytes) action=require_L1_compaction"
-                        )
-                    }
-                    throw NativeMLXValidationError.contextDemandExceeded(demand, budget)
-                }
-            }
-        }
-
-        // Immediately upon gate pass, flush any aggregated tail line of the reject storm for the same key, if present.
-        RejectBurstTracker.shared.noteAdmitted(
-            key: executionKey.storageKey
-        )
-
-        // Ownership transfer completes inside adoptLiveSession's critical section; this key is not subsequently rewritten.
-        let mapKey = Self.sessionMapKey(
-            storageKey: executionKey.storageKey,
-            firstMessage: incoming.first.map { (role: $0.role.rawValue, content: $0.content) }
-        )
-        let existing = state.withLock { state -> (
-            managed: ManagedSession,
-            history: [Chat.Message],
-            historyJSON: [JSONValue],
-            kvFingerprint: String?
-        )? in
-            guard let managed = state.sessions[mapKey] else { return nil }
-            return (
-                managed: managed,
-                history: managed.history,
-                historyJSON: managed.historyJSON,
-                kvFingerprint: managed.kvFingerprint
-            )
-        }
-        var managed: ManagedSession
-        var reusedSession = false
-        // Route B prefix pool hit round: this session's representation comes from the shared pool snapshot (already reconciled),
-        // so roll-forward does not need to perform conditional restore on it.
-        /// Ownership transfer: this round took over a live shard from another request-level identity key (transfer, not shared alias).
-        /// On cancel, evict this round's shard together with same-origin aliases.
-        var adoptedForeignShard = false
-
-        let kvFingerprint = kvSettings.map { String(describing: $0) }
-
-        // The client re-renders assistant tool turns, so its echo may arrive split
-        // into text + call positions or with re-serialised parameters. That is the
-        // same turn, not a fork: normalise it BEFORE the continuity gate, exactly
-        // as the budget path above already does. Reading the raw echo as the gate
-        // input forked a session the engine already held at index 40 and rebuilt
-        // 87k tokens six times on 2026-12-08.
-        var echoMerged: (json: [JSONValue], messages: [Chat.Message])?
-        if let existing,
-           incoming.count > existing.history.count,
-           existing.kvFingerprint == kvFingerprint {
-            let normalization = Self.normalizeToolEcho(
-                messages, against: existing.historyJSON)
-            if normalization.changed {
-                echoMerged = (
-                    normalization.messages,
-                    Self.makeChatMessages(normalization.messages))
-                traceLogger.trace(
-                    "[MLX] toolEchoNormalize key=\(executionKey.traceKey)" +
-                    " merged=\(normalization.mergedPairs)" +
-                    " replaced=\(normalization.replacedCalls) gate=pre")
-            }
-        }
-        let gateIncoming = echoMerged?.messages ?? incoming
-
-        if let existing,
-           gateIncoming.count > existing.history.count,
-           existing.kvFingerprint == kvFingerprint,
-           Self.isPrefix(existing.history, of: gateIncoming) {
-            managed = existing.managed
-            state.withLock { state in
-                if let current = state.sessions[mapKey], current === existing.managed {
-                    current.lastActivity = Date()
-                }
-            }
-            reusedSession = true
-            if let echoMerged {
-                messages = echoMerged.json
-                incoming = echoMerged.messages
-            }
-        } else {
-            // Reuse failure criteria: when prefix=false, the prefixMismatch above provides details;
-            // count or fingerprint failures would otherwise be silent, but retry cold prefill timing (~600s)
-            // sits just above the client reconnect threshold and must be observable.
-            if let existing {
-                let countOk = gateIncoming.count > existing.history.count
-                let fpOk = existing.kvFingerprint == kvFingerprint
-                let prefixOk = Self.isPrefix(existing.history, of: gateIncoming)
-                if !countOk || !fpOk || !prefixOk {
-                    traceLogger.trace(
-                        "[MLX] reuseMiss count=\(countOk) fp=\(fpOk) prefix=\(prefixOk)" +
-                        " history=\(existing.history.count) incoming=\(gateIncoming.count)" +
-                        " fpHistory=\(existing.kvFingerprint ?? "-") fpIncoming=\(kvFingerprint ?? "-")"
-                    )
-                    observation.noteReuseMiss()
-                }
-            }
-            if let existing,
-               gateIncoming.count > existing.history.count,
-               let mismatch = Self.firstPrefixMismatch(existing.history, of: gateIncoming) {
-                let historyMessage = existing.history[mismatch]
-                let incomingMessage = gateIncoming[mismatch]
-                traceLogger.trace(
-                    "[MLX] prefixMismatch index=\(mismatch) role=\(incomingMessage.role.rawValue)" +
-                    " historyTool=\(historyMessage.tool != nil) incomingTool=\(incomingMessage.tool != nil)" +
-                    " history=\(existing.history.count) incoming=\(incoming.count)"
-                )
-                traceLogger.trace(
-                    Self.prefixDiffLine(
-                        index: mismatch,
-                        stored: historyMessage,
-                        incoming: incomingMessage
-                    )
-                )
-                observation.notePrefixMismatch()
-            }
-            if existing == nil,
-                      AgentExecutionKey.isRequestScopedSession(executionKey.storageKey),
-                      let adopted = adoptLiveSession(
-                        incoming: incoming,
-                        kvFingerprint: kvFingerprint,
-                        thinkingDisabled: thinkingDisabled,
-                        owner: executionKey,
-                        ownerKey: mapKey,
-                        requestId: requestId) {
-                // Cross-request live session continuation: when the client carries a new
-                // request-level sessionId each round and the transcript appends
-                // incrementally, a compatible shard from another request within the same
-                // process can be adopted — this round pays only the delta instead of a
-                // repeated cold prefill. Compatibility criteria live entirely in
-                // SessionAdoption (same agent scope, strict prefix, kv fingerprint,
-                // thinking config, not in-flight, request-level shard only); any failure
-                // falls to the cold path below. Placed after the pool query: the pool is
-                // off by default and never decides product behaviour, and when it is
-                // enabled its precedence is preserved rather than shadowed here.
-                //
-                // Claim completes the ownership transfer (inside adoptLiveSession's lock):
-                // the shard is detached from the original request key and registered under
-                // this round's mapKey; the execution identity is rebound to this round's
-                // request. Thereafter write-back, in-flight marking and cancel eviction all
-                // hit this key. An original request replaying a shorter transcript fails
-                // `historyCount < incomingCount`, so it is not adopted and falls to the
-                // cold path — the branch advanced here never writes back into the original
-                // request's mapping.
-                managed = adopted.session
-                reusedSession = true
-                adoptedForeignShard = true
-                let fromTail = adopted.fromKey.split(separator: "#").first?
-                    .split(separator: "-").last.map { String($0.suffix(6)) }
-                    ?? String(adopted.fromKey.suffix(6))
-                traceLogger.trace(
-                    "[MLX] sessionAdopt key=\(executionKey.traceKey)" +
-                    " from=\(fromTail) own=transfer" +
-                    " history=\(adopted.session.history.count)" +
-                    " incoming=\(incoming.count)" +
-                    " delta=\(incoming.count - adopted.session.history.count)"
-                )
-                observation.noteSessionAdopt()
-            } else {
-                let history = Array(incoming.dropLast())
-                let session = ChatSession(
-                    container,
-                    history: history,
-                    generateParameters: params,
-                    additionalContext: additionalContext,
-                    tools: toolSpecs
-                )
-                managed = ManagedSession(
-                    session: session,
-                    history: history,
-                    historyJSON: Array(messages.dropLast()),
-                    kvFingerprint: kvFingerprint,
-                    thinkingDisabled: thinkingDisabled
-                )
-                managed.executionKey = executionKey
-                managed.inFlightRequestId = requestId
-                reusedSession = false
-                observation.noteColdRebuild()
-                state.withLock { $0.sessions[mapKey] = managed }
-                let baseMapKey = Self.baseSessionMapKey(
-                    storageKey: executionKey.storageKey)
-                if mapKey != baseMapKey {
-                    // Display only the shard marker/fingerprint, never the
-                    // encoded internal map-key body or the full storage key.
-                    traceLogger.trace(
-                        "[MLX] sessionClientSplit key=\(executionKey.traceKey)" +
-                        "\(String(mapKey.dropFirst(baseMapKey.count)))" +
-                        " note=system-prompt client shard"
-                    )
-                }
-            }
-        }
+        // Stage: Session Acquisition. Looks up the stored session, normalises a
+        // tool-echo continuation before the continuity gate, then extends,
+        // adopts, or cold-builds the session and returns it with the pre-gate
+        // snapshot that later diagnostics report against.
+        let acquired = acquireGenerationSession(
+            container: container, messages: messages, incoming: incoming,
+            executionKey: executionKey, requestId: requestId,
+            kvSettings: kvSettings, thinkingDisabled: thinkingDisabled,
+            params: params, additionalContext: additionalContext,
+            toolSpecs: toolSpecs)
+        let mapKey = acquired.mapKey
+        let managed = acquired.managed
+        let reusedSession = acquired.reusedSession
+        let adoptedForeignShard = acquired.adoptedForeignShard
+        messages = acquired.messages
+        incoming = acquired.incoming
+        let kvFingerprint = acquired.kvFingerprint
+        let existing = acquired.existing
 
         // Claim the selected live session BEFORE Phase B, LRU/admission work, and
         // any generation-side cache access. New and pool-restored sessions are marked
@@ -2262,11 +2028,262 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
         }
 
         let streamStart = Date()
+        // ES continuation identity for the memory prefix representation adopted
+        // this turn. The entry is adopted only when the ES identity matches exactly.
+        PrefixMemoryPool.shared.setAdoptionContext(executionKey.storageKey)
+
+        // The stream can mutate the vendor KV before it completes. Invalidate
+        // the prior schema proof before entering it; cancellation/error paths may
+        // retain a proven prefix, but must never leave the old schema identity on it.
+        state.withLock {
+            if let current = $0.sessions[mapKey], current === managed {
+                current.toolSchemaFingerprint = Self.toolSchemaFPAfterGenAttempt(
+                    currentFingerprint: currentToolSchemaFingerprint, completed: false)
+            }
+        }
+
+        let outcome = try await consumeGenerationStream(
+            session: managed.session,
+            delta: delta,
+            requestId: requestId,
+            streamStart: streamStart,
+            thinkingDisabled: thinkingDisabled,
+            toolChoice: toolChoice,
+            onChunk: onChunk,
+            onToolCall: onToolCall)
+        let rawEventCount = outcome.rawEventCount
+        let rawChunkBytes = outcome.rawChunkBytes
+        let emittedChunkBytes = outcome.emittedChunkBytes
+
+        // Invariant: cancellation must not produce a valid commit.
+        // When the mlx‑swift‑lm stream's task is cancelled, the stream
+        // ends normally instead of throwing CancellationError. If we
+        // commit, incoming + empty assistant is written to managed.history,
+        // causing every subsequent retry to count=false → reuse failure →
+        // paying the full cold prefill each time.
+        // Residual race: the stream may naturally end just before the
+        // cancel takes effect. This cannot be eliminated at the session
+        // layer; the window has been narrowed as much as possible.
+        if Task.isCancelled {
+            await finalizeCancelledGeneration(
+                managed: managed,
+                executionKey: executionKey,
+                requestId: requestId,
+                thinkingDisabled: thinkingDisabled,
+                kvFingerprint: kvFingerprint,
+                reusedSession: reusedSession,
+                adoptedForeignShard: adoptedForeignShard,
+                prefillProgress: prefillProgress,
+                rawEventCount: rawEventCount,
+                rawChunkBytes: rawChunkBytes,
+                emittedChunkBytes: emittedChunkBytes)
+            throw CancellationError()
+        }
+
+        let finalized = try await finalizeCompletedGeneration(
+            GenerationFinalizationInput(
+                requestId: requestId,
+                executionKey: executionKey,
+                executionId: executionId,
+                mapKey: mapKey,
+                managed: managed,
+                reusedSession: reusedSession,
+                adoptedForeignShard: adoptedForeignShard,
+                currentToolSchemaFingerprint: currentToolSchemaFingerprint,
+                kvSettings: kvSettings,
+                thinkingDisabled: thinkingDisabled,
+                toolChoice: toolChoice,
+                tools: tools,
+                messages: messages,
+                incoming: incoming,
+                delta: delta,
+                incomingBytes: incomingBytes,
+                cacheTokensBefore: cacheTokensBefore,
+                params: params,
+                outcome: outcome))
+        diagnosticRecordedB6 = finalized.diagnosticRecordedB6
+        return finalized.result
+    }
+
+    /// When memory is tight, return idle memory this process holds; when not, do nothing,
+    /// leaving buffers for next turn's reuse. Decision based on footprint, not "looks big":
+    /// the model itself occupies 20 GB; only when footprint exceeds 3/5 of physical memory does it indicate the process is squeezing the machine.
+    private nonisolated func releaseIdleMemoryIfTight(trigger: String) {
+        // Release toggle: default is not to release (to keep KV reuse), `1` forces,
+        // `auto` restores old footprint criterion. See RuntimeTuning.turnEndReleaseMode.
+        let mode = RuntimeTuning.turnEndReleaseMode()
+        let tight = mode == "force"
+            || (mode == "auto"
+                && RuntimeTuning.footprintBytes() > RuntimeTuning.idleReleaseFootprintBytes)
+        if tight {
+            Memory.clearCache()
+            malloc_zone_pressure_relief(nil, 0)
+        }
+        // One line per turn: reading when not tight is also useful — it proves "did not cross the line", not "not measured".
+        logMemory(tight ? "idle-release:\(trigger)" : "turn:\(trigger) mode=\(mode)")
+    }
+
+    private struct AdmittedGenerationRequest {
+        let thinkingDisabled: Bool
+        let kvSettings: KVCacheSettings?
+        let params: GenerateParameters
+        let prefillProgress: Locked<(processed: Int, total: Int, startedAt: Date?)>
+        let toolSpecs: [ToolSpec]?
+        let currentToolSchemaFingerprint: String
+        let additionalContext: [String: any Sendable]?
+    }
+
+    private struct GenerationStreamOutcome {
+        let ttft: TimeInterval?
+        let completedText: String
+        let toolCalls: [ToolCall]
+        let tokensPerSecond: Double?
+        let promptTokens: Int?
+        let generationTokens: Int?
+        let promptSeconds: Double?
+        let cachedPromptTokens: Int?
+        let cacheEfficiency: Double?
+        let cacheReuseMode: String?
+        let cacheForkCommon: Int?
+        let cacheForkLedger: Int?
+        let rawEventCount: Int
+        let rawChunkBytes: Int
+        let emittedChunkBytes: Int
+        let stopReason: GenerateStopReason?
+    }
+
+    /// Stage: Request Admission.
+    ///
+    /// Builds the per-turn generate parameters and prefill progress hooks,
+    /// resolves tool specs and thinking context, and applies the context
+    /// safety gate. A rejected request records the burst member and throws
+    /// before any session is acquired; an admitted request flushes the
+    /// aggregated reject tail for the same key.
+    private func admitGenerationRequest(
+        container: ModelContainer,
+        executionKey: AgentExecutionKey,
+        requestId: String,
+        messages: [JSONValue],
+        tools: [JSONValue]?,
+        config: ModelConfig
+    ) async throws -> AdmittedGenerationRequest {
+        let thinkingDisabled = config.disableThinking
+        let kvSettings = config.kvCache ?? baseConfig.kvCache
+        let kvConfiguration = try Self.makeKVCacheConfig(kvSettings)
+        var params = GenerateParameters(
+            maxTokens: config.maxTokens > 0 ? config.maxTokens : baseConfig.maxTokens,
+            maxKVSize: RuntimeTuning.maxKVSize,
+            temperature: config.temperature,
+            topP: config.topP,
+            topK: config.topK,
+            minP: config.minP,
+            repetitionPenalty: config.repeatPenalty,
+            presencePenalty: config.presencePenalty
+        )
+        params.kvCache = kvConfiguration
+        // Prefill progress visibility: a trace line every ≥16k tokens (engine pipeline via asyncEval,
+        // value slightly ahead of GPU completion).
+        let prefillLogged = Locked(0)
+        // Actual prefill progress of a cancelled round: retry of the same payload uses this to judge that
+        // this input cannot complete a run on this machine, rather than paying the cost anew each time.
+        // startedAt records the time of the first progress callback: prefill duration must exclude
+        // queuing/loading time, otherwise the projection of an unfinished round would count queue seconds
+        // as prefill speed.
+        let prefillProgress =
+            Locked((processed: 0, total: 0, startedAt: Date?.none))
+            params.prefill.progress = { processed, total in
+                let startedAt = prefillProgress.value.startedAt ?? Date()
+                prefillProgress.set((processed, total, startedAt))
+                // 4096: with roll-forward delta approximately 12k, a mid-sequence zero heartbeat
+                // can be misread as a hang; the threshold must be below the single-round delta magnitude.
+                if processed == total || processed - prefillLogged.value >= 4096 {
+                prefillLogged.set(processed)
+                if processed >= total {
+                    RuntimeTraceLogger.shared.trace("[MLX] prefill \(processed)/\(total)")
+                } else {
+                    RuntimeTraceLogger.shared.traceVerbose("[MLX] prefill \(processed)/\(total)")
+                }
+                if processed == total { self.observation.notePrefillTotal(total) }
+            }
+        }
+        let toolSpecs = Self.makeToolSpecs(tools)
+        let currentToolSchemaFingerprint = Self.toolSchemaFingerprint(tools)
+        let additionalContext: [String: any Sendable]? = thinkingDisabled ? ["enable_thinking": false] : nil
+
+        // CONTEXT SAFETY gate: byte shutter admits normal requests;
+        // giant payloads are precisely checked via tokenizer—if lower bound exceeds context limit,
+        // they are rejected. Otherwise, an over-context prompt enters doomed prefill,
+        // leading to monotonic throughput degradation as KV grows.
+        if let budget = Self.contextSafetyBudget(
+            config: config,
+            base: baseConfig,
+            contract: state.withLock({ $0.modelCapabilityContract })
+        ) {
+            let contentBytes = Self.contentByteDemand(messages: messages, tools: tools)
+            if contentBytes > budget {
+                let demand = await Self.contentTokenDemand(
+                    messages: messages,
+                    tools: tools,
+                    container: container
+                )
+                if demand > budget {
+                    // Storm first record keeps a full REJECT line;
+                    // subsequent member records are suppressed, aggregated tail line from burstSuppressed closes out.
+                    let burstMember = RejectBurstTracker.shared.noteReject(
+                        key: executionKey.storageKey,
+                        requestID: requestId,
+                        demand: demand
+                    )
+                    if !burstMember {
+                        traceLogger.trace(
+                            "[CONTEXT SAFETY REJECT] demand=\(demand) budget=\(budget)" +
+                            " contentBytes=\(contentBytes) action=require_L1_compaction"
+                        )
+                    }
+                    throw NativeMLXValidationError.contextDemandExceeded(demand, budget)
+                }
+            }
+        }
+
+        // Immediately upon gate pass, flush any aggregated tail line of the reject storm for the same key, if present.
+        RejectBurstTracker.shared.noteAdmitted(
+            key: executionKey.storageKey
+        )
+
+        return AdmittedGenerationRequest(
+            thinkingDisabled: thinkingDisabled,
+            kvSettings: kvSettings,
+            params: params,
+            prefillProgress: prefillProgress,
+            toolSpecs: toolSpecs,
+            currentToolSchemaFingerprint: currentToolSchemaFingerprint,
+            additionalContext: additionalContext)
+    }
+
+    /// Stage: Generation Stream Consumer.
+    ///
+    /// Consumes the engine's event stream for this turn and collects answer
+    /// text, tool calls, engine metrics, raw/emitted byte counters and the
+    /// vendor stop reason. Stream event order, token filtering, tool-call
+    /// governance and the end-of-stream flush are unchanged.
+    private func consumeGenerationStream(
+        session: ChatSession,
+        delta: [Chat.Message],
+        requestId: String,
+        streamStart: Date,
+        thinkingDisabled: Bool,
+        toolChoice: ToolChoiceSelection,
+        onChunk: @escaping @Sendable (String) -> Void,
+        onToolCall: @escaping @Sendable (ParsedToolCall) -> Void
+    ) async throws -> GenerationStreamOutcome {
         var ttft: TimeInterval?
 
         var completedText = ""
         var toolCalls: [ToolCall] = []
         let filter = StreamTokenFilter(disableThinking: thinkingDisabled)
+        // The model's leading "..." stub before a tool call is its own text,
+        // not an answer: drop it before it reaches the client or the ledger.
+        let placeholderFilter = AnswerPlaceholderFilter()
         var tokensPerSecond: Double?
         var promptTokens: Int?
         var generationTokens: Int?
@@ -2291,25 +2308,16 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
         var rawEventCount = 0
         var rawChunkBytes = 0
         var emittedChunkBytes = 0
+        func emitAnswer(_ chunk: String) {
+            emittedChunkBytes += chunk.utf8.count
+            completedText.append(chunk)
+            onChunk(chunk)
+        }
         // T‑1 is the engine's only witness of termination. The vendor
         // provides it only in info events; absence of the event means
         // absence of evidence—must not assume natural end, otherwise a
         // partial answer cut by budget would be declared complete.
         var stopReason: GenerateStopReason?
-
-        // ES continuation identity for the memory prefix representation adopted
-        // this turn. The entry is adopted only when the ES identity matches exactly.
-        PrefixMemoryPool.shared.setAdoptionContext(executionKey.storageKey)
-
-        // The stream can mutate the vendor KV before it completes. Invalidate
-        // the prior schema proof before entering it; cancellation/error paths may
-        // retain a proven prefix, but must never leave the old schema identity on it.
-        state.withLock {
-            if let current = $0.sessions[mapKey], current === managed {
-                current.toolSchemaFingerprint = Self.toolSchemaFPAfterGenAttempt(
-                    currentFingerprint: currentToolSchemaFingerprint, completed: false)
-            }
-        }
 
         // One tool call reaches the client the same way whether the engine
         // produced it for a declared name or declined a name it was never told
@@ -2376,7 +2384,7 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
             }
         }
 
-        for try await generation in managed.session.streamDetails(to: delta) {
+        for try await generation in session.streamDetails(to: delta) {
             // Swift concurrency may move this task between threads across
             // awaits; every thread that runs a compiled model function keeps
             // its own MLX compile cache. Record each one so unload can drop
@@ -2388,9 +2396,7 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
                 rawChunkBytes += text.utf8.count
                 ttft = ttft ?? Date().timeIntervalSince(streamStart)
                 filter.feed(text) { chunk in
-                    emittedChunkBytes += chunk.utf8.count
-                    completedText.append(chunk)
-                    onChunk(chunk)
+                    placeholderFilter.feed(chunk, onChunk: emitAnswer)
                 }
             case .toolCall(let call):
                 emitToolCall(
@@ -2454,136 +2460,236 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
         }
 
         filter.flush { chunk in
-            completedText.append(chunk)
-            onChunk(chunk)
+            placeholderFilter.feed(chunk, onChunk: emitAnswer)
         }
+        placeholderFilter.flush(onChunk: emitAnswer)
 
-        // Invariant: cancellation must not produce a valid commit.
-        // When the mlx‑swift‑lm stream's task is cancelled, the stream
-        // ends normally instead of throwing CancellationError. If we
-        // commit, incoming + empty assistant is written to managed.history,
-        // causing every subsequent retry to count=false → reuse failure →
-        // paying the full cold prefill each time.
-        // Residual race: the stream may naturally end just before the
-        // cancel takes effect. This cannot be eliminated at the session
-        // layer; the window has been narrowed as much as possible.
-        if Task.isCancelled {
-            observation.noteCancelCommitSkip()
+        return GenerationStreamOutcome(
+            ttft: ttft,
+            completedText: completedText,
+            toolCalls: toolCalls,
+            tokensPerSecond: tokensPerSecond,
+            promptTokens: promptTokens,
+            generationTokens: generationTokens,
+            promptSeconds: promptSeconds,
+            cachedPromptTokens: cachedPromptTokens,
+            cacheEfficiency: cacheEfficiency,
+            cacheReuseMode: cacheReuseMode,
+            cacheForkCommon: cacheForkCommon,
+            cacheForkLedger: cacheForkLedger,
+            rawEventCount: rawEventCount,
+            rawChunkBytes: rawChunkBytes,
+            emittedChunkBytes: emittedChunkBytes,
+            stopReason: stopReason)
+    }
+
+    /// Stage: Cancelled Generation Finalization.
+    ///
+    /// Cancellation never commits history. This stage records the budget
+    /// observation for the partial prefill, captures a provable prefix before
+    /// eviction, and applies the CancelEviction decision. The caller throws
+    /// CancellationError after it returns.
+    private func finalizeCancelledGeneration(
+        managed: ManagedSession,
+        executionKey: AgentExecutionKey,
+        requestId: String,
+        thinkingDisabled: Bool,
+        kvFingerprint: String?,
+        reusedSession: Bool,
+        adoptedForeignShard: Bool,
+        prefillProgress: Locked<(processed: Int, total: Int, startedAt: Date?)>,
+        rawEventCount: Int,
+        rawChunkBytes: Int,
+        emittedChunkBytes: Int
+    ) async {
+        observation.noteCancelCommitSkip()
+        traceLogger.trace(
+            "[MLX] cancelCommitSkip session=\(executionKey.traceKey)" +
+            " history=\(managed.history.count)" +
+            " rawEv=\(rawEventCount) rawB=\(rawChunkBytes) emitB=\(emittedChunkBytes)"
+        )
+        // Budget observation for cancelled turns: record the actual
+        // prefill progress and duration so the next retry of the same
+        // payload can use it (this turn did not complete prefill, so
+        // no speed sample is produced).
+        // The first prefill after model load is also not steady‑state
+        // evidence. When prefill completes, the warm‑up flag is consumed;
+        // if not, it stays pending so the next turn still gets warm‑up
+        // exemption.
+        let prefill = prefillProgress.value
+        let postLoadWarmupTurn = state.withLock { state -> Bool in
+            if prefill.total > 0, prefill.processed >= prefill.total {
+                return state.postLoadWarmup.consumeCompletedPrefill()
+            }
+            return state.postLoadWarmup.isWarmupTurn
+        }
+        if prefill.total > 0, prefill.processed > 0,
+            let startedAt = prefill.startedAt,
+            !postLoadWarmupTurn,
+            let digest = RequestBudgetController.shared.promptDigest(requestID: requestId),
+            let identity = budgetIdentity(thinkingDisabled: thinkingDisabled)
+        {
+            RequestBudgetController.shared.recordObservedAttempt(
+                identity: identity,
+                bucket: reusedSession ? "hot" : "cold",
+                promptDigest: digest,
+                processed: prefill.processed,
+                total: prefill.total,
+                elapsed: Date().timeIntervalSince(startedAt),
+                requestID: requestId,
+                completed: prefill.processed >= prefill.total)
+        } else if postLoadWarmupTurn, prefill.processed > 0 {
             traceLogger.trace(
-                "[MLX] cancelCommitSkip session=\(executionKey.traceKey)" +
-                " history=\(managed.history.count)" +
-                " rawEv=\(rawEventCount) rawB=\(rawChunkBytes) emitB=\(emittedChunkBytes)"
-            )
-            // Budget observation for cancelled turns: record the actual
-            // prefill progress and duration so the next retry of the same
-            // payload can use it (this turn did not complete prefill, so
-            // no speed sample is produced).
-            // The first prefill after model load is also not steady‑state
-            // evidence. When prefill completes, the warm‑up flag is consumed;
-            // if not, it stays pending so the next turn still gets warm‑up
-            // exemption.
-            let prefill = prefillProgress.value
-            let postLoadWarmupTurn = state.withLock { state -> Bool in
-                if prefill.total > 0, prefill.processed >= prefill.total {
-                    return state.postLoadWarmup.consumeCompletedPrefill()
-                }
-                return state.postLoadWarmup.isWarmupTurn
-            }
-            if prefill.total > 0, prefill.processed > 0,
-                let startedAt = prefill.startedAt,
-                !postLoadWarmupTurn,
-                let digest = RequestBudgetController.shared.promptDigest(requestID: requestId),
-                let identity = budgetIdentity(thinkingDisabled: thinkingDisabled)
-            {
-                RequestBudgetController.shared.recordObservedAttempt(
-                    identity: identity,
-                    bucket: reusedSession ? "hot" : "cold",
-                    promptDigest: digest,
-                    processed: prefill.processed,
-                    total: prefill.total,
-                    elapsed: Date().timeIntervalSince(startedAt),
-                    requestID: requestId,
-                    completed: prefill.processed >= prefill.total)
-            } else if postLoadWarmupTurn, prefill.processed > 0 {
-                traceLogger.trace(
-                    "[BUDGET] skip_record reason=model_warmup cancelled=1" +
-                    " processed=\(prefill.processed)/\(prefill.total)")
-            }
-            // Cancel‑cleanup invariant: a poisoned fragment left in the
-            // table can cause subsequent prefix‑hit requests to hang with
-            // zero output. Eviction forces the next request to create a
-            // healthy session. The criteria live in `CancelEviction` (pure
-            // function, testable). New fragments are evicted if they show
-            // zero events and no reuse; fragments adopted from another
-            // session are not evaluated on event count.
-            // For zero‑event branches, upstream evidence (ledger vs physical
-            // cache) is consulted first; only a proven consistent usable
-            // prefix avoids eviction. Explicit readiness status is deferred
-            // to the session lifecycle protocol.
-            // Memory‑prefix capture for cancelled turns must happen before
-            // eviction (session.clear()) and accepts only the engine's own
-            // proof (`interruptedPrefixBoundary()`: consistent attention‑
-            // layer offsets, verified against line count, token prefix, and
-            // GDN recurrence state). If proof fails, only a rejection
-            // reason is logged.
-            // The snapshot is an independent representation of the session,
-            // so `poisonedSessionEvict` semantics are unchanged: the
-            // poisoned fragment is evicted, while provable prefix remains
-            // in the pool so retries do not repay the same prefill.
-            let capturedPrefixTokens = await NativeMLXPrefixPool.shared.captureInterruptedPrefix(
-                managed.session,
-                modelID: modelName(from: modelPath),
-                kvFingerprint: kvFingerprint,
-                thinkingDisabled: thinkingDisabled,
-                engineIdentity: currentEngineIdentity(),
-                esStateID: executionKey.storageKey,
-                traceKey: executionKey.traceKey
-            )
-            let retention = await cancelledPrefixRetention(managed.session)
-            switch CancelEviction.decide(
-                rawEventCount: rawEventCount,
-                reusedSameSession: reusedSession,
-                adoptedForeignShard: adoptedForeignShard,
-                retainedLedgerTokens: retention.ledgerTokens,
-                cacheProcessedTokens: retention.processedTokens
-            ) {
-            case .keepResident:
-                break
-            case .retainProvenPrefix:
-                // Observation on its own line: keep is not eviction — must not reuse eviction markers for keep.
-                traceLogger.trace(
-                    "[MLX] cancelPrefixRetain session=\(executionKey.traceKey)" +
-                    " retainedTokens=\(retention.ledgerTokens)" +
-                    " captured=\(capturedPrefixTokens)" +
-                    " rawEv=\(rawEventCount)"
-                )
-            case .evictFreshShard:
-                // Refusal reason on its own line: production forensics must distinguish
-                // "ledger empty" from "ledger not empty but inconsistent with physical cache"
-                // — both are evictions with different evidence. When `captured > 0` eviction
-                // still occurs (poisoned shard not retained), but the engine-proven prefix enters the memory pool as independent representation; retry does not re-pay.
-                traceLogger.trace(
-                    "[MLX] cancelPrefixUnproven session=\(executionKey.traceKey)" +
-                    " ledgerTokens=\(retention.ledgerTokens)" +
-                    " processedTokens=\(retention.processedTokens)" +
-                    " captured=\(capturedPrefixTokens)" +
-                    " rawEv=\(rawEventCount)"
-                )
-                await evictInterruptedExecution(
-                    managed: managed,
-                    marker: CancelEviction.freshShardMarker,
-                    sessionLabel: executionKey.traceKey
-                )
-            case .evictAdoptedShard:
-                await evictInterruptedExecution(
-                    managed: managed,
-                    marker: CancelEviction.adoptedShardMarker,
-                    sessionLabel: executionKey.traceKey
-                )
-            }
-            throw CancellationError()
+                "[BUDGET] skip_record reason=model_warmup cancelled=1" +
+                " processed=\(prefill.processed)/\(prefill.total)")
         }
+        // Cancel‑cleanup invariant: a poisoned fragment left in the
+        // table can cause subsequent prefix‑hit requests to hang with
+        // zero output. Eviction forces the next request to create a
+        // healthy session. The criteria live in `CancelEviction` (pure
+        // function, testable). New fragments are evicted if they show
+        // zero events and no reuse; fragments adopted from another
+        // session are not evaluated on event count.
+        // For zero‑event branches, upstream evidence (ledger vs physical
+        // cache) is consulted first; only a proven consistent usable
+        // prefix avoids eviction. Explicit readiness status is deferred
+        // to the session lifecycle protocol.
+        // Memory‑prefix capture for cancelled turns must happen before
+        // eviction (session.clear()) and accepts only the engine's own
+        // proof (`interruptedPrefixBoundary()`: consistent attention‑
+        // layer offsets, verified against line count, token prefix, and
+        // GDN recurrence state). If proof fails, only a rejection
+        // reason is logged.
+        // The snapshot is an independent representation of the session,
+        // so `poisonedSessionEvict` semantics are unchanged: the
+        // poisoned fragment is evicted, while provable prefix remains
+        // in the pool so retries do not repay the same prefill.
+        let capturedPrefixTokens = await NativeMLXPrefixPool.shared.captureInterruptedPrefix(
+            managed.session,
+            modelID: modelName(from: modelPath),
+            kvFingerprint: kvFingerprint,
+            thinkingDisabled: thinkingDisabled,
+            engineIdentity: currentEngineIdentity(),
+            esStateID: executionKey.storageKey,
+            traceKey: executionKey.traceKey
+        )
+        let retention = await cancelledPrefixRetention(managed.session)
+        switch CancelEviction.decide(
+            rawEventCount: rawEventCount,
+            reusedSameSession: reusedSession,
+            adoptedForeignShard: adoptedForeignShard,
+            retainedLedgerTokens: retention.ledgerTokens,
+            cacheProcessedTokens: retention.processedTokens
+        ) {
+        case .keepResident:
+            break
+        case .retainProvenPrefix:
+            // Observation on its own line: keep is not eviction — must not reuse eviction markers for keep.
+            traceLogger.trace(
+                "[MLX] cancelPrefixRetain session=\(executionKey.traceKey)" +
+                " retainedTokens=\(retention.ledgerTokens)" +
+                " captured=\(capturedPrefixTokens)" +
+                " rawEv=\(rawEventCount)"
+            )
+        case .evictFreshShard:
+            // Refusal reason on its own line: production forensics must distinguish
+            // "ledger empty" from "ledger not empty but inconsistent with physical cache"
+            // — both are evictions with different evidence. When `captured > 0` eviction
+            // still occurs (poisoned shard not retained), but the engine-proven prefix enters the memory pool as independent representation; retry does not re-pay.
+            traceLogger.trace(
+                "[MLX] cancelPrefixUnproven session=\(executionKey.traceKey)" +
+                " ledgerTokens=\(retention.ledgerTokens)" +
+                " processedTokens=\(retention.processedTokens)" +
+                " captured=\(capturedPrefixTokens)" +
+                " rawEv=\(rawEventCount)"
+            )
+            await evictInterruptedExecution(
+                managed: managed,
+                marker: CancelEviction.freshShardMarker,
+                sessionLabel: executionKey.traceKey
+            )
+        case .evictAdoptedShard:
+            await evictInterruptedExecution(
+                managed: managed,
+                marker: CancelEviction.adoptedShardMarker,
+                sessionLabel: executionKey.traceKey
+            )
+        }
+    }
 
+    private struct GenerationFinalizationInput {
+        let requestId: String
+        let executionKey: AgentExecutionKey
+        let executionId: String
+        let mapKey: String
+        let managed: ManagedSession
+        let reusedSession: Bool
+        let adoptedForeignShard: Bool
+        let currentToolSchemaFingerprint: String
+        let kvSettings: KVCacheSettings?
+        let thinkingDisabled: Bool
+        let toolChoice: ToolChoiceSelection
+        let tools: [JSONValue]?
+        let messages: [JSONValue]
+        let incoming: [Chat.Message]
+        let delta: [Chat.Message]
+        let incomingBytes: Int
+        let cacheTokensBefore: Int?
+        let params: GenerateParameters
+        let outcome: GenerationStreamOutcome
+    }
+
+    private struct GenerationFinalizationResult {
+        let result: GenerationResult
+        let diagnosticRecordedB6: Bool
+    }
+
+    /// Stage: Generation Finalization.
+    ///
+    /// Enforces the tool-choice contract, commits the assistant turn to the
+    /// live session, runs post-completion LRU eviction, then records token
+    /// ratio, structured observation, diagnostics, the per-turn log line and
+    /// prefill budget samples before returning usage and completion. Ordering,
+    /// log format and the fail-closed stop-reason mapping are unchanged.
+    private func finalizeCompletedGeneration(
+        _ input: GenerationFinalizationInput
+    ) async throws -> GenerationFinalizationResult {
+        let requestId = input.requestId
+        let executionKey = input.executionKey
+        let executionId = input.executionId
+        let mapKey = input.mapKey
+        let managed = input.managed
+        let reusedSession = input.reusedSession
+        let adoptedForeignShard = input.adoptedForeignShard
+        let currentToolSchemaFingerprint = input.currentToolSchemaFingerprint
+        let kvSettings = input.kvSettings
+        let thinkingDisabled = input.thinkingDisabled
+        let toolChoice = input.toolChoice
+        let tools = input.tools
+        let messages = input.messages
+        let incoming = input.incoming
+        let delta = input.delta
+        let incomingBytes = input.incomingBytes
+        let cacheTokensBefore = input.cacheTokensBefore
+        let params = input.params
+        let outcome = input.outcome
+        let ttft = outcome.ttft
+        let completedText = outcome.completedText
+        let toolCalls = outcome.toolCalls
+        let tokensPerSecond = outcome.tokensPerSecond
+        let promptTokens = outcome.promptTokens
+        let generationTokens = outcome.generationTokens
+        let promptSeconds = outcome.promptSeconds
+        let cachedPromptTokens = outcome.cachedPromptTokens
+        let cacheEfficiency = outcome.cacheEfficiency
+        let cacheReuseMode = outcome.cacheReuseMode
+        let cacheForkCommon = outcome.cacheForkCommon
+        let cacheForkLedger = outcome.cacheForkLedger
+        let rawEventCount = outcome.rawEventCount
+        let rawChunkBytes = outcome.rawChunkBytes
+        let emittedChunkBytes = outcome.emittedChunkBytes
+        let stopReason = outcome.stopReason
+        var diagnosticRecordedB6 = false
         let emittedToolNames = toolCalls.map { $0.function.name }
         guard toolChoice.isSatisfied(by: emittedToolNames) else {
             // A turn that violated its tool-choice contract is not a usable
@@ -2607,13 +2713,20 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
                 "\(toolChoice.wireName) violated the tool-choice contract")
         }
 
+        // The transcript ledger stores the reply in the same rendered form the
+        // next request's element fold will produce from the client's echo. A
+        // raw reply stored here and folded to `[元素摘要…]` on the next request
+        // is a false prefix fork at this exact index (reuseMiss prefix=false,
+        // full cold prefill). Same pure rule, both sides.
+        let committedText = TurnDigestRendering.foldedElementText(
+            role: "assistant", text: completedText)
         let assistant = Chat.Message.assistant(
-            completedText,
+            committedText,
             toolCalls: toolCalls.isEmpty ? nil : toolCalls
         )
         let completedHistory = incoming + [assistant]
         let completedHistoryJSON = messages + [
-            Self.assistantToJSON(content: completedText, toolCalls: toolCalls)
+            Self.assistantToJSON(content: committedText, toolCalls: toolCalls)
         ]
         state.withLock { state in
             if let current = state.sessions[mapKey], current === managed {
@@ -2808,26 +2921,245 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
                 tokensPerSecond: tokensPerSecond
             )
             : nil
-        return GenerationResult(
-            text: completedText, usage: usage, completion: completion)
+        return GenerationFinalizationResult(
+            result: GenerationResult(
+                text: completedText, usage: usage, completion: completion),
+            diagnosticRecordedB6: diagnosticRecordedB6)
     }
 
-    /// When memory is tight, return idle memory this process holds; when not, do nothing,
-    /// leaving buffers for next turn's reuse. Decision based on footprint, not "looks big":
-    /// the model itself occupies 20 GB; only when footprint exceeds 3/5 of physical memory does it indicate the process is squeezing the machine.
-    private nonisolated func releaseIdleMemoryIfTight(trigger: String) {
-        // Release toggle: default is not to release (to keep KV reuse), `1` forces,
-        // `auto` restores old footprint criterion. See RuntimeTuning.turnEndReleaseMode.
-        let mode = RuntimeTuning.turnEndReleaseMode()
-        let tight = mode == "force"
-            || (mode == "auto"
-                && RuntimeTuning.footprintBytes() > RuntimeTuning.idleReleaseFootprintBytes)
-        if tight {
-            Memory.clearCache()
-            malloc_zone_pressure_relief(nil, 0)
+    /// Pre-gate snapshot of the stored session under this request's map key.
+    /// Only these two fields are read after acquisition (diagnostics); the
+    /// `ManagedSession` itself travels in `AcquiredGenerationSession.managed`.
+    private struct ExistingSessionSnapshot {
+        let history: [Chat.Message]
+        let kvFingerprint: String?
+    }
+
+    private struct AcquiredGenerationSession {
+        let mapKey: String
+        let managed: ManagedSession
+        let reusedSession: Bool
+        let adoptedForeignShard: Bool
+        let messages: [JSONValue]
+        let incoming: [Chat.Message]
+        let kvFingerprint: String?
+        let existing: ExistingSessionSnapshot?
+    }
+
+    /// Stage: Session Acquisition.
+    ///
+    /// Resolves the map key and the stored session under the state lock,
+    /// normalises a tool-echo continuation before the continuity gate, then
+    /// picks the path: extend the stored session on a strict prefix hit, adopt
+    /// a live shard from another request-scoped key (ownership transfer), or
+    /// cold-build a new session and register it. Returns the acquired session
+    /// and the messages/incoming that the rest of the turn must use.
+    private func acquireGenerationSession(
+        container: ModelContainer,
+        messages: [JSONValue],
+        incoming: [Chat.Message],
+        executionKey: AgentExecutionKey,
+        requestId: String,
+        kvSettings: KVCacheSettings?,
+        thinkingDisabled: Bool,
+        params: GenerateParameters,
+        additionalContext: [String: any Sendable]?,
+        toolSpecs: [ToolSpec]?
+    ) -> AcquiredGenerationSession {
+        var messages = messages
+        var incoming = incoming
+        // Ownership transfer completes inside adoptLiveSession's critical section; this key is not subsequently rewritten.
+        let mapKey = Self.sessionMapKey(
+            storageKey: executionKey.storageKey,
+            firstMessage: incoming.first.map { (role: $0.role.rawValue, content: $0.content) }
+        )
+        let existing = state.withLock { state -> (
+            managed: ManagedSession,
+            history: [Chat.Message],
+            historyJSON: [JSONValue],
+            kvFingerprint: String?
+        )? in
+            guard let managed = state.sessions[mapKey] else { return nil }
+            return (
+                managed: managed,
+                history: managed.history,
+                historyJSON: managed.historyJSON,
+                kvFingerprint: managed.kvFingerprint
+            )
         }
-        // One line per turn: reading when not tight is also useful — it proves "did not cross the line", not "not measured".
-        logMemory(tight ? "idle-release:\(trigger)" : "turn:\(trigger) mode=\(mode)")
+        var managed: ManagedSession
+        var reusedSession = false
+        // Route B prefix pool hit round: this session's representation comes from the shared pool snapshot (already reconciled),
+        // so roll-forward does not need to perform conditional restore on it.
+        /// Ownership transfer: this round took over a live shard from another request-level identity key (transfer, not shared alias).
+        /// On cancel, evict this round's shard together with same-origin aliases.
+        var adoptedForeignShard = false
+
+        let kvFingerprint = kvSettings.map { String(describing: $0) }
+
+        // The client re-renders assistant tool turns, so its echo may arrive split
+        // into text + call positions or with re-serialised parameters. That is the
+        // same turn, not a fork: normalise it BEFORE the continuity gate, exactly
+        // as the budget path above already does. Reading the raw echo as the gate
+        // input forked a session the engine already held at index 40 and rebuilt
+        // 87k tokens six times on 2026-12-08.
+        var echoMerged: (json: [JSONValue], messages: [Chat.Message])?
+        if let existing,
+           incoming.count > existing.history.count,
+           existing.kvFingerprint == kvFingerprint {
+            let normalization = Self.normalizeToolEcho(
+                messages, against: existing.historyJSON)
+            if normalization.changed {
+                echoMerged = (
+                    normalization.messages,
+                    Self.makeChatMessages(normalization.messages))
+                traceLogger.trace(
+                    "[MLX] toolEchoNormalize key=\(executionKey.traceKey)" +
+                    " merged=\(normalization.mergedPairs)" +
+                    " replaced=\(normalization.replacedCalls) gate=pre")
+            }
+        }
+        let gateIncoming = echoMerged?.messages ?? incoming
+
+        if let existing,
+           gateIncoming.count > existing.history.count,
+           existing.kvFingerprint == kvFingerprint,
+           Self.isPrefix(existing.history, of: gateIncoming) {
+            managed = existing.managed
+            state.withLock { state in
+                if let current = state.sessions[mapKey], current === existing.managed {
+                    current.lastActivity = Date()
+                }
+            }
+            reusedSession = true
+            if let echoMerged {
+                messages = echoMerged.json
+                incoming = echoMerged.messages
+            }
+        } else {
+            // Reuse failure criteria: when prefix=false, the prefixMismatch above provides details;
+            // count or fingerprint failures would otherwise be silent, but retry cold prefill timing (~600s)
+            // sits just above the client reconnect threshold and must be observable.
+            if let existing {
+                let countOk = gateIncoming.count > existing.history.count
+                let fpOk = existing.kvFingerprint == kvFingerprint
+                let prefixOk = Self.isPrefix(existing.history, of: gateIncoming)
+                if !countOk || !fpOk || !prefixOk {
+                    traceLogger.trace(
+                        "[MLX] reuseMiss count=\(countOk) fp=\(fpOk) prefix=\(prefixOk)" +
+                        " history=\(existing.history.count) incoming=\(gateIncoming.count)" +
+                        " fpHistory=\(existing.kvFingerprint ?? "-") fpIncoming=\(kvFingerprint ?? "-")"
+                    )
+                    observation.noteReuseMiss()
+                }
+            }
+            if let existing,
+               gateIncoming.count > existing.history.count,
+               let mismatch = Self.firstPrefixMismatch(existing.history, of: gateIncoming) {
+                let historyMessage = existing.history[mismatch]
+                let incomingMessage = gateIncoming[mismatch]
+                traceLogger.trace(
+                    "[MLX] prefixMismatch index=\(mismatch) role=\(incomingMessage.role.rawValue)" +
+                    " historyTool=\(historyMessage.tool != nil) incomingTool=\(incomingMessage.tool != nil)" +
+                    " history=\(existing.history.count) incoming=\(incoming.count)"
+                )
+                traceLogger.trace(
+                    Self.prefixDiffLine(
+                        index: mismatch,
+                        stored: historyMessage,
+                        incoming: incomingMessage
+                    )
+                )
+                observation.notePrefixMismatch()
+            }
+            if existing == nil,
+                      AgentExecutionKey.isRequestScopedSession(executionKey.storageKey),
+                      let adopted = adoptLiveSession(
+                        incoming: incoming,
+                        kvFingerprint: kvFingerprint,
+                        thinkingDisabled: thinkingDisabled,
+                        owner: executionKey,
+                        ownerKey: mapKey,
+                        requestId: requestId) {
+                // Cross-request live session continuation: when the client carries a new
+                // request-level sessionId each round and the transcript appends
+                // incrementally, a compatible shard from another request within the same
+                // process can be adopted — this round pays only the delta instead of a
+                // repeated cold prefill. Compatibility criteria live entirely in
+                // SessionAdoption (same agent scope, strict prefix, kv fingerprint,
+                // thinking config, not in-flight, request-level shard only); any failure
+                // falls to the cold path below. Placed after the pool query: the pool is
+                // off by default and never decides product behaviour, and when it is
+                // enabled its precedence is preserved rather than shadowed here.
+                //
+                // Claim completes the ownership transfer (inside adoptLiveSession's lock):
+                // the shard is detached from the original request key and registered under
+                // this round's mapKey; the execution identity is rebound to this round's
+                // request. Thereafter write-back, in-flight marking and cancel eviction all
+                // hit this key. An original request replaying a shorter transcript fails
+                // `historyCount < incomingCount`, so it is not adopted and falls to the
+                // cold path — the branch advanced here never writes back into the original
+                // request's mapping.
+                managed = adopted.session
+                reusedSession = true
+                adoptedForeignShard = true
+                let fromTail = adopted.fromKey.split(separator: "#").first?
+                    .split(separator: "-").last.map { String($0.suffix(6)) }
+                    ?? String(adopted.fromKey.suffix(6))
+                traceLogger.trace(
+                    "[MLX] sessionAdopt key=\(executionKey.traceKey)" +
+                    " from=\(fromTail) own=transfer" +
+                    " history=\(adopted.session.history.count)" +
+                    " incoming=\(incoming.count)" +
+                    " delta=\(incoming.count - adopted.session.history.count)"
+                )
+                observation.noteSessionAdopt()
+            } else {
+                let history = Array(incoming.dropLast())
+                let session = ChatSession(
+                    container,
+                    history: history,
+                    generateParameters: params,
+                    additionalContext: additionalContext,
+                    tools: toolSpecs
+                )
+                managed = ManagedSession(
+                    session: session,
+                    history: history,
+                    historyJSON: Array(messages.dropLast()),
+                    kvFingerprint: kvFingerprint,
+                    thinkingDisabled: thinkingDisabled
+                )
+                managed.executionKey = executionKey
+                managed.inFlightRequestId = requestId
+                reusedSession = false
+                observation.noteColdRebuild()
+                state.withLock { $0.sessions[mapKey] = managed }
+                let baseMapKey = Self.baseSessionMapKey(
+                    storageKey: executionKey.storageKey)
+                if mapKey != baseMapKey {
+                    // Display only the shard marker/fingerprint, never the
+                    // encoded internal map-key body or the full storage key.
+                    traceLogger.trace(
+                        "[MLX] sessionClientSplit key=\(executionKey.traceKey)" +
+                        "\(String(mapKey.dropFirst(baseMapKey.count)))" +
+                        " note=system-prompt client shard"
+                    )
+                }
+            }
+        }
+
+        return AcquiredGenerationSession(
+            mapKey: mapKey,
+            managed: managed,
+            reusedSession: reusedSession,
+            adoptedForeignShard: adoptedForeignShard,
+            messages: messages,
+            incoming: incoming,
+            kvFingerprint: kvFingerprint,
+            existing: existing.map {
+                ExistingSessionSnapshot(history: $0.history, kvFingerprint: $0.kvFingerprint)
+            })
     }
 
     /// Cross-request adoption of a live session shard. The criterion is a pure

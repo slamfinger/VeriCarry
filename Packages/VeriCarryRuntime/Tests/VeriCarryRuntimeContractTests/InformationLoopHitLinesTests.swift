@@ -23,7 +23,7 @@ final class InformationLoopHitLinesTests: XCTestCase {
     func testOnlyHitLinesAreSlicedWithSplitNumbering() {
         let body = "alpha\n\nbeta line\n\ngamma 关键词 here\n"
         let keywords = [fold("关键词")]
-        let hits = InformationLoop.hitLines(
+        let hits = InfoLoopTextMatcher.hitLines(
             body: body, foldedKeywords: keywords, buckets: buckets(keywords))
         XCTAssertEqual(hits.count, 1, "只有一行命中")
         XCTAssertEqual(hits.first?.lineNo, 5, "空行也占号，与 split 口径一致")
@@ -35,7 +35,7 @@ final class InformationLoopHitLinesTests: XCTestCase {
         let body = "ab\ncd\n"
         let keywords = [fold("bc")]
         XCTAssertTrue(
-            InformationLoop.hitLines(
+            InfoLoopTextMatcher.hitLines(
                 body: body, foldedKeywords: keywords, buckets: buckets(keywords)
             ).isEmpty,
             "跨行的字面量不是这一行里的命中")
@@ -44,7 +44,7 @@ final class InformationLoopHitLinesTests: XCTestCase {
     func testLastLineWithoutTrailingNewlineIsScanned() {
         let body = "one\ntwo xyz"
         let keywords = [fold("xyz")]
-        let hits = InformationLoop.hitLines(
+        let hits = InfoLoopTextMatcher.hitLines(
             body: body, foldedKeywords: keywords, buckets: buckets(keywords))
         XCTAssertEqual(hits.map(\.lineNo), [2])
         XCTAssertEqual(hits.first?.line, "two xyz")
@@ -54,7 +54,7 @@ final class InformationLoopHitLinesTests: XCTestCase {
     func testFirstHitInLineWinsAndCaseIsFolded() {
         let body = "x\nFoo foo FOO\n"
         let keywords = [fold("foo")]
-        let hits = InformationLoop.hitLines(
+        let hits = InfoLoopTextMatcher.hitLines(
             body: body, foldedKeywords: keywords, buckets: buckets(keywords))
         XCTAssertEqual(hits.map(\.lineNo), [2])
         XCTAssertEqual(hits.first?.hit, 0, "行里最早的那次命中")
@@ -66,13 +66,13 @@ final class InformationLoopHitLinesTests: XCTestCase {
     func testCRLFNeverEndsALine() {
         let body = "a\r\nb\n\nneedle here\n"
         let crlf = [fold("a\r\nb")]
-        let whole = InformationLoop.hitLines(
+        let whole = InfoLoopTextMatcher.hitLines(
             body: body, foldedKeywords: crlf, buckets: buckets(crlf))
         XCTAssertEqual(whole.map(\.lineNo), [1], "a\\r\\nb 整行都被 CRLF 词命中")
         XCTAssertEqual(whole.first?.line, "a\r\nb")
 
         let needle = [fold("needle")]
-        let tail = InformationLoop.hitLines(
+        let tail = InfoLoopTextMatcher.hitLines(
             body: body, foldedKeywords: needle, buckets: buckets(needle))
         XCTAssertEqual(tail.map(\.lineNo), [3], "中间空行占号")
         XCTAssertEqual(tail.first?.line, "needle here")
@@ -83,15 +83,15 @@ final class InformationLoopHitLinesTests: XCTestCase {
     func testKeywordScoreCountsDistinctPresentKeywords() {
         let text = Substring("Foo 中文 foo2 bar")
         XCTAssertEqual(
-            InformationLoop.keywordScore(text, folded: [fold("foo")]), 1,
+            InfoLoopTextMatcher.keywordScore(text, folded: [fold("foo")]), 1,
             "同一个词出现两次只算一分")
         XCTAssertEqual(
-            InformationLoop.keywordScore(
+            InfoLoopTextMatcher.keywordScore(
                 text, folded: [fold("FOO"), fold("中文"), fold("BAR"), fold("absent")]),
             3)
-        XCTAssertEqual(InformationLoop.keywordScore(text, folded: []), 0)
+        XCTAssertEqual(InfoLoopTextMatcher.keywordScore(text, folded: []), 0)
         XCTAssertEqual(
-            InformationLoop.keywordScore(Substring("ab"), folded: [fold("abc")]), 0,
+            InfoLoopTextMatcher.keywordScore(Substring("ab"), folded: [fold("abc")]), 0,
             "比正文长的词不命中")
     }
 }

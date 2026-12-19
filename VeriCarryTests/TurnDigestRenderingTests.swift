@@ -123,4 +123,51 @@ final class TurnDigestRenderingTests: XCTestCase {
         XCTAssertFalse(TurnDigestRendering.isStaleEnvironmentGap(messages, from: 1, to: 3))
         XCTAssertFalse(TurnDigestRendering.isStaleEnvironmentGap(messages, from: 0, to: 1))
     }
+
+    /// The engine commits the reply through the same pure fold the renderer
+    /// applies to the client's next echo. Storing the raw reply while the echo
+    /// renders as a digest failed the continuity prefix gate at that index and
+    /// forced a full cold prefill (trace 2026-12-19 23:56:37, index 21).
+    func testFoldedElementTextIsTheCommittedAssistantEchoForm() {
+        let raw = "...\n\n" + (0..<10).map {
+            "第\($0)句：这是用于验证元素摘要折叠的长回复，包含数字 \($0) 和 /tmp/model-roots/path。"
+        }.joined()
+        let committed = TurnDigestRendering.foldedElementText(
+            role: "assistant", text: raw)
+        XCTAssertTrue(committed.hasPrefix("[元素摘要·assistant 原文 \(raw.count) 字"),
+                      committed)
+        XCTAssertLessThan(committed.count, raw.count)
+        // The next request's render of the client's echo must land on the same
+        // bytes: the fold is pure and idempotent.
+        XCTAssertEqual(
+            TurnDigestRendering.foldedElementText(role: "assistant", text: raw),
+            committed)
+        XCTAssertEqual(
+            TurnDigestRendering.foldedElementText(role: "assistant", text: committed),
+            committed)
+    }
+
+    func testFoldedElementTextLeavesShortAndAlreadyDigestElementsAlone() {
+        XCTAssertEqual(
+            TurnDigestRendering.foldedElementText(role: "assistant", text: "..."),
+            "...")
+        // The renderer trims every element it visits; the commit must store the
+        // trimmed form so the next request's exact echo comparison matches.
+        XCTAssertEqual(
+            TurnDigestRendering.foldedElementText(role: "assistant", text: "...\n\n"),
+            "...")
+        XCTAssertEqual(
+            TurnDigestRendering.foldedElementText(role: "assistant", text: ""),
+            "")
+        XCTAssertEqual(
+            TurnDigestRendering.foldedElementText(role: "assistant", text: "   \n"),
+            "   \n")
+        let digest = "[元素摘要·assistant 原文 3 字，保留 1/1 句]\n..."
+        XCTAssertEqual(
+            TurnDigestRendering.foldedElementText(role: "assistant", text: digest),
+            digest)
+        XCTAssertEqual(
+            TurnDigestRendering.foldedElementText(role: "tool", text: "[leg v3 命令]"),
+            "[leg v3 命令]")
+    }
 }
