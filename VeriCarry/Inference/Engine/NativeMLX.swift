@@ -2758,23 +2758,8 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
         observation.noteEngineTokens(prompt: promptTokens, cacheHit: reportedCacheHit,
                                      generation: generationTokens, mode: reportedMode,
                                      reused: reusedSession)
-        // T-1: termination reason is only given by vendor's info event; without it
-        // there is no evidence. Treat as `unconfirmed`. Both protocol layer and
-        // settlement gate share this decision; missing signal must never equal natural end.
-        let completion: GenerationCompletion
-        switch stopReason {
-        case .some(.stop): completion = .complete
-        case .some(.length): completion = .capped
-        case .some(.cancelled): completion = .cancelled
-        // mlx-swift-lm 3.33.0 adds .interrupted for a generation that stopped
-        // before a normal terminal reason. It is not a confirmed completion
-        // and is not the same as an explicit cancellation; keep it fail-closed.
-        case .some(.interrupted): completion = .unconfirmed
-        // Official .steered: generation was redirected by steering, not ended naturally;
-        // classify as `unconfirmed` (fail-closed, same as missing info event). Must not be presented as complete answer.
-        case .some(.steered): completion = .unconfirmed
-        case .none: completion = .unconfirmed
-        }
+        // T-1 fail-closed stop-reason table (see NativeMLXCompletion.swift).
+        let completion = Self.completion(for: stopReason)
 
         // End-of-turn completion line: per-turn true values for mode, reuse, cacheEff, ttft
         // captured via positional matrix. Pure telemetry, no behavior change; one line per turn.
@@ -2787,8 +2772,9 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
         if MessageSignatureDiagnostics.enabled,
            MessageSignatureDiagnostics.isCurrentChatRequest(requestId) {
             diagnosticRecordedB6 = true
-            let diagnosticRoute = adoptedForeignShard ? "session_adopt"
-                : reusedSession ? "prefix_extend" : "cold_rebuild"
+            let diagnosticRoute = Self.completionDiagnosticRoute(
+                adoptedForeignShard: adoptedForeignShard,
+                reusedSession: reusedSession)
             MessageSignatureDiagnostics.recordMetrics(
                 requestID: requestId,
                 sessionID: executionKey.sessionId,
@@ -2808,59 +2794,35 @@ public final class NativeMLX: Runtime, @unchecked Sendable {
                 route: diagnosticRoute,
                 kvStrategy: kvSettings?.strategy ?? "fullPrecision")
         }
-        var log =
-            "[MLX] session=\(executionKey.traceKey) messages=\(incoming.count)" +
-            " exec=\(executionId.prefix(6))" +
-            " history=\(managed.history.count) delta=\(delta.count) reuse=\(reusedSession)"
-        if let kvSettings {
-            log += " kv=\(kvSettings.strategy ?? "fullPrecision")"
-        }
-        if let ttft {
-            log += String(format: " ttft=%dms", Int(ttft * 1000))
-        }
-        if let cacheTokensBefore {
-            log += " cacheTokens=\(cacheTokensBefore)"
-        }
-        if let reportedCacheHit {
-            log += " cacheHitTokens=\(reportedCacheHit)"
-        }
-        if let reportedCacheEff {
-            log += String(format: " cacheEff=%.2f", reportedCacheEff)
-        }
-        if let reportedMode {
-            log += " mode=\(reportedMode)"
-        }
-        if let c = cacheForkCommon, let l = cacheForkLedger {
-            log += " fork@common=\(c)/\(l)"
-        }
-        if let promptTokens {
-            log += " promptTokens=\(promptTokens)"
-        }
-        if let promptSeconds {
-            log += String(format: " promptTime=%.1fs", promptSeconds)
-        }
-        if let tokensPerSecond {
-            log += String(format: " tps=%.1f", tokensPerSecond)
-        }
-        // Keep the tool-decision inputs and outcome on every generation line.
-        // This distinguishes auto-with-no-call from required-with-no-call without
-        // logging tool schemas or arguments.
-        log += " toolChoice=\(toolChoice.wireName)"
-        log += " toolSchemas=\(tools?.count ?? 0)"
-        log += " toolCalls=\(toolCalls.count)"
-        if adoptedForeignShard {
-            // Adoption means ownership transfer. `session=` is always this
-            // turn's own request-scoped identity; `adopt=1` declares this turn took over
-            // the live shard from another request key (ownership transfer), not a shared alias.
-            log += " adopt=1"
-        }
-        log += " rawEv=\(rawEventCount) rawB=\(rawChunkBytes) emitB=\(emittedChunkBytes)"
-        // Append at end without disturbing existing positional capture (mode/reuse/cacheEff/ttft
-        // before it). genTokens/maxTokens allow direct determination of hitting ceiling without reverse-calculating tps.
-        log += " stop=\(completion.wireName)" +
-            " genTokens=\(generationTokens.map(String.init) ?? "nil")" +
-            // `Optional(8)` is Swift debug interpolation, not a human-readable number.
-            " maxTokens=\(params.maxTokens.map(String.init) ?? "-")"
+        let log = Self.completionTraceLine(
+            Self.CompletionTraceValues(
+                sessionTraceKey: executionKey.traceKey,
+                messagesCount: incoming.count,
+                executionId: executionId,
+                historyCount: managed.history.count,
+                deltaCount: delta.count,
+                reusedSession: reusedSession,
+                kvStrategy: kvSettings.map { $0.strategy ?? "fullPrecision" },
+                ttft: ttft,
+                cacheTokensBefore: cacheTokensBefore,
+                reportedCacheHit: reportedCacheHit,
+                reportedCacheEff: reportedCacheEff,
+                reportedMode: reportedMode,
+                cacheForkCommon: cacheForkCommon,
+                cacheForkLedger: cacheForkLedger,
+                promptTokens: promptTokens,
+                promptSeconds: promptSeconds,
+                tokensPerSecond: tokensPerSecond,
+                toolChoiceWireName: toolChoice.wireName,
+                toolSchemasCount: tools?.count ?? 0,
+                toolCallsCount: toolCalls.count,
+                adoptedForeignShard: adoptedForeignShard,
+                rawEventCount: rawEventCount,
+                rawChunkBytes: rawChunkBytes,
+                emittedChunkBytes: emittedChunkBytes,
+                completionWireName: completion.wireName,
+                generationTokens: generationTokens,
+                maxTokens: params.maxTokens))
 
         // Real prefill samples (cold/warm bucketing) plus same-payload completion
         // observations. info.promptTokenCount is the actual delta prefill for this turn,
