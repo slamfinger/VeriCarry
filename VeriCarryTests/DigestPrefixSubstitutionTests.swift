@@ -956,9 +956,9 @@ final class DigestPrefixSubstitutionTests: XCTestCase {
 
     // MARK: - Anchors
 
-    private func l3Question(version: String = "2") -> String {
+    private func l3Question(version: String = "2", lead: String? = nil) -> String {
         """
-        请记住以下源记录，只回一句“已收到”：
+        \(lead ?? "请记住以下源记录，只回一句“已收到”：")
 
         source_id: C60C1378-2740-4B57-9EB9-1F0F4E2AA306
         version: \(version)
@@ -1141,6 +1141,56 @@ final class DigestPrefixSubstitutionTests: XCTestCase {
         }
     }
 
+    /// A digest brief that cannot be built at all (zero budget while source
+    /// carriers must be preserved) closes the gate with `l3_source_budget`:
+    /// the client's history stays raw, no compaction and no fold is rendered.
+    func testL3SourceBudgetFailureKeepsRawHistory() async throws {
+        setenv("VERICARRY_DIGEST_PREFIX_SUBSTITUTION", "1", 1)
+        setenv("VERICARRY_DIGEST_COMPACTION_KEEP", "1", 1)
+        setenv("VERICARRY_DIGEST_COMPACTION_TRIGGER_TURNS", "2", 1)
+        setenv("VERICARRY_DIGEST_COMPACTION_TRIGGER_CHARS", "0", 1)
+        setenv("VERICARRY_DIGEST_COMPACTION_BUDGET_CHARS", "0", 1)
+        let session = "l3budget-\(UUID().uuidString)"
+        // Distinct leads keep the four questions four distinct runs; the record
+        // block itself stays byte-identical so every question parses as a carrier.
+        let q1 = l3Question(lead: "轮次一：请记住以下源记录，只回一句“已收到”：")
+        let q2 = l3Question(lead: "轮次二：请记住以下源记录，只回一句“已收到”：")
+        let q3 = l3Question(lead: "轮次三：请记住以下源记录，只回一句“已收到”：")
+        let q4 = l3Question(lead: "轮次四：请记住以下源记录，只回一句“已收到”：")
+        try await withServer {
+            _ = try await self.dispatch(session: session, messages: [self.system, self.user(q1)])
+            _ = try await self.dispatch(session: session, messages: [
+                self.system, self.user(q1), self.assistant("A1-K"), self.user(q2),
+            ])
+            _ = try await self.dispatch(session: session, messages: [
+                self.system, self.user(q1), self.assistant("A1-K"),
+                self.user(q2), self.assistant("A2-K"), self.user(q3),
+            ])
+            _ = try await self.dispatch(session: session, messages: [
+                self.system, self.user(q1), self.assistant("A1-K"),
+                self.user(q2), self.assistant("A2-K"),
+                self.user(q3), self.assistant("A3-K"), self.user(q4),
+            ])
+            for t in 1...4 {
+                try await self.seedDigest(session: session, turn: t, text: "DIGEST-KB-\(t)")
+            }
+            _ = try await self.dispatch(session: session, messages: [
+                self.system, self.user(q1), self.assistant("A1-K"),
+                self.user(q2), self.assistant("A2-K"),
+                self.user(q3), self.assistant("A3-K"),
+                self.user(q4), self.assistant("A4-K"), self.user("Q5-KB"),
+            ])
+            let rendered = self.renderedTexts(self.stub.messages)
+            XCTAssertEqual(rendered.count, 10)
+            XCTAssertTrue(rendered[1].hasSuffix(q1), "gate closed: first turn stays verbatim")
+            XCTAssertFalse(rendered.contains { $0.contains("[Compacted") }, "no brief rendered")
+            XCTAssertFalse(
+                rendered.contains { $0.contains("[Earlier turn t1 digest]") },
+                "no fold on the closed gate")
+            XCTAssertTrue(rendered.last?.hasSuffix("Q5-KB") == true, "frontier intact")
+        }
+    }
+
     /// Product default (owner 2026-11-23): with the flag UNSET, substitution is
     /// ON — settled history renders as the digest chain without any env arming.
     /// Guards the default-ON correction against accidental reversion to OFF.
@@ -1228,6 +1278,32 @@ final class DigestPrefixSubstitutionTests: XCTestCase {
             XCTAssertTrue(rendered[1].hasSuffix("Q1-MM"))
             self.assertFolded(rendered, at: 2, "[Earlier turn t1 digest] DIGEST-MM-ONE")
             XCTAssertTrue(rendered[3].hasSuffix("Q2-MM"), "frontier intact")
+        }
+    }
+
+    /// A real gap in the ledger (a turn index below `highest` is missing) is
+    /// store inconsistency, not a phantom tail: the gate closes with
+    /// `ledger_gap` and the client's array is kept verbatim.
+    func testLedgerGapFailsGateWithoutFolding() async throws {
+        setenv("VERICARRY_DIGEST_PREFIX_SUBSTITUTION", "1", 1)
+        let session = "ledgergap-\(UUID().uuidString)"
+        try await withServer {
+            _ = try await self.dispatch(session: session, messages: [self.system, self.user("Q1-LG")])
+            try await self.seedDigest(session: session, turn: 1, text: "DIGEST-LG-ONE")
+            // Turn 3 is present while turn 2 never landed: highest=3, missing=[2].
+            try self.executeDatabaseSQL("""
+            INSERT INTO chat_turn_ledger(session_id, turn_index, request_id, seen_at)
+            VALUES('\(session)', 3, 'external-3', '816900000.0');
+            """)
+            _ = try await self.dispatch(session: session, messages: [
+                self.system, self.user("Q1-LG"), self.assistant("A1-LG"), self.user("Q2-LG"),
+            ])
+            let rendered = self.renderedTexts(self.stub.messages)
+            XCTAssertEqual(rendered.count, 4)
+            XCTAssertTrue(rendered[1].hasSuffix("Q1-LG"))
+            XCTAssertEqual(rendered[2], "A1-LG", "gate closed: no fold")
+            XCTAssertTrue(rendered[3].hasSuffix("Q2-LG"))
+            XCTAssertFalse(rendered.contains { $0.contains("[Earlier turn") })
         }
     }
 

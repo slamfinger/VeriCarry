@@ -111,4 +111,26 @@ final class DigestPrefixCompactionPureTests: XCTestCase {
         XCTAssertTrue(tight.hasSuffix("t2]"), "the closing marker sits at the tail")
         XCTAssertTrue(tight.contains("…"))
     }
+
+    /// The three inputs that make `briefPreservingSources` refuse the brief
+    /// (the render gate's `l3_source_budget` condition): no carrier block at
+    /// all, a non-positive budget, or a budget below the smallest squeeze
+    /// (`room > 8`). A workable budget always produces one.
+    func testCompactionCarrierBriefRefusesOnlyWithoutCarryableBlock() {
+        let source = "[L3 source records t1]\nsource_id: X\n[/L3 source records t1]"
+        let digests = [(turnIndex: 1, digest: "叙述一")]
+        XCTAssertNil(
+            DigestPrefixCompaction.briefPreservingSources(
+                digests, sourceBlocks: [], budgetChars: 800))
+        XCTAssertNil(
+            DigestPrefixCompaction.briefPreservingSources(
+                digests, sourceBlocks: [source], budgetChars: 0))
+        XCTAssertNil(
+            DigestPrefixCompaction.briefPreservingSources(
+                digests, sourceBlocks: [source], budgetChars: 1),
+            "no room for even a squeezed block")
+        XCTAssertNotNil(
+            DigestPrefixCompaction.briefPreservingSources(
+                digests, sourceBlocks: [source], budgetChars: 800))
+    }
 }

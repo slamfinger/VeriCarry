@@ -816,7 +816,10 @@ extension HTTPServer {
                 break
             }
         }
-        guard covered > 0 else { return gateFail(covered == 0 ? "l3_source_parse" : "no_coverage") }
+        // Reaching here with no coverage means the source-record loop cut the
+        // prefix to zero right above: the only writer of `covered` between the
+        // earlier `no_coverage` gate and this point is the parse-failure catch.
+        guard covered > 0 else { return gateFail("l3_source_parse") }
         // The rendered array keeps the client's own shape: same count, same order,
         // same roles, same tool_call ids. Only the TEXT of covered elements shrinks.
         // Dropping messages and inserting digest rows renumbers everything after the
