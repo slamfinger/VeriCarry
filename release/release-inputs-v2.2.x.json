@@ -1949,6 +1949,10 @@
       "output": "VeriCarryTests/AgentShapeProfileTests.swift"
     },
     {
+      "path": "VeriCarryTests/AnswerPlaceholderFilterTests.swift",
+      "output": "VeriCarryTests/AnswerPlaceholderFilterTests.swift"
+    },
+    {
       "path": "VeriCarryTests/AnthropicMessagesTests.swift",
       "output": "VeriCarryTests/AnthropicMessagesTests.swift"
     },
