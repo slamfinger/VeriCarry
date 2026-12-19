@@ -644,6 +644,71 @@ extension HTTPServer {
         // The occurrence the block is rendered into. A nil target appends a new
         // message at the end, so its index is the original message count.
         let contextIndex = target ?? messages.count
+        // Stage: Information Resolution + Context Freeze (retrieval, frozen
+        // block validation/refresh, and the per-turn [IS] trace).
+        let resolved = try resolveInformationContext(
+            db: db, loop: loop, phaseMarks: phaseMarks,
+            infoSession: infoSession, clientIdentityID: clientIdentityID,
+            query: query, rootIDs: rootIDs, eligibility: eligibility,
+            producerIdentity: producer?.identity ?? .absent,
+            turnText: turnText, contextIndex: contextIndex, target: target,
+            perfMark: perfMark)
+        let candidateResolution = resolved.candidateResolution
+        let snapshot = resolved.snapshot
+        let context = resolved.context
+        let refreshedFrozen = resolved.refreshedFrozen
+        RuntimeTraceLogger.shared.trace("[PERF] prepare " + perfMarks.joined(separator: " "))
+
+        // Stage: Turn Adoption (lineage, chat row, ledger identity).
+        var turn = try adoptInformationTurn(
+            db: db, loop: loop, infoSession: infoSession,
+            clientIdentityID: clientIdentityID, query: query,
+            selectedModelID: selectedModelID, producer: producer,
+            candidateResolution: candidateResolution, snapshot: snapshot,
+            eligibility: eligibility, declaration: declaration,
+            auxDeclared: auxDeclared, transcriptAuxiliary: embeddedQuestion != nil,
+            rootIDs: rootIDs, toolCont: toolCont)
+        // Stage: Rendering & Substitution (contract, IS block injection, digest chain).
+        let augmented = renderInformationTurn(
+            db: db, messages: messages, infoSession: infoSession,
+            context: context, target: target, contextIndex: contextIndex,
+            needIndex: needIndex, snapshot: snapshot,
+            candidateResolution: candidateResolution,
+            refreshedFrozen: refreshedFrozen, selectedModelID: selectedModelID,
+            wire: wire, diagnosticRequestID: diagnosticRequestID, turn: &turn)
+        return (augmented, turn)
+    }
+
+    /// Retrieval plus the frozen-occurrence decision for one turn.
+    private struct InformationResolution {
+        let candidateResolution: InformationLoop.Resolution
+        let snapshot: ISContextLedger.Snapshot
+        let context: String
+        let refreshedFrozen: Bool
+    }
+
+    /// Stage: Information Resolution + Context Freeze.
+    ///
+    /// Resolves the demand against the IS (or degrades to reuse-only when the
+    /// resolve fails on an already-answered question), then decides what bytes
+    /// this occurrence renders: a replay of its frozen block, today's candidate,
+    /// or a refresh when the frozen demand can no longer settle. All trace lines
+    /// and perf marks of this stage are emitted here in their original order.
+    private func resolveInformationContext(
+        db: ESISDatabase,
+        loop: InformationLoop,
+        phaseMarks: ISPhaseMarks,
+        infoSession: String,
+        clientIdentityID: String,
+        query: String,
+        rootIDs: [String],
+        eligibility: ESISDatabase.ChatTurnEligibility,
+        producerIdentity: SettlementIdentityBinding.Identity,
+        turnText: String,
+        contextIndex: Int,
+        target: Int?,
+        perfMark: (String) -> Void
+    ) throws -> InformationResolution {
         // The bytes this occurrence already committed, if any. Retrieval still
         // runs: a repeated question must reach generation when the space moved on
         // (ResponsesAnswerReuseHTTPTests pins that). What must NOT happen is this
@@ -691,12 +756,12 @@ extension HTTPServer {
         } catch let error as ESISDatabase.DatabaseError {
             candidateResolution = try Self.reuseOnlyResolution(
                 loop: loop, after: error, sessionID: infoSession, query: query,
-                rootIDs: rootIDs, identity: producer?.identity ?? .absent)
+                rootIDs: rootIDs, identity: producerIdentity)
             reuseOnlyFallback = true
         } catch let error as ESISDatabase.InformationDemandError {
             candidateResolution = try Self.reuseOnlyResolution(
                 loop: loop, after: error, sessionID: infoSession, query: query,
-                rootIDs: rootIDs, identity: producer?.identity ?? .absent)
+                rootIDs: rootIDs, identity: producerIdentity)
             reuseOnlyFallback = true
         }
         perfMark("resolve")
@@ -782,8 +847,35 @@ extension HTTPServer {
         }
         if eligibility == .internalOperation { traceFields.append("eligibility=internal") }
         RuntimeTraceLogger.shared.trace(traceFields.joined(separator: " "))
-        RuntimeTraceLogger.shared.trace("[PERF] prepare " + perfMarks.joined(separator: " "))
 
+        return InformationResolution(
+            candidateResolution: candidateResolution, snapshot: snapshot,
+            context: context, refreshedFrozen: refreshedFrozen)
+    }
+
+    /// Stage: Turn Adoption.
+    ///
+    /// Resolves lineage before creating the pending chat row (a failed
+    /// state/position read must not fork a new root or strand a row), adopts an
+    /// open round's row when one exists, appends the user row otherwise, and
+    /// binds the ledger identity this turn settles under.
+    private func adoptInformationTurn(
+        db: ESISDatabase,
+        loop: InformationLoop,
+        infoSession: String,
+        clientIdentityID: String,
+        query: String,
+        selectedModelID: String,
+        producer: InformationTurnProducer?,
+        candidateResolution: InformationLoop.Resolution,
+        snapshot: ISContextLedger.Snapshot,
+        eligibility: ESISDatabase.ChatTurnEligibility,
+        declaration: (identity: ESISDatabase.DeclaredSourceIdentity, key: String?),
+        auxDeclared: Bool,
+        transcriptAuxiliary: Bool,
+        rootIDs: [String],
+        toolCont: Bool
+    ) throws -> InformationTurn {
         // Persist only this turn's user text, not the whole request envelope:
         // re-storing the accumulated history would make every later retrieval
         // return the same duplicated block. The row starts ineligible and is
@@ -862,10 +954,36 @@ extension HTTPServer {
             operationKey: declaration.key,
             requestID: liveRequestID,
             auxDeclared: auxDeclared,
-            transcriptAuxiliary: embeddedQuestion != nil,
+            transcriptAuxiliary: transcriptAuxiliary,
             rootIDs: rootIDs,
             toolCont: toolCont)
         turn.renderedBlockMatchesCandidate = !snapshot.candidateChanged
+
+        return turn
+    }
+
+    /// Stage: Rendering & Substitution.
+    ///
+    /// Attaches the owner consumption contract, injects the IS block at the
+    /// turn's target index, records the pre-substitution snapshot on the turn,
+    /// then runs the digest-prefix substitution gate (fail-open). Returns the
+    /// message array the engine sees.
+    private func renderInformationTurn(
+        db: ESISDatabase,
+        messages: [JSONValue],
+        infoSession: String,
+        context: String,
+        target: Int?,
+        contextIndex: Int,
+        needIndex: Int?,
+        snapshot: ISContextLedger.Snapshot,
+        candidateResolution: InformationLoop.Resolution,
+        refreshedFrozen: Bool,
+        selectedModelID: String,
+        wire: String,
+        diagnosticRequestID: String?,
+        turn: inout InformationTurn
+    ) -> [JSONValue] {
         // Rendering array only: `original` keeps the client bytes for anchoring,
         // `augmented` is what the engine sees. The contract is attached before the
         // pre-substitution snapshot so a post-admission re-render reproduces it.
@@ -950,8 +1068,10 @@ extension HTTPServer {
                     "need_index": needIndex.map { $0 as Any } ?? NSNull(),
                 ])
         }
-        return (augmented, turn)
+
+        return augmented
     }
+
 
 
     /// Mounts the rendered IS block at the turn's target index and replays every
