@@ -2062,7 +2062,7 @@ func testResolveOfAdvancedDemandReusesImmutableRetrieval() throws {
     func testKeywordsComeFromTheQuestionNotTheEnvelope() {
         let noise = String(
             repeating: "system reminder following skills available ", count: 40)
-        let keywords = InformationLoop.keywords(
+        let keywords = InfoLoopTextMatcher.keywords(
             in: noise + "查找跟“合同”相关的文件")
         XCTAssertTrue(
             keywords.contains("合同"), "question term must survive: \(keywords)")
@@ -2098,7 +2098,7 @@ func testResolveOfAdvancedDemandReusesImmutableRetrieval() throws {
     /// demand then dragged almost the whole space into the line scan instead of
     /// the rows that share the identifier.
     func testHyphenatedIdentifierStaysOneTerm() throws {
-        let terms = InformationLoop.keywords(in: "ES-IS 论文 实验")
+        let terms = InfoLoopTextMatcher.keywords(in: "ES-IS 论文 实验")
         XCTAssertTrue(terms.contains("es-is"), "terms: \(terms)")
         XCTAssertFalse(terms.contains("is"), "terms: \(terms)")
         XCTAssertFalse(terms.contains("es"), "terms: \(terms)")
