@@ -182,6 +182,14 @@ enum TurnDigestScheduler {
     private static func admissionLiveness() -> (active: Int, waiting: Int) {
         admissionLivenessForTesting?() ?? RuntimeStateReporter.shared.admissionLiveness()
     }
+
+    /// One non-blocking probe: is the engine free right now?
+    /// Shared with `TurnDigestTopicQueue`, which drains only while inference is idle.
+    static func isInferenceIdle() -> Bool {
+        let live = admissionLiveness()
+        return live.active == 0 && live.waiting == 0
+            && !RuntimeStateReporter.shared.isLocalInferenceBusy
+    }
     /// Last transient failure. Queued work has no other visible surface (logs go to
     /// Console), so on failure it must answer: which turn, why, how many tries.
     private static var transientFailure: (key: String, reason: String, tries: Int)?
@@ -615,110 +623,31 @@ enum TurnDigestScheduler {
         try await TopicSemanticCoordinator.processNext(sessionID: sessionID)
     }
 
-    // MARK: - Topic semantics queue
+    // MARK: - Topic semantics queue (facade)
     //
-    // Separate from the digest queue on purpose. A digest job is mechanical and must
-    // make zero model calls; topic semantics asks a model which topic a turn belongs
-    // to. Running the two in one job made "zero model calls" false and let a slow
-    // model round delay the digest write. This queue drains only while inference is
-    // idle, so it never takes the engine from a human's turn.
+    // The queue itself lives in TurnDigestTopicQueue; these entry points keep the
+    // existing call sites and test injection points on TurnDigestScheduler.
 
-    private static let topicState = DispatchQueue(label: "vericarry.topic-semantics")
-    private static var topicPending: [String] = []
-    private static var topicQueued = Set<String>()
-    private static var topicWorking = false
     /// Test-only: counts handoffs so a test can assert the digest job did not await.
-    static var topicHandoffsForTesting = 0
+    static var topicHandoffsForTesting: Int {
+        get { TurnDigestTopicQueue.handoffsForTesting }
+        set { TurnDigestTopicQueue.handoffsForTesting = newValue }
+    }
 
     /// Hand one session to the topic queue. Never blocks, never throws: the durable
     /// ledger (`turnsNeedingTopicSemantics`) is the source of truth, so a dropped
     /// handoff costs a later pass, not a lost turn.
     static func requestTopicSemantics(sessionID: String) {
-        let start: Bool = topicState.sync {
-            topicHandoffsForTesting += 1
-            guard topicQueued.insert(sessionID).inserted else { return false }
-            topicPending.append(sessionID)
-            if topicWorking { return false }
-            topicWorking = true
-            return true
-        }
-        if start { Task.detached(priority: .utility) { await drainTopics() } }
+        TurnDigestTopicQueue.request(sessionID: sessionID)
     }
-
-    private static func drainTopics() async {
-        while true {
-            let next: String? = topicState.sync {
-                guard !topicPending.isEmpty else {
-                    topicWorking = false
-                    return nil
-                }
-                return topicPending.removeFirst()
-            }
-            guard let sessionID = next else { return }
-            // Idle-only, and never parked. A worker that waits inside a busy stretch
-            // is "live" to every observer for the whole wait while doing nothing —
-            // teardown then cannot tell a stalled queue from a working one — and the
-            // pass it never starts is a pass the durable ledger re-issues. Requeue,
-            // free the worker, and probe again shortly.
-            guard isInferenceIdle() else {
-                topicState.sync {
-                    topicPending.append(sessionID)
-                    topicWorking = false
-                }
-                scheduleTopicRetry()
-                return
-            }
-            do {
-                _ = try await processTopicSemantics(sessionID)
-            } catch {
-                runtimeLog("[topics] \(sessionID) 话题语义未落库，保留持久缺口：\(error)",
-                           level: .warning)
-            }
-            _ = topicState.sync { topicQueued.remove(sessionID) }
-        }
-    }
-
-    /// One non-blocking probe: is the engine free right now?
-    private static func isInferenceIdle() -> Bool {
-        let live = admissionLiveness()
-        return live.active == 0 && live.waiting == 0
-            && !RuntimeStateReporter.shared.isLocalInferenceBusy
-    }
-
-    /// Re-enter the queue after a short delay. Detached and unowned: the durable
-    /// ledger decides whether a pass is still owed, so a retry that finds nothing
-    /// queued exits at once instead of holding ownership.
-    private static func scheduleTopicRetry() {
-        Task.detached(priority: .utility) {
-            try? await Task.sleep(nanoseconds: topicRetryDelayNanos)
-            let start: Bool = topicState.sync {
-                guard !topicWorking, !topicPending.isEmpty else { return false }
-                topicWorking = true
-                return true
-            }
-            if start { await drainTopics() }
-        }
-    }
-
-    private static let topicRetryDelayNanos: UInt64 = 1_000_000_000
 
     /// Tests swap VERICARRY_HOME and must not race a live topic worker.
     static func waitForTopicsIdleForTesting(timeout: TimeInterval = 15) async -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            let idle: Bool = topicState.sync { !topicWorking && topicPending.isEmpty }
-            if idle { return true }
-            try? await Task.sleep(nanoseconds: 20_000_000)
-        }
-        return topicState.sync { !topicWorking && topicPending.isEmpty }
+        await TurnDigestTopicQueue.waitForIdleForTesting(timeout: timeout)
     }
 
     static func resetTopicQueueForTesting() -> Bool {
-        topicState.sync {
-            guard !topicWorking else { return false }
-            topicPending = []; topicQueued = []; topicHandoffsForTesting = 0
-            return true
-        }
+        TurnDigestTopicQueue.resetForTesting()
     }
 
     /// Persist one round's summary, then decide ownership; tests share this code.
