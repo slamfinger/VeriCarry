@@ -1441,6 +1441,10 @@
       "output": "VeriCarry/Inference/Engine/NativeMLX.swift"
     },
     {
+      "path": "VeriCarry/Inference/Engine/NativeMLXCompletion.swift",
+      "output": "VeriCarry/Inference/Engine/NativeMLXCompletion.swift"
+    },
+    {
       "path": "VeriCarry/Inference/Engine/NativeMLXContinuity.swift",
       "output": "VeriCarry/Inference/Engine/NativeMLXContinuity.swift"
     },
@@ -2211,6 +2215,10 @@
     {
       "path": "VeriCarryTests/ModelsBootstrapHTTPTests.swift",
       "output": "VeriCarryTests/ModelsBootstrapHTTPTests.swift"
+    },
+    {
+      "path": "VeriCarryTests/NativeMLXCompletionRulesTests.swift",
+      "output": "VeriCarryTests/NativeMLXCompletionRulesTests.swift"
     },
     {
       "path": "VeriCarryTests/NativeMLXContinuationSettlementAdapterTests.swift",

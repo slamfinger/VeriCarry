@@ -2,9 +2,9 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `d25d299e`（2026-12-20 现树）。
+**快照**：`main` @ `3c534104`（2026-12-20 现树）。
 
-**口径**：产品源码 308 个 Swift 文件 / 110,688 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 309 个 Swift 文件 / 110,790 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
@@ -205,7 +205,7 @@
 - **SocketTransport.swift**（281）— 无 Network 的 socket 传输：`SocketWireListener` / `SocketWireConnection`，loopback 明文或非 Apple 平台 OpenSSL TLS。
 - **WireTransport.swift**（59）— `WireConnection` / `WireListener` 协议与状态枚举：传输层对 `HTTPServer` 暴露的唯一接缝。
 
-## VeriCarry/Protocol/Wire（43 文件 / 16,844 行）— 四个 wire 面＋管理面
+## VeriCarry/Protocol/Wire（43 文件 / 16,847 行）— 四个 wire 面＋管理面
 
 - **AnthropicMessagesStream.swift**（190）— 把本地答案写成 Anthropic Messages SSE 词表。
 - **ChatInfoRules.swift**（198）— 纯 Chat 信息规则：助手回显、主问题提取、会话转写/结算声明分类、工具续接判断与 owner 根的 `root_id(s)` 校验；无 HTTP/DB 依赖。
@@ -220,7 +220,7 @@
 - **HTTPServerChatStreaming.swift**（736）— Chat Completions 流式端点与 cloud relay 分派：SSE 事件、取消与 terminal 语义。
 - **HTTPServerChatTools.swift**（206）— IS/ES 工具分件：chat_round / chat_correct 工具入口与 provider 提示。
 - **HTTPServerCompletions.swift**（792）— Completions 端点（复用共享 SSE 发送器）。
-- **HTTPServerDigestRendering.swift**（1,086）— Digest 渲染门：已结算 digest 替换、元素折叠、锚点/连续性检查与 render trace。
+- **HTTPServerDigestRendering.swift**（1,089）— Digest 渲染门：已结算 digest 替换、元素折叠、锚点/连续性检查与 render trace。
 - **HTTPServerExecutionStateTools.swift**（320）— IS/ES 工具分件：执行状态 es_list / es_begin / es_fail / es_discard。
 - **HTTPServerInfoReadTools.swift**（350）— IS/ES 工具分件：is_search / external_research / is_status / roots / reconcile / settlement 读取。
 - **HTTPServerInfoSettle.swift**（388）— 信息轮结算与 Live Digest 调度：chat/responses 共享结算门（compaction/tool_leg/非可结算判定与 commit）、ES/IS 事务、warm digest 与 completion block。
@@ -272,7 +272,7 @@
 - **SettleEntry.swift**（319）— 结算消费入口（handler 与值类型；生产接线在 `SettlementEntryAdapter`；allow_recompute 严格 CFBoolean）。
 - **SettleEntryAdapter.swift**（19）— 结算消费的生产适配器：唯一原生消费事务（`ProducerIdentity.consumeSettle`），载体中立。
 
-## VeriCarry/Inference/Engine（15 文件 / 6,738 行）— 推理载体（MLX / llama.cpp / 云端）
+## VeriCarry/Inference/Engine（16 文件 / 6,837 行）— 推理载体（MLX / llama.cpp / 云端）
 
 - **CloudAPIRuntime.swift**（519）— 云端 /models 目录与云路由运行时；缺失即未知，不补默认上下文长度。
 - **GGUFEngineClient.swift**（292）— GGUF 引擎客户端（llama-server 交互）。
@@ -280,7 +280,8 @@
 - **MLXSessionOps.swift**（459）— 会话操作扩展（ES 投影/内存分支 fork）。
 - **ManagedGGUF+Slot.swift**（182）— GGUF 槽位活动扩展。
 - **ManagedGGUFRuntime.swift**（315）— GGUF 运行时（settlementConsumption 接线；SlotActivity 扩展）。
-- **NativeMLX.swift**（3,675）— MLX 运行时主件（generate 流/内存池 capture/purge；生成主流程按 `admitGenerationRequest` / `acquireGenerationSession` / `consumeGenerationStream` / `finalizeCancelledGeneration` / `finalizeCompletedGeneration` 分阶段；加载期身份种子教义所在；quiescence/lease 消费方）。
+- **NativeMLX.swift**（3,637）— MLX 运行时主件（generate 流/内存池 capture/purge；生成主流程按 `admitGenerationRequest` / `acquireGenerationSession` / `consumeGenerationStream` / `finalizeCancelledGeneration` / `finalizeCompletedGeneration` 分阶段；加载期身份种子教义所在；quiescence/lease 消费方）。
+- **NativeMLXCompletion.swift**（137）— 完成判定与完成行纯逻辑：fail-closed 停因表 `completion(for:)`、诊断路由标签 `completionDiagnosticRoute` 与每轮完成 trace 行 `completionTraceLine`（位置顺序只追加）。
 - **NativeMLXContinuity.swift**（105）— 会话续接签名纯逻辑：`isPrefix`、`firstPrefixMismatch`、`messagesMatchForReuse`、`continuityText`、`prefixDiffLine`（角色＋去尾空白文本＋工具存在性）。
 - **NativeMLXKVCacheConfig.swift**（60）— KV 缓存设置映射：`KVCacheSettings` → 官方 `KVCacheConfiguration`（策略预设/容量，非法值 fail-fast）。
 - **NativeMLXMessageProjection.swift**（67）— 消息形态投影：`diagnosticNormalizedMessages`（消息签名诊断投影）与 `assistantToJSON`（助手回显 JSON 形，`makeChatMessages` 的逆）。
