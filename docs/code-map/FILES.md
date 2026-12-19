@@ -2,9 +2,9 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `763092d1`（2026-12-19 现树）。
+**快照**：`main` @ `e1c45ecd`（2026-12-19 现树）。
 
-**口径**：产品源码 299 个 Swift 文件 / 110,067 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 302 个 Swift 文件 / 110,073 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
@@ -135,12 +135,15 @@
 
 - **main.swift**（164）— 一次性轮次重建：读单个 Qoder 转写文件到 EOF，flush 未闭合轮并输出采集器会发出的 JSON 事件（含轮内 `vericarry_chat_round` 调用的行区间归属）。
 
-## LOCALBCore（9 文件 / 6,441 行）— 局域网信任域（vendored，swift-crypto）
+## LOCALBCore（12 文件 / 6,447 行）— 局域网信任域（vendored，swift-crypto）
 
 - **LOCALBFileHost.swift**（414）— 唯一的文件门：POSIX `flock` / `openat(O_NOFOLLOW)` / 模式位，Windows `LockFileEx` / `CreateFileW(OPEN_REPARSE_POINT)` / `CREATE_NEW`；所有权在 Windows 上是配置文件 ACL。
 - **LOCALBHostBootstrap.swift**（208）— 局域网主机侧引导：配对所需的本机身份与端点装配入口。
 - **LOCALBI0Support.swift**（1,094）— I0 冻结支持层：SRS 表示/信封编解码（RFC 8785 JCS numeric-free 闭模型），自 frozen blob verbatim 提取、测试强制字节 parity，禁重构。
-- **LOCALBPairingCoordinator.swift**（1,348）— 配对协议状态机：challenge 防重放（ledger）＋Proof V1/V2＋一次性 secret＋字段/事件编解码＋HTTP 请求帧，24 类型。
+- **LOCALBPairingCodec.swift**（642）— 配对 wire 编解码：字段/事件编解码（长度前缀、type 标签）＋状态视图/提交载荷＋`LOCALBHTTPRequestV1` 与 `LOCALBAuthorizedRequest` 请求帧。
+- **LOCALBPairingCoordinator.swift**（288）— 配对协议状态机：challenge 防重放（ledger）＋一次性 secret＋授权与撤销流程；类型/编解码/证明已拆到独立文件。
+- **LOCALBPairingProof.swift**（191）— 配对证明：`LOCALBPairingProofV1`、`LOCALBClientRequestProofV2` 签名输入与签名/校验、challenge 账本。
+- **LOCALBPairingTypes.swift**（233）— 配对值类型：权限/状态枚举、凭据与客户端注册条目、提交/批准请求、凭据摘要与展示。
 - **LOCALBProductionSigner.swift**（978）— 生产签名器：请求签名/证明生成；无 `Security` 时密钥存取落在托管根下的私有文件。
 - **LOCALBRegistryStore.swift**（1,058）— append-only 事件日志：hash 链（headHash/sequence/lineage fail-closed）＋durable append＋loadVerified；根身份复核经 `LOCALBFileHost`。
 - **LOCALBSigningKeyFile.swift**（141）— 无 Keychain 时的记录签名密钥文件：32 字节、单独创建（并发首用只有一个赢家）、每次读复核。

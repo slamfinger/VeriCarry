@@ -1,7 +1,7 @@
 # VeriCarry 代码骨架入口（CODE_MAP）
 
-**快照**：`main` @ `763092d1`，2026-12-19 现树。
-**范围**：产品源码 299 个 Swift 文件 / 110,067 行（排除测试、`tools/` 与 `Package.swift`）。
+**快照**：`main` @ `e1c45ecd`，2026-12-19 现树。
+**范围**：产品源码 302 个 Swift 文件 / 110,073 行（排除测试、`tools/` 与 `Package.swift`）。
 **用法**：先读本页建立模块与入口地图，再按任务进入 [逐文件字典](FILES.md)。
 **边界**：本页是导航，不替代源码与测试；行为以当前源码为准。
 **移植**：Windows / Linux 的目标与缺口见 [PORTABILITY.md](PORTABILITY.md)。
@@ -15,7 +15,7 @@
 | ExternalBrain | 2 | 278 | 网关后的可选外部网页来源 |
 | VeriCarryCollection | 26 | 8,759 | 会话采集与独立导出 target |
 | QoderTurns | 1 | 164 | 单文件轮次重建工具（`vericarry-qoder-turns`） |
-| LOCALBCore | 9 | 6,441 | 局域网信任域（vendored，swift-crypto） |
+| LOCALBCore | 12 | 6,447 | 局域网信任域（vendored，swift-crypto） |
 | VeriCarryHeadless | 4 | 400 | 无头 OpenAI 兼容中继（loopback，零第三方依赖） |
 | VeriCarryHeadlessEntry | 1 | 12 | `vericarry-headless` 入口 |
 | VeriCarryServerEntry | 1 | 135 | `vericarry-server` 入口（宿主 / 安装 / 采集 / 凭据 CLI） |
@@ -36,7 +36,7 @@
 | VeriCarry/Model | 11 | 3,502 | 模型身份、目录发现、配置与类型 |
 | VeriCarry/Lifecycle | 2 | 1,276 | 运行时生命周期 |
 | VeriCarry/Observability | 3 | 484 | 运行状态与 trace |
-| **合计** | **299** | **110,067** | |
+| **合计** | **302** | **110,073** | |
 
 ## 2. 模块依赖
 
@@ -111,6 +111,6 @@ ES/IS 核心文件公共前缀：`Packages/VeriCarryRuntime/Sources/VeriCarryRun
 
 ## 6. 更新
 
-本页与 [逐文件字典](FILES.md) 随 `main` @ `763092d1`（2026-12-19）现树重算（299 文件 / 110,067 行；`InfoLoopTextMatcher` 拆出、`ExecutionStateGraphView` 与 `TurnDigestTopicQueue` 拆出后 App +2 文件、RuntimeContract +1 文件）。
+本页与 [逐文件字典](FILES.md) 随 `main` @ `e1c45ecd`（2026-12-19）现树重算（302 文件 / 110,073 行；`InfoLoopTextMatcher`、`ExecutionStateGraphView`、`TurnDigestTopicQueue` 与 LOCALB 配对四文件拆分；无行为变更）。
 计数口径：`git ls-files` 中 `VeriCarry/` 与 `Packages/*/Sources/` 下的产品 Swift 文件，排除 `*Tests*`、`tools/` 与所有 `Package.swift`；
 行数按 `wc -l`；`VeriCarryTests/` 不计入。代码变动后同步重算模块计数并重新生成 FILES.md，不要只改单条数字。
