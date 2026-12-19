@@ -29,118 +29,6 @@ extension HostLogLevel {
     }
 }
 
-extension BackendConfig {
-    // MARK: - llama.cpp Argument Builder
-
-    nonisolated public static let llama = BackendConfig(
-        name: "llama.cpp",
-        customExecutable: nil,
-        args: { info, config, port in
-            let modelAlias = modelName(from: info.path)
-            let endpoint = InferenceNodeConfiguration.shared.snapshot()
-            let environment = ProcessInfo.processInfo.environment
-            let configuredParallel = Int(environment["VERICARRY_LLAMA_PARALLEL"] ?? "1") ?? 1
-            // The upper limit is 4; the default remains 1.
-            let parallelSlots = max(1, min(4, configuredParallel))
-            let configuredNGL = Int(environment["VERICARRY_LLAMA_NGL"] ?? "\(config.gpuLayers)") ?? config.gpuLayers
-            let gpuLayers = max(0, min(999, configuredNGL))
-            var args: [String] = [
-                "--model", info.path,
-                "--port", "\(port)",
-                "--host", endpoint.bindHost,
-                "--alias", modelAlias,
-                "--parallel", "\(parallelSlots)",
-                "--cache-prompt",
-                "--slots",
-                "--cache-type-k", "q4_0",
-                "--cache-type-v", "q4_0",
-                "-ngl", "\(gpuLayers)",
-                "-b", "1024",
-                "-ub", "512",
-                "--ctx-size", "\(max(1024, config.ctxSize))"
-            ]
-            args.reserveCapacity(42)
-
-            // MARK: Chat Template / Jinja
-
-            if config.useChatTemplate {
-                let lowerPath = info.path.lowercased()
-                let template: String
-                if !config.chatTemplate.isEmpty {
-                    template = config.chatTemplate
-                } else if lowerPath.contains("qwen") || config.codexMode {
-                    template = "chatml"
-                } else {
-                    template = ""
-                }
-                if !template.isEmpty {
-                    args.append(contentsOf: ["--chat-template", template])
-                }
-                if config.jinja || config.codexMode || !config.chatTemplate.isEmpty {
-                    args.append("--jinja")
-                }
-            }
-
-            // MARK: Speculative Decoding
-
-            let speculativeEnabled = config.useMTP
-            if speculativeEnabled {
-                if let draft = info.draftModelPath, !draft.isEmpty, FileManager.default.fileExists(atPath: draft) {
-                    let draftName = URL(fileURLWithPath: draft).lastPathComponent
-                    let specType = Detector.isDFlashModel(draftName) ? "draft-dflash" : "draft-mtp"
-                    let defaultNMax = max(1, config.specDraftNMax)
-                    let configuredNMax = Int(environment["VERICARRY_LLAMA_SPEC_NMAX"] ?? "\(defaultNMax)") ?? defaultNMax
-                    let nMax = max(1, min(8, configuredNMax))
-                    args.append(contentsOf: ["--model-draft", draft, "--spec-type", specType, "--spec-draft-n-max", "\(nMax)"])
-                    if gpuLayers > 0 {
-                        args.append(contentsOf: ["--spec-draft-ngl", "\(gpuLayers)"])
-                    }
-                    Service.log("⚡ Speculative Decoding: ON | type=\(specType) | nMax=\(nMax) | draft=\(draftName)")
-                } else {
-                    Service.log("⚠️ Speculative Decode 已启用，但未找到有效 Draft 模型，跳过。", level: .warning)
-                }
-            }
-
-            // MARK: Flash Attention
-
-            let flashAttention = environment["VERICARRY_LLAMA_FLASH_ATTN"] ?? "on"
-            let flashEnabled = !["off", "0", "false"].contains(flashAttention.lowercased())
-            args.append(contentsOf: ["--flash-attn", flashEnabled ? "on" : "off"])
-
-            // MARK: Multi-Modal Projector
-
-            if let mmproj = info.mmprojPath, !mmproj.isEmpty, FileManager.default.fileExists(atPath: mmproj) {
-                args.append(contentsOf: ["--mmproj", mmproj])
-            }
-
-            // MARK: Sampling
-
-            args.append(contentsOf: [
-                "--temp", "\(config.temperature)",
-                "--top-p", "\(config.topP)",
-                "--top-k", "\(config.topK)",
-                "--min-p", "\(config.minP)",
-                "--repeat-penalty", "\(config.repeatPenalty)",
-                "--presence-penalty", "\(config.presencePenalty)"
-            ])
-
-            return args
-        },
-        healthEndpoint: "/health",
-        startupTimeout: 180,
-        kind: .gguf,
-        // The shell's macOS chain: configured binary, then a Homebrew/system
-        // install, then the documented default path.
-        shellResolution: {
-            if let configured = AppConfig.llamaServerBin?.path,
-               FileManager.default.fileExists(atPath: configured) {
-                return (configured, "app-config")
-            }
-            if let system = EnvManager.findSystemLlamaServer() { return (system, "system") }
-            return (AppConfig.defaultLlamaServerBinPath, "default")
-        }
-    )
-}
 
 
 // MARK: - Service
@@ -195,10 +83,10 @@ public final class Service: ObservableObject {
 
     /// Directories to search for models (newline-separated absolute paths). Separate
     /// from model choice: changing this only rescans discovery, not the serving engine.
-    @Published public private(set) var modelRoots: [String] = []
+    @Published public internal(set) var modelRoots: [String] = []
     /// Local projection of `/v1/models`: cloud entries use the model name as id, local
     /// entries use `org/name`, split by `/` (`ModelRouteID`).
-    @Published public private(set) var modelChoices: [ModelCatalogChoice] = []
+    @Published public internal(set) var modelChoices: [ModelCatalogChoice] = []
     @Published public var selectedModelChoiceID = ""
     /// Declared cloud upstreams (the panel column). Each is a `/v1/models` route
     /// with the model name as id; this is only an observable copy of the declarations.
@@ -211,7 +99,7 @@ public final class Service: ObservableObject {
     /// Resident gateway: sole listener (/mcp, IS routes, cloud proxy, local engine).
     /// Local model switch swaps only backend; listener and connection table persist.
     private var hostRuntime: InformationSpaceRuntime?
-    private let cloudAPIRoutes = CloudAPIRouteRegistry()
+    let cloudAPIRoutes = CloudAPIRouteRegistry()
     private var backendKind: ModelKind?
     private var isStarting = false
     private var isRestarting = false
@@ -499,7 +387,7 @@ public final class Service: ObservableObject {
 
     // MARK: Configuration Resolution
 
-    private nonisolated func resolveConfig(for path: String) -> ModelConfig {
+    nonisolated func resolveConfig(for path: String) -> ModelConfig {
         if let saved = AppConfig.savedConfig(for: path) {
             return saved
         }
@@ -631,101 +519,6 @@ public final class Service: ObservableObject {
         return "loaded"
     }
 
-    // MARK: - Model catalog (settings panel)
-
-    /// Re-reads the listing; directories bound discovery only, never the live engine.
-    public func reloadLocalModelRoots() {
-        modelRoots = AppConfig.localModelRoots
-    }
-
-    /// Mirrors the `/v1/models` list into the panel. The scan runs on a background
-    /// thread: the chosen root may be deeply nested and must not block the main thread.
-    public func refreshModelChoices() async {
-        reloadLocalModelRoots()
-        let cloud = cloudAPIRoutes.modelEntries
-        let choices = await Task.detached(priority: .utility) {
-            (cloud + ModelHubCatalog.entries()).compactMap { entry -> ModelCatalogChoice? in
-                guard let id = entry["id"] as? String else { return nil }
-                // No pseudo-entries in the human-facing list: `local` is the Agent's
-                // alias (it points at no weights), and `mlx`/`llama`/`gguf` are engine
-                // names — directory names found by the scan, not loadable models.
-                // Listing them only suggests that selecting one would do something.
-                guard !Self.pseudoModelIDs.contains(id) else { return nil }
-                return ModelCatalogChoice(
-                    id: id,
-                    engine: (entry["engine"] as? String) ?? "",
-                    state: (entry["state"] as? String) ?? "")
-            }
-        }.value
-        modelChoices = choices
-        // No picking on the operator's behalf: refreshing is not "choosing a model",
-        // and snapping to the first entry would make the panel's onChange load it.
-        if !choices.contains(where: { $0.id == selectedModelChoiceID }) {
-            selectedModelChoiceID = choices.first(where: \.isLoaded)?.id ?? ""
-        }
-    }
-
-    /// Panel/menu choices: pseudo-entries (aliases, engine names) are dropped.
-    public var selectableModelChoices: [ModelCatalogChoice] {
-        modelChoices.filter { !Self.pseudoModelIDs.contains($0.id) }
-    }
-
-    public func addLocalModelRoot(_ path: String) {
-        let standardized = URL(fileURLWithPath: path).standardizedFileURL.path
-        var roots = AppConfig.localModelRoots
-        guard !roots.contains(standardized) else { return }
-        roots.append(standardized)
-        AppConfig.localModelRoots = roots
-        ModelHubCatalog.invalidate()
-        Task { await refreshModelChoices() }
-    }
-
-    public func removeLocalModelRoot(_ path: String) {
-        AppConfig.localModelRoots = AppConfig.localModelRoots.filter { $0 != path }
-        ModelHubCatalog.invalidate()
-        Task { await refreshModelChoices() }
-    }
-
-    public func rescanModelRoots() {
-        ModelHubCatalog.invalidate()
-        Task { await refreshModelChoices() }
-    }
-
-    /// Top-level list (menu "Start / Switch") mounts whatever is clicked: a cloud id
-    /// only forwards to a registered route, a local id switches engines (old unloaded
-    /// first). Settings never comes here — selecting there only edits, never loads.
-    public func chooseModel(id: String) async {
-        guard !id.isEmpty else { return }
-        selectedModelChoiceID = id
-        if ModelHubCatalog.plan(for: id) == nil, ModelRouteID.isCloud(id) {
-            backendSelection = .cloudAPI
-            if !isRunning { await startCloudAPI() }
-            await refreshModelChoices()
-            return
-        }
-        do {
-            try await loadHubModel(id: id)
-        } catch {
-            status = "❌ \(error)"
-        }
-        await refreshModelChoices()
-    }
-
-    /// Edits a parameter draft for one local model in the settings panel: reads its
-    /// stored config, else weight-directory recommendations. Read-only, no load.
-    public func editableModelConfig(forModelID id: String) -> ModelConfig? {
-        guard let plan = ModelHubCatalog.plan(for: id) else { return nil }
-        return resolveConfig(for: plan.path)
-    }
-
-    /// Settings stores parameters: writes only this model's config, no engine start.
-    /// The next top-level selection of this model passes its config to `resolveConfig`.
-    public func saveModelConfig(_ config: ModelConfig, forModelID id: String) {
-        guard let plan = ModelHubCatalog.plan(for: id) else { return }
-        AppConfig.save(config, for: plan.path)
-        Self.log("💾 已保存模型配置: \(modelName(from: plan.path))（未装载）")
-    }
-
     public func startSelected() async {
         switch backendSelection {
         case .mlx:
@@ -737,7 +530,7 @@ public final class Service: ObservableObject {
         }
     }
 
-    private func startCloudAPI() async {
+    func startCloudAPI() async {
         guard !isStarting, !isRestarting else { return }
         if isRunning {
             // Refresh the live table in place; no listener changes.
