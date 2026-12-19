@@ -79,6 +79,8 @@ build 46 实机 trace 里读到的两条本地 MLX 缺陷修复：
   **982 tests / 19 skipped / 1 failure**：失败是 `GGUFManagedEntryHTTPTests.testTruncatedGGUFTurnIsRecordedButNotSettled`
   （`HTTPServer never accepted on 127.0.0.1:52057`，nw_socket_connect `Address already in use`——客户端临时端口冲突，
   与并发实例和本轮流量同时间窗）；单独重跑 `GGUFManagedEntryHTTPTests` **8 tests / 0 failures**。
+  根因在测试夹具的 `probeOnce`：`NWConnection` 每次重试都绑定同一个本地源端口 56550，撞上进程里
+  已有套接字后即 `EADDRINUSE`；已改为原生 `connect()` 探测（内核自选临时端口），该套件复跑 8/8 通过。
   完整套件判定为 `passed=false`（并发实例窗口内无法归因真实根写入，且该套件未用 cache 目录）。
 - **trace 读数**（`~/.vericarry/logs/native_mlx_trace.log`）：build 47 的 `[READY]` 行在
   `00:46:48.313`；从该行到 `00:59:02.663` 共 2,649 行，标签计数含 `PROTOCOL` 218、`DIGEST_PREFIX` 215、

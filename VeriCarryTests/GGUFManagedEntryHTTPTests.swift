@@ -221,31 +221,28 @@ enum GGUFRestFixture {
     }
 
     private static func probeOnce(port: Int) -> Bool {
-        guard let endpointPort = NWEndpoint.Port(rawValue: UInt16(port)) else { return false }
-        let connection = NWConnection(host: "127.0.0.1", port: endpointPort, using: .tcp)
-        let reached = DispatchSemaphore(value: 0)
-        let answered = NSLock()
-        var isReady = false
-        connection.stateUpdateHandler = { state in
-            answered.lock()
-            defer { answered.unlock() }
-            guard !isReady else { return }
-            switch state {
-            case .ready:
-                isReady = true
-                reached.signal()
-            case .failed:
-                reached.signal()
-            default:
-                break
+        // A raw `connect()`: the kernel assigns a fresh ephemeral source port
+        // and a port with no listener refuses immediately on loopback.
+        // `NWConnection` was measured binding one explicit local port
+        // (127.0.0.1:56550) on every retry after an earlier socket in the
+        // process had held it, so each attempt failed with
+        // `connectx ... [48: Address already in use]` even though the listener
+        // was up (build 47 isolated run, 2026-12-20 01:02:16–31, port 52057,
+        // `HTTPServer never accepted` after the 15 s timeout).
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { Darwin.close(fd) }
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = in_port_t(UInt16(truncatingIfNeeded: port).bigEndian)
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let result = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
         }
-        connection.start(queue: .global())
-        let connected = reached.wait(timeout: .now() + 1) == .success
-        connection.cancel()
-        answered.lock()
-        defer { answered.unlock() }
-        return connected && isReady
+        return result == 0
     }
 }
 
