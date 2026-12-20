@@ -326,7 +326,7 @@ extension HTTPServer {
     /// Phase 2a: ES demand / information turn lookup before generation. Reuses
     /// the preparation hoisted before the SSE head when present, otherwise
     /// prepares (and degrades on failure) exactly as the inline block did.
-    func resolveResponsesStreamInformation(
+    private func resolveResponsesStreamInformation(
         json: [String: Any],
         headers: [String: String],
         parsed: ResponsesParsedRequest,
@@ -356,7 +356,7 @@ extension HTTPServer {
     /// Phase 2b: zero-call answer reuse on the streaming wire. Returns true when
     /// the settled answer was recorded and its event sequence enqueued with
     /// `close: true`; the caller then marks success and stops.
-    func serveResponsesStreamReuse(
+    private func serveResponsesStreamReuse(
         json: [String: Any],
         parsed: ResponsesParsedRequest,
         context: ConnectionContext,
@@ -408,7 +408,7 @@ extension HTTPServer {
 
     /// Phase 2c: the model execution leg. Stream chunks and tool calls still
     /// accumulate after the peer closes; only outbound events stay blocked.
-    func generateResponsesStream(
+    private func generateResponsesStream(
         parsed: ResponsesParsedRequest,
         context: ConnectionContext,
         turnMessages: [JSONValue],
@@ -482,7 +482,7 @@ extension HTTPServer {
     /// completed/incomplete terminal event. Returns the warm digest job that the
     /// caller runs after the terminal event is enqueued; nil when the turn was
     /// cancelled or the settlement claim was refused.
-    func finishResponsesStreamSuccess(
+    private func finishResponsesStreamSuccess(
         json: [String: Any],
         headers: [String: String],
         parsed: ResponsesParsedRequest,

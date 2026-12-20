@@ -73,7 +73,7 @@ extension EnvManager {
     /// Non-source-build engines never enter the compile path: Native MLX is
     /// built in, and external servers are adopted after detection. Returns true
     /// when the request was fully handled here (status refreshed).
-    func finishNonSourceBuildEngineIfNeeded() -> Bool {
+    private func finishNonSourceBuildEngineIfNeeded() -> Bool {
         let engine = selectedEngineID
         guard let recipe = availableEngines.first(where: { $0.id == engine }),
               recipe.kind != .sourceBuild else { return false }
@@ -97,7 +97,7 @@ extension EnvManager {
     /// dependency and the caller must finish without rebuilding. With `force`
     /// an existing install never short-circuits (the Upgrade button must work);
     /// a present-but-unrunnable binary logs the fallback and rebuilds.
-    func installedLlamaServerSatisfiesDependency(
+    private func installedLlamaServerSatisfiesDependency(
         _ installedLlama: String, force: Bool, fm: FileManager
     ) -> Bool {
         if force {
@@ -128,7 +128,7 @@ extension EnvManager {
     /// branch HEAD. A pinnedRef left in an older manifest is ignored on
     /// purpose so an upgrade always moves forward with upstream; only the
     /// upstream URL is required for the clone/fetch step.
-    func llamaCppRecipeAndPaths() throws -> (recipe: EngineRecipe, source: String, build: String) {
+    private func llamaCppRecipeAndPaths() throws -> (recipe: EngineRecipe, source: String, build: String) {
         guard let llamaRecipe = EngineRegistry.recipe(
                 id: "llama.cpp",
                 manifestURL: ManagedPaths.manifests.appendingPathComponent(EngineRegistry.manifestName))
@@ -148,7 +148,7 @@ extension EnvManager {
 
     /// Network retry: GitHub fails intermittently (HTTP/2 framing, 443 timeouts);
     /// checkout and update each get 4 attempts with a 5s interval.
-    func networkCommandStep(_ label: String, _ body: () async throws -> Void) async throws {
+    private func networkCommandStep(_ label: String, _ body: () async throws -> Void) async throws {
         var lastError: Error?
         for attempt in 1 ... 4 {
             do {
@@ -171,7 +171,7 @@ extension EnvManager {
     /// Source preparation stage: clone upstream HEAD for a fresh tree, or
     /// fetch+reset an existing checkout to upstream HEAD. Returns the resolved
     /// upstream commit when git can report it (logged and used by the ledger).
-    func syncLlamaCppSource(
+    private func syncLlamaCppSource(
         recipe: EngineRecipe, source: String, git: String, fm: FileManager
     ) async throws -> String? {
         let upstream = recipe.upstreamURL?.trimmingCharacters(in: .whitespaces) ?? ""
@@ -202,7 +202,7 @@ extension EnvManager {
     /// Compile stage: configure the Metal build and build the llama-server
     /// target. Returns the first existing product path among the candidate
     /// outputs, or nil when the build produced none.
-    func buildLlamaCppServer(
+    private func buildLlamaCppServer(
         source: String, build: String, cmake: String, fm: FileManager
     ) async throws -> String? {
         if fm.fileExists(atPath: "\(build)/CMakeCache.txt") {
@@ -242,7 +242,7 @@ extension EnvManager {
     /// Install stage: copy the built binary and its shared libraries into
     /// `bin/`, make the binary's rpath resolve them from `bin/`, and place the
     /// `~/.local/bin` symlink and wrapper.
-    func installLlamaServer(binaryAt binPath: String, targetBin: String, fm: FileManager) throws {
+    private func installLlamaServer(binaryAt binPath: String, targetBin: String, fm: FileManager) throws {
         try? fm.removeItem(atPath: targetBin)
         try fm.copyItem(atPath: binPath, toPath: targetBin)
         try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: targetBin)
@@ -301,7 +301,7 @@ extension EnvManager {
     /// than discard it into `nullDevice`, because the engine identity
     /// ledger needs it, and the install path must not spawn `--version`
     /// twice.
-    func verifyAndRecordLlamaInstall(targetBin: String, resolvedCommit: String?) throws {
+    private func verifyAndRecordLlamaInstall(targetBin: String, resolvedCommit: String?) throws {
         let probe = Self.probeLlamaServerVersion(targetBin)
         guard probe.ran else {
             throw NSError(domain: "EnvManager", code: 502, userInfo: [NSLocalizedDescriptionKey:
@@ -326,7 +326,7 @@ extension EnvManager {
     /// a recipe that names other cache dirs is honored) and never a path the
     /// recipe did not list. bin/ is not in that set, so the retained binary can
     /// never be pruned. Then report the Hugging Face CLI stance and settle.
-    func finishLlamaCppInstall(recipe: EngineRecipe, fm: FileManager) throws {
+    private func finishLlamaCppInstall(recipe: EngineRecipe, fm: FileManager) throws {
         appendCommandLog("🧹 构建完成，清理缓存仅保留二进制…")
         for rel in recipe.cachePathsToRemoveAfterBuild {
             precondition(!rel.hasPrefix("/") && !rel.contains(".."),

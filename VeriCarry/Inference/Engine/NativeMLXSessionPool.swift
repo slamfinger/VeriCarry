@@ -452,7 +452,7 @@ extension NativeMLX {
     /// (P1 LRU), swap (P2 memory budget) and residency byte dimensions. No
     /// session is mutated here; the identity-confirmed removal happens in
     /// `evictSessionsIfNeeded` after the pressure purge below.
-    struct SessionEvictionPlan {
+    private struct SessionEvictionPlan {
         let victims: [(key: String, session: ChatSession, tokens: Int)]
         let warmTokens: Int
         let warmBytes: Int
@@ -468,7 +468,7 @@ extension NativeMLX {
     /// Between this snapshot and removal, the dictionary may be mutated by
     /// deleteSessionBranch (which does not go through the gate), so final
     /// removals still perform identity confirmation under the lock.
-    func planSessionEviction(keeping currentKey: String) async -> SessionEvictionPlan {
+    private func planSessionEviction(keeping currentKey: String) async -> SessionEvictionPlan {
         let snapshot: [(key: String, session: ChatSession, inFlight: Bool, protected: Bool)] = state.withLock { state in
             // Active protection: see SessionEvictionSelection.activeProtectedKey. When over limit, first evict other
             // idle sessions; soft-tolerate when there is nothing else to evict, never self-evict.
@@ -586,7 +586,7 @@ extension NativeMLX {
 
     /// Outcome of the atomic removal stage: only removed entries may proceed to
     /// clear(); skipped entries keep their KV because the snapshot went stale.
-    struct SessionEvictionRemoval {
+    private struct SessionEvictionRemoval {
         let removed: [(key: String, session: ChatSession, tokens: Int)]
         let skippedReplaced: Int
         let skippedInFlight: Int
@@ -603,7 +603,7 @@ extension NativeMLX {
     /// clear-thrashing. Snapshot eligibility is advisory: a request may claim
     /// this session while token counts / residency are being planned, so the
     /// live marker is re-checked in the same critical section as removal.
-    func removeEvictedSessions(
+    private func removeEvictedSessions(
         _ victims: [(key: String, session: ChatSession, tokens: Int)]
     ) -> SessionEvictionRemoval {
         var removed: [(key: String, session: ChatSession, tokens: Int)] = []

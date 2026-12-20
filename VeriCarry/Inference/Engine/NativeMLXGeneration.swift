@@ -443,7 +443,7 @@ extension NativeMLX {
     /// Inputs for the prefill estimation/diagnostics stage. Values snapshot the
     /// state already resolved by admission, acquisition and claim; the helper
     /// neither commits nor mutates the live session.
-    struct GenerationPrefillInput {
+    private struct GenerationPrefillInput {
         let container: ModelContainer
         let requestId: String
         let executionKey: AgentExecutionKey
@@ -463,7 +463,7 @@ extension NativeMLX {
         let diagnosticSourceMessages: [JSONValue]?
     }
 
-    struct GenerationPrefillPreparation {
+    private struct GenerationPrefillPreparation {
         /// GenerateParameters is a value type; the prefill step size set here
         /// must reach the session with the rest of the admitted parameters.
         let params: GenerateParameters
@@ -481,7 +481,7 @@ extension NativeMLX {
     /// prompt-composition traces, records B5 normalized diagnostics when enabled
     /// and backfills the request prompt digest when the probe did not. Statement
     /// order and trace emission match the former inline block exactly.
-    func prepareGenerationPrefill(
+    private func prepareGenerationPrefill(
         _ input: GenerationPrefillInput
     ) async -> GenerationPrefillPreparation {
         let container = input.container
@@ -613,7 +613,7 @@ extension NativeMLX {
     /// flood the trace with unknown_tc noise. New messages matching a dispatched
     /// invocation become TOOL_RESULT (observed external execution result);
     /// misses, duplicates, or invalid states become anomaly (never fake success).
-    func observeGenerationToolResults(
+    private func observeGenerationToolResults(
         messages: [JSONValue], newMessageStart: Int, requestId: String
     ) {
         for value in messages.dropFirst(newMessageStart) {
@@ -637,7 +637,7 @@ extension NativeMLX {
     /// on the claimed live session before the stream can mutate the vendor KV.
     /// Cancellation/error paths may retain a proven prefix, but must never leave
     /// the old schema identity on it.
-    func beginGenerationStreamAttempt(
+    private func beginGenerationStreamAttempt(
         mapKey: String,
         managed: ManagedSession,
         executionKey: AgentExecutionKey,
