@@ -1509,6 +1509,10 @@
       "output": "VeriCarry/Inference/Engine/NativeMLXResidency.swift"
     },
     {
+      "path": "VeriCarry/Inference/Engine/NativeMLXSessionPool.swift",
+      "output": "VeriCarry/Inference/Engine/NativeMLXSessionPool.swift"
+    },
+    {
       "path": "VeriCarry/Inference/Engine/NativeMLXSessionSelection.swift",
       "output": "VeriCarry/Inference/Engine/NativeMLXSessionSelection.swift"
     },
