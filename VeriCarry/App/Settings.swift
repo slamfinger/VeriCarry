@@ -266,8 +266,8 @@ struct Settings: View {
 
                     Button("升级") {
                         Task {
-                            // Explicit upgrade: switch to llama.cpp, then rebuild at
-                            // the pinned version; an installed build is no excuse.
+                            // Explicit upgrade: switch to llama.cpp, then rebuild
+                            // from upstream latest; an installed build is no excuse.
                             await envMgr.upgradeLlamaCpp()
                         }
                     }

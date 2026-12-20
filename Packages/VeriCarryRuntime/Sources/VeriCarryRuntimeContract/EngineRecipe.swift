@@ -23,7 +23,7 @@ public enum EngineStage: Int, Comparable, Sendable {
 }
 
 public enum EngineKind: String, Codable, Sendable {
-    /// Fetched and compiled by VeriCarry from a locked recipe (e.g. llama.cpp).
+    /// Fetched and compiled by VeriCarry from a recipe (e.g. llama.cpp).
     case sourceBuild
     /// A user-installed local server VeriCarry can adopt at runtime (ollama / LM Studio / slang).
     case externalServer
@@ -31,16 +31,18 @@ public enum EngineKind: String, Codable, Sendable {
     case nativeRuntime
 }
 
-/// A single engine recipe. Decodes from the locked on-disk manifest so pinned
-/// refs / checksums live with operator-verified data, never baked into source.
+/// A single engine recipe. Decodes from the on-disk manifest so refs /
+/// checksums live with operator-verified data, never baked into source.
 public struct EngineRecipe: Codable, Equatable, Sendable {
     public let id: String
     public let displayName: String
     public let kind: EngineKind
     /// Origin to clone / fetch from. Required only for `.sourceBuild`.
     public let upstreamURL: String?
-    /// Pinned tag or commit that MUST be checked out. A floating branch is not
-    /// allowed: `isVersionLocked` rejects anything that is not an immutable ref.
+    /// Optional pinned tag or commit. Empty/nil means the recipe tracks upstream
+    /// latest; llama.cpp's installer always follows upstream latest and ignores
+    /// a legacy pin. A floating branch is not allowed: `isVersionLocked`
+    /// rejects anything that is not an immutable ref.
     public let pinnedRef: String?
     /// SHA256 of the pinned archive. `nil` (or empty) disables unattended
     /// download fail-closed — the operator must pin a verified value first.
@@ -109,6 +111,26 @@ public struct EngineRecipe: Codable, Equatable, Sendable {
         ]
     }
 
+    /// Git commands to obtain the newest upstream default-branch HEAD. Unlike
+    /// `lockedCheckoutCommands`, nothing is pinned: the clone follows whatever
+    /// the upstream default branch points at when the build runs.
+    public func upstreamLatestCloneCommands(git: String, targetDir: String) -> [[String]] {
+        guard let url = upstreamURL?.trimmingCharacters(in: .whitespaces), !url.isEmpty else { return [] }
+        return [[git, "clone", "--depth", "1", url, targetDir]]
+    }
+
+    /// Git commands to advance an existing checkout to the newest upstream
+    /// default-branch commit. `fetch origin HEAD` resolves the remote's default
+    /// branch tip; `reset --hard FETCH_HEAD` moves attached or detached HEAD
+    /// onto it without a floating `git pull`.
+    public func upstreamLatestUpdateCommands(git: String, targetDir: String) -> [[String]] {
+        guard let url = upstreamURL?.trimmingCharacters(in: .whitespaces), !url.isEmpty else { return [] }
+        return [
+            [git, "-C", targetDir, "fetch", "--depth", "1", "origin", "HEAD"],
+            [git, "-C", targetDir, "reset", "--hard", "FETCH_HEAD"],
+        ]
+    }
+
     /// Relative paths to REMOVE after a successful build, keeping only the
     /// installed binary.
     public var cachePathsToRemoveAfterBuild: [String] { ["sources", "build", "staging"] }
@@ -158,16 +180,16 @@ public struct EngineRecipe: Codable, Equatable, Sendable {
 public enum EngineRegistry {
     public static let manifestName = "engine-recipes.json"
 
-    /// Bundled defaults. llama.cpp pins a locked ref but ships WITHOUT a
-    /// fabricated checksum, so unattended download stays fail-closed until an
-    /// operator supplies `expectedSourceSHA256` via the manifest.
+    /// Bundled defaults. llama.cpp tracks upstream latest (no pin) and ships
+    /// WITHOUT a fabricated checksum, so unattended download stays fail-closed
+    /// until an operator supplies `expectedSourceSHA256` via the manifest.
     public static var bundledDefaults: [EngineRecipe] {
         [
             EngineRecipe(id: "mlx-native", displayName: "Native MLX（内置）", kind: .nativeRuntime),
             EngineRecipe(id: "llama.cpp", displayName: "llama.cpp",
                          kind: .sourceBuild,
                          upstreamURL: "https://github.com/ggml-org/llama.cpp.git",
-                         pinnedRef: nil,             // must be pinned by manifest to a real tag/commit
+                         pinnedRef: nil,             // nil = follow upstream latest
                          producedBinaryRelPath: "build/bin/llama-server"),
             EngineRecipe(id: "ollama", displayName: "Ollama", kind: .externalServer,
                          serveCommand: ["ollama", "serve"],

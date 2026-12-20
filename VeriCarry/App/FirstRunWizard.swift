@@ -297,9 +297,7 @@ struct FirstRunWizardView: View {
         switch recipe.kind {
         case .nativeRuntime: return "内置运行时，无需安装"
         case .sourceBuild:
-            return recipe.isVersionLocked
-                ? "自动安装（锁定 \(recipe.pinnedRef ?? "")）"
-                : "自动安装（清单未锁定版本时默认锁定）"
+            return "自动安装（跟随上游最新版本）"
         case .externalServer:
             return "外部服务端：产品采用、不自动安装（\(recipe.id)）"
         }

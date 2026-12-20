@@ -371,33 +371,54 @@ public final class EnvManager: ObservableObject {
         return "\(device)-\(inode)"
     }
 
-    /// Ensure a version-locked engine manifest exists before building.
+    /// Retired built-in default pin written by older versions; migrated to
+    /// `pinnedRef = nil` (upstream tracking) when found in an existing manifest.
+    private static let retiredDefaultLlamaPin = "0878f7c304cc13915c831ae17694534c94940176"
+
+    /// Ensure the engine manifest exists before building.
     ///
-    /// The build path is fail-closed without a pinned `llama.cpp` ref; an
-    /// operator-supplied manifest is never overwritten. When none exists, this
-    /// writes the default lock file pinning llama.cpp to `0878f7c3…`, so the
-    /// build self-bootstraps without upstream drift.
+    /// llama.cpp tracks upstream latest (`pinnedRef` unset), so the default
+    /// manifest ships without a pin and the build self-bootstraps. An
+    /// operator-supplied manifest is never overwritten, with one exception: a
+    /// manifest that still carries the retired built-in default pin
+    /// (`0878f7c3…`) is rewritten without it so an old default cannot keep
+    /// presenting the engine as version-locked.
     public func ensureDefaultEngineManifest() -> [String: Any] {
         let url = ManagedPaths.manifests.appendingPathComponent(EngineRegistry.manifestName)
         if FileManager.default.fileExists(atPath: url.path) {
+            if let data = try? Data(contentsOf: url),
+               var recipes = try? JSONDecoder().decode([EngineRecipe].self, from: data),
+               let idx = recipes.firstIndex(where: {
+                   $0.id == "llama.cpp" && $0.pinnedRef == Self.retiredDefaultLlamaPin
+               }) {
+                let old = recipes[idx]
+                recipes[idx] = EngineRecipe(
+                    id: old.id, displayName: old.displayName, kind: old.kind,
+                    upstreamURL: old.upstreamURL, pinnedRef: nil,
+                    expectedSourceSHA256: old.expectedSourceSHA256,
+                    producedBinaryRelPath: old.producedBinaryRelPath,
+                    serveCommand: old.serveCommand,
+                    endpointBaseURL: old.endpointBaseURL,
+                    defaultModel: old.defaultModel)
+                do {
+                    let encoder = JSONEncoder()
+                    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                    try encoder.encode(recipes).write(to: url)
+                    return ["status": "migrated", "tracks_upstream": true, "path": url.path]
+                } catch {
+                    return ["status": "present", "path": url.path]
+                }
+            }
             return ["status": "present", "path": url.path]
         }
-        let pinned = "0878f7c304cc13915c831ae17694534c94940176"
-        var recipes = EngineRegistry.bundledDefaults
-        if let idx = recipes.firstIndex(where: { $0.id == "llama.cpp" }) {
-            recipes[idx] = EngineRecipe(
-                id: "llama.cpp", displayName: "llama.cpp", kind: .sourceBuild,
-                upstreamURL: "https://github.com/ggml-org/llama.cpp.git",
-                pinnedRef: pinned,
-                producedBinaryRelPath: "build/bin/llama-server")
-        }
+        let recipes = EngineRegistry.bundledDefaults
         do {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try FileManager.default.createDirectory(
                 at: ManagedPaths.manifests, withIntermediateDirectories: true)
             try encoder.encode(recipes).write(to: url)
-            return ["status": "created", "pinned_ref": pinned, "path": url.path]
+            return ["status": "created", "tracks_upstream": true, "path": url.path]
         } catch {
             return ["status": "failed", "detail": error.localizedDescription]
         }
@@ -414,14 +435,14 @@ public final class EnvManager: ObservableObject {
             "managed_root": ManagedPaths.managedRoot().path,
             "started_at": ISO8601DateFormatter().string(from: Date()),
         ]
-        // 0) Version-locked engine manifest (operator manifest wins; the
-        //    default pins llama.cpp to the validated commit).
+        // 0) Engine manifest (operator manifest wins; the default lets
+        //    llama.cpp track upstream latest).
         report["engine_manifest"] = ensureDefaultEngineManifest()
         // 1) hf CLI first: it is a small default component; ordering it
         //    behind a multi-minute llama.cpp build makes a fresh install look
         //    like hf was never provisioned.
         report["hf"] = await bootstrapHFTool()
-        // 2) Directory tree + llama.cpp (reuses the shipped, version-locked
+        // 2) Directory tree + llama.cpp (reuses the shipped upstream-tracking
         //    recipe path incl. cache pruning).
         //
         // Under XCTest the step is opt-in. The P0/P1 and isolated suites drive
@@ -573,8 +594,9 @@ public final class EnvManager: ObservableObject {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
 
-    /// Explicitly upgrade llama.cpp: rebuild once at the locked version regardless of
-    /// the selected engine or existing bin/ build, then restore the original selection.
+    /// Explicitly upgrade llama.cpp: rebuild once from upstream latest regardless
+    /// of the selected engine or existing bin/ build, then restore the original
+    /// selection.
     ///
     /// Must use this path, not `setupEnvironment(force:)`: `setupEnvironment` dispatches
     /// on selectedEngineID first and returns "built-in, no external dependency" for
@@ -587,13 +609,13 @@ public final class EnvManager: ObservableObject {
     }
 
     /// Update every installable binary in the managed bin (menu entry):
-    /// llama.cpp rebuilds from the locked recipe (caches pruned to the
-    /// binary), hf upgrades through brew when brew manages it. Returns a
-    /// per-tool report.
+    /// llama.cpp rebuilds from upstream latest (caches pruned to the binary),
+    /// hf upgrades through brew when brew manages it. Returns a per-tool report.
     public func updateInstalledBinaries() async -> [String: Any] {
         var report: [String: Any] = [:]
-        // llama.cpp: rebuild from the locked recipe via force. Do not delete the binary
-        // first — a failed clone or compile would leave no usable llama-server.
+        // llama.cpp: rebuild from upstream latest via force. Do not delete the
+        // binary first — a failed clone or compile would leave no usable
+        // llama-server.
         let llama = ManagedPaths.bin.appendingPathComponent("llama-server")
         if FileManager.default.fileExists(atPath: llama.path) {
             await upgradeLlamaCpp()

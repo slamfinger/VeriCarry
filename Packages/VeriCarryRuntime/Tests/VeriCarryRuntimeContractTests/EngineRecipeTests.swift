@@ -46,6 +46,37 @@ final class EngineRecipeTests: XCTestCase {
                         .lockedCheckoutCommands(git: "git", targetDir: "t").isEmpty)
     }
 
+    /// Upstream tracking: clone and update both follow the remote default
+    /// branch at build time, with no pinned commit anywhere in the commands.
+    func testUpstreamLatestCommandsFollowDefaultBranchWithoutPin() {
+        let bundled = EngineRegistry.recipe(id: "llama.cpp")!
+        XCTAssertNil(bundled.pinnedRef, "llama.cpp bundled recipe must not be pinned")
+        XCTAssertFalse(bundled.isVersionLocked)
+
+        let r = EngineRecipe(id: "llama.cpp", displayName: "llama", kind: .sourceBuild,
+                             upstreamURL: "https://github.com/ggml-org/llama.cpp.git",
+                             pinnedRef: "b4540")
+        let clone = r.upstreamLatestCloneCommands(git: "/usr/bin/git", targetDir: "/tmp/src")
+        XCTAssertEqual(clone, [["/usr/bin/git", "clone", "--depth", "1",
+                                "https://github.com/ggml-org/llama.cpp.git", "/tmp/src"]])
+        let update = r.upstreamLatestUpdateCommands(git: "/usr/bin/git", targetDir: "/tmp/src")
+        XCTAssertEqual(update.count, 2)
+        XCTAssertTrue(update.allSatisfy { !$0.contains("pull") }, "no floating git pull")
+        XCTAssertEqual(update[0], ["/usr/bin/git", "-C", "/tmp/src", "fetch",
+                                   "--depth", "1", "origin", "HEAD"])
+        XCTAssertEqual(update[1], ["/usr/bin/git", "-C", "/tmp/src", "reset",
+                                   "--hard", "FETCH_HEAD"])
+        XCTAssertFalse(clone.flatMap { $0 }.joined(separator: " ").contains("b4540"),
+                       "a legacy pin is not honored")
+        XCTAssertFalse(update.flatMap { $0 }.joined(separator: " ").contains("b4540"),
+                       "a legacy pin is not honored")
+
+        // No upstream URL => no commands (fail-closed instead of a broken clone).
+        let noURL = EngineRecipe(id: "x", displayName: "x", kind: .sourceBuild)
+        XCTAssertTrue(noURL.upstreamLatestCloneCommands(git: "git", targetDir: "t").isEmpty)
+        XCTAssertTrue(noURL.upstreamLatestUpdateCommands(git: "git", targetDir: "t").isEmpty)
+    }
+
     func testThreeDistinctStagesNeverCollapse() {
         let r = EngineRecipe(id: "llama.cpp", displayName: "llama", kind: .sourceBuild, pinnedRef: "b4540")
         // downloaded (source present, no binary)

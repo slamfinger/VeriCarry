@@ -2,7 +2,7 @@ import Dispatch
 import Foundation
 import VeriCarryRuntimeContract
 
-/// llama.cpp build and install for EnvManager: locked-version checkout, Metal
+/// llama.cpp build and install for EnvManager: upstream-latest checkout, Metal
 /// build, binary and shared-library install, install verification, and
 /// llama-server detection. UI state (status, log, console) stays on EnvManager.
 extension EnvManager {
@@ -46,7 +46,7 @@ extension EnvManager {
             // Explicit upgrade: an existing build must not short-circuit the rebuild,
             // or the Upgrade button does nothing.
             if fm.fileExists(atPath: installedLlama) {
-                appendCommandLog("🔄 升级模式：忽略已安装的 llama-server，按锁定版本重建。")
+                appendCommandLog("🔄 升级模式：忽略已安装的 llama-server，按上游最新版本重建。")
             }
         } else if fm.fileExists(atPath: installedLlama), fm.isExecutableFile(atPath: installedLlama) {
             if Self.llamaServerRuns(installedLlama) {
@@ -57,7 +57,7 @@ extension EnvManager {
                 settle("构建完成")
                 return
             }
-            appendCommandLog("⚠️ 已安装的 llama-server 存在但起不来（依赖库缺失？），改为按锁定版本重建。")
+            appendCommandLog("⚠️ 已安装的 llama-server 存在但起不来（依赖库缺失？），改为按上游最新版本重建。")
         }
 
         do {
@@ -74,15 +74,21 @@ extension EnvManager {
                 throw NSError(domain: "EnvManager", code: 404, userInfo: [NSLocalizedDescriptionKey: "未找到 cmake，请安装 cmake。"])
             }
 
-            // Locked version only: NO floating `git pull`. The pinned ref must come
-            // from the engine manifest / operator setting; an unlocked recipe is
-            // refused fail-closed instead of silently tracking upstream HEAD.
+            // Upstream tracking: llama.cpp builds from the newest upstream default-
+            // branch HEAD. A pinnedRef left in an older manifest is ignored on
+            // purpose so an upgrade always moves forward with upstream; only the
+            // upstream URL is required for the clone/fetch step.
             guard let llamaRecipe = EngineRegistry.recipe(
                     id: "llama.cpp",
-                    manifestURL: ManagedPaths.manifests.appendingPathComponent(EngineRegistry.manifestName)),
-                  llamaRecipe.isVersionLocked, let pinned = llamaRecipe.pinnedRef else {
+                    manifestURL: ManagedPaths.manifests.appendingPathComponent(EngineRegistry.manifestName))
+            else {
                 throw NSError(domain: "EnvManager", code: 409, userInfo: [NSLocalizedDescriptionKey:
-                    "llama.cpp 未锁定版本：请在引擎清单 '\(EngineRegistry.manifestName)' 指定 pinnedRef 后再构建（禁止随上游漂移）。"])
+                    "未找到 llama.cpp 引擎配方：请检查引擎清单 '\(EngineRegistry.manifestName)' 或内置配方。"])
+            }
+            let upstream = llamaRecipe.upstreamURL?.trimmingCharacters(in: .whitespaces) ?? ""
+            guard !upstream.isEmpty else {
+                throw NSError(domain: "EnvManager", code: 409, userInfo: [NSLocalizedDescriptionKey:
+                    "llama.cpp 引擎配方缺少 upstreamURL，无法跟随上游更新。"])
             }
             let source = ManagedPaths.sources.appendingPathComponent("llama.cpp").path
             let build = ManagedPaths.build.appendingPathComponent("llama.cpp").path
@@ -110,18 +116,25 @@ extension EnvManager {
             }
 
             if !fm.fileExists(atPath: "\(source)/.git") {
-                appendCommandLog("📥 锁定检出 llama.cpp @ \(pinned) …")
-                try await networkStep("锁定检出") {
-                    for args in llamaRecipe.lockedCheckoutCommands(git: git, targetDir: source) {
+                appendCommandLog("📥 克隆 llama.cpp 上游最新源码（\(upstream)）…")
+                try await networkStep("克隆上游") {
+                    for args in llamaRecipe.upstreamLatestCloneCommands(git: git, targetDir: source) {
                         try await runCommand(args[0], args: Array(args.dropFirst()))
                     }
                 }
             } else {
-                appendCommandLog("🔒 校验 llama.cpp 检出到锁定版本 \(pinned) …")
-                try await networkStep("校验更新") {
-                    try await runCommand(git, args: ["-C", source, "fetch", "--depth", "1", "origin", pinned])
-                    try await runCommand(git, args: ["-C", source, "checkout", "--detach", pinned])
+                appendCommandLog("🔄 更新 llama.cpp 到上游最新版本（\(upstream)）…")
+                try await networkStep("更新上游") {
+                    for args in llamaRecipe.upstreamLatestUpdateCommands(git: git, targetDir: source) {
+                        try await runCommand(args[0], args: Array(args.dropFirst()))
+                    }
                 }
+            }
+            let resolvedCommit = (try? await Self.captureCommand(
+                git, args: ["-C", source, "rev-parse", "HEAD"]))?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if let resolvedCommit, !resolvedCommit.isEmpty {
+                appendCommandLog("📌 llama.cpp 当前上游提交：\(resolvedCommit)")
             }
 
             if fm.fileExists(atPath: "\(build)/CMakeCache.txt") {
@@ -231,14 +244,15 @@ extension EnvManager {
                     "llama-server 安装后无法启动（依赖库没有随二进制落地）。已保留构建缓存，未清理，可直接重试。"])
             }
             appendCommandLog("✅ 安装校验：bin/llama-server --version 可执行。")
-            // Engine identity ledger install row: only here are the pin (`pinned`) and the
-            // newly landed binary + dylib set available, so the commit → build → digest
-            // chain joins in this row. `resolver` stays empty: install bypasses the
-            // four-level fallback; an out-of-enum value would void that field's meaning.
+            // Engine identity ledger install row: only here are the resolved upstream
+            // commit and the newly landed binary + dylib set available, so the
+            // commit → build → digest chain joins in this row. `resolver` stays
+            // empty: install bypasses the four-level fallback; an out-of-enum value
+            // would void that field's meaning.
             EngineIdentityLedger.record(
                 reason: EngineIdentityLedger.Reason.installVerify,
                 executablePath: targetBin,
-                pinnedRef: pinned,
+                pinnedRef: resolvedCommit,
                 selfReport: .probed(probe.text))
             llamaServerProbeResult = nil
 
