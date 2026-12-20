@@ -67,6 +67,11 @@ nonisolated enum EngineIdentityLedger {
         let version: VersionTriple?
         let pinnedRef: String?
         let launchArgsSha256: String?
+        /// Which engine recipe produced this artifact. Absent on rows written
+        /// before engine identity was recorded.
+        let engineID: String?
+        /// Upstream repository the commit was fetched from; absent on legacy rows.
+        let upstreamURL: String?
 
         enum CodingKeys: String, CodingKey {
             case ts, reason, resolver, path, realpath, entry, libs
@@ -74,6 +79,8 @@ nonisolated enum EngineIdentityLedger {
             case version
             case pinnedRef = "pinned_ref"
             case launchArgsSha256 = "launch_args_sha256"
+            case engineID = "engine_id"
+            case upstreamURL = "upstream_url"
         }
     }
 
@@ -96,6 +103,8 @@ nonisolated enum EngineIdentityLedger {
         executablePath: String,
         resolver: String? = nil,
         pinnedRef: String? = nil,
+        engineID: String? = nil,
+        upstreamURL: String? = nil,
         launchArgs: [String]? = nil,
         selfReport: SelfReport = .notProbed
     ) {
@@ -118,7 +127,9 @@ nonisolated enum EngineIdentityLedger {
                 versionRaw: raw,
                 version: raw.flatMap(parseVersion),
                 pinnedRef: pinnedRef,
-                launchArgsSha256: launchArgs.map(argsDigest)))
+                launchArgsSha256: launchArgs.map(argsDigest),
+                engineID: engineID,
+                upstreamURL: upstreamURL))
     }
 
     /// The most recent row, for the existing `/v1/vericarry/env` payload. Reading,
@@ -142,20 +153,51 @@ nonisolated enum EngineIdentityLedger {
         return nil
     }
 
-    /// The newest recorded exact commit revision: the most recent row whose
-    /// `pinned_ref` is a full 40-hex SHA. Rows without a pin (adopt/probe) and
-    /// torn trailing lines are skipped; nil when nothing exact was recorded.
-    static func latestExactRevision() -> String? {
+    /// The newest recorded exact commit revision for one engine: the most
+    /// recent `install-verify` row whose `pinned_ref` is a full 40-hex SHA and
+    /// whose identity matches the requested engine (and upstream repository,
+    /// when given). Rows from another engine or upstream, rows that are not
+    /// install verifications (launch/adopt/probe), rows without a pin and torn
+    /// trailing lines are skipped; nil when nothing exact was recorded.
+    ///
+    /// Legacy rows written before identity was recorded carry neither
+    /// `engine_id` nor `upstream_url`. Only the llama.cpp installer ever wrote
+    /// `install-verify` rows, so an identity-less row is attributed to
+    /// `llama.cpp` and accepted without an upstream match.
+    static func latestExactRevision(
+        engineID: String = "llama.cpp",
+        upstreamURL: String? = nil
+    ) -> String? {
         guard let text = try? String(contentsOf: ledgerURL, encoding: .utf8) else {
             return nil
         }
+        let wantedUpstream = upstreamURL?.trimmingCharacters(in: .whitespaces)
         for line in text.split(separator: "\n").reversed() where !line.isEmpty {
             if let object =
                 (try? JSONSerialization.jsonObject(with: Data(line.utf8)))
                     as? [String: Any],
+               let reason = object["reason"] as? String,
+               reason == Reason.installVerify,
                let ref = object["pinned_ref"] as? String,
                EngineRecipe.isExactRevision(ref)
             {
+                let rowEngine = (object["engine_id"] as? String)?
+                    .trimmingCharacters(in: .whitespaces)
+                if let rowEngine {
+                    guard rowEngine == engineID.trimmingCharacters(in: .whitespaces) else {
+                        continue
+                    }
+                } else {
+                    guard engineID.trimmingCharacters(in: .whitespaces) == "llama.cpp" else {
+                        continue
+                    }
+                }
+                if let wantedUpstream, !wantedUpstream.isEmpty,
+                   let rowUpstream = (object["upstream_url"] as? String)?
+                       .trimmingCharacters(in: .whitespaces)
+                {
+                    guard rowUpstream == wantedUpstream else { continue }
+                }
                 return ref.trimmingCharacters(in: .whitespaces)
             }
         }

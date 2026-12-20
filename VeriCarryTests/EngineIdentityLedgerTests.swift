@@ -185,14 +185,18 @@ final class EngineIdentityLedgerTests: XCTestCase {
             name: "install", versionLine: "version: 2.0.0-dev (build 7, commit bbb2222)",
             payload: "installed")
         let pin = "0878f7c304cc13915c831ae17694534c94940176"
+        let upstream = "https://github.com/ggml-org/llama.cpp.git"
 
         EngineIdentityLedger.record(
             reason: EngineIdentityLedger.Reason.installVerify,
-            executablePath: bin, pinnedRef: pin)
+            executablePath: bin, pinnedRef: pin,
+            engineID: "llama.cpp", upstreamURL: upstream)
 
         let row = try XCTUnwrap(try readRows().first)
         XCTAssertEqual(row.reason, "install-verify")
         XCTAssertEqual(row.pinnedRef, pin, "the pin is recorded verbatim")
+        XCTAssertEqual(row.engineID, "llama.cpp")
+        XCTAssertEqual(row.upstreamURL, upstream)
         XCTAssertNil(row.launchArgsSha256, "an install event has no launch args")
         XCTAssertNil(
             row.resolver,
@@ -217,7 +221,8 @@ final class EngineIdentityLedgerTests: XCTestCase {
         let older = String(repeating: "a", count: 40)
         EngineIdentityLedger.record(
             reason: EngineIdentityLedger.Reason.installVerify,
-            executablePath: bin, pinnedRef: older)
+            executablePath: bin, pinnedRef: older,
+            engineID: "llama.cpp", upstreamURL: "https://github.com/ggml-org/llama.cpp.git")
         // A later adopt/probe row without a pin must not hide the recorded commit.
         EngineIdentityLedger.record(
             reason: EngineIdentityLedger.Reason.launch, executablePath: bin)
@@ -226,6 +231,63 @@ final class EngineIdentityLedgerTests: XCTestCase {
             reason: EngineIdentityLedger.Reason.installVerify,
             executablePath: bin, pinnedRef: "b4540")
         XCTAssertEqual(EngineIdentityLedger.latestExactRevision(), older)
+    }
+
+    /// Exact-revision rebuild must not read a commit recorded by another engine,
+    /// another upstream repository, or a row that is not an install
+    /// verification. Rows written before identity was recorded are attributed
+    /// to llama.cpp, the only writer of install-verify rows at that time.
+    func testLatestExactRevisionRequiresMatchingEngineInstallerAndUpstream() throws {
+        let bin = try makeFakeEngine(
+            name: "identity", versionLine: "version: 2.0.0-dev (build 7, commit bbb2222)",
+            payload: "identity")
+        let llama = String(repeating: "a", count: 40)
+        let other = String(repeating: "b", count: 40)
+        let forkPin = String(repeating: "d", count: 40)
+        let upstream = "https://github.com/ggml-org/llama.cpp.git"
+        let fork = "https://example.invalid/llama-fork.git"
+
+        EngineIdentityLedger.record(
+            reason: EngineIdentityLedger.Reason.installVerify, executablePath: bin,
+            pinnedRef: llama, engineID: "llama.cpp", upstreamURL: upstream)
+        // Another engine's install-verify row must not be picked up.
+        EngineIdentityLedger.record(
+            reason: EngineIdentityLedger.Reason.installVerify, executablePath: bin,
+            pinnedRef: other, engineID: "other-engine", upstreamURL: upstream)
+        // The same engine from a different upstream repository does not match.
+        EngineIdentityLedger.record(
+            reason: EngineIdentityLedger.Reason.installVerify, executablePath: bin,
+            pinnedRef: forkPin, engineID: "llama.cpp", upstreamURL: fork)
+        // A probe row carrying an exact pin is not an install verification.
+        EngineIdentityLedger.record(
+            reason: EngineIdentityLedger.Reason.probe, executablePath: bin,
+            pinnedRef: other, engineID: "llama.cpp", upstreamURL: upstream)
+
+        XCTAssertEqual(
+            EngineIdentityLedger.latestExactRevision(engineID: "llama.cpp", upstreamURL: upstream),
+            llama)
+        XCTAssertEqual(
+            EngineIdentityLedger.latestExactRevision(engineID: "other-engine", upstreamURL: upstream),
+            other, "each engine reads only its own row")
+        XCTAssertEqual(
+            EngineIdentityLedger.latestExactRevision(engineID: "llama.cpp", upstreamURL: fork),
+            forkPin, "the fork's install-verify row is selected for the fork")
+    }
+
+    /// An identity-less install-verify row predates multi-engine recording and
+    /// can only have come from the llama.cpp installer; it is never attributed
+    /// to any other engine.
+    func testLegacyIdentitylessRowIsAttributedToLlamaCppOnly() throws {
+        let bin = try makeFakeEngine(
+            name: "legacy", versionLine: "version: 2.0.0-dev (build 7, commit bbb2222)",
+            payload: "legacy")
+        let legacy = String(repeating: "c", count: 40)
+        EngineIdentityLedger.record(
+            reason: EngineIdentityLedger.Reason.installVerify,
+            executablePath: bin, pinnedRef: legacy)
+
+        XCTAssertEqual(EngineIdentityLedger.latestExactRevision(engineID: "llama.cpp"), legacy)
+        XCTAssertNil(EngineIdentityLedger.latestExactRevision(engineID: "other-engine"))
     }
 
     /// Absence is recorded as absence. A binary that does not answer `--version`

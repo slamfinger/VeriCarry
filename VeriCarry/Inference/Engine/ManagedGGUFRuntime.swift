@@ -91,6 +91,7 @@ final class ManagedGGUFRuntime: Runtime, @unchecked Sendable {
                     reason: EngineIdentityLedger.Reason.launch,
                     executablePath: path,
                     resolver: resolver,
+                    engineID: "llama.cpp",
                     launchArgs: args)
             })
         let alias = modelName(from: info.path)

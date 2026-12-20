@@ -615,7 +615,12 @@ public final class EnvManager: ObservableObject {
     /// ever recorded, so "exact" can never silently fall back to latest.
     @discardableResult
     public func rebuildLlamaCppExactRevision() async -> Bool {
-        guard let revision = EngineIdentityLedger.latestExactRevision() else {
+        let recipe = EngineRegistry.recipe(
+            id: "llama.cpp",
+            manifestURL: ManagedPaths.manifests.appendingPathComponent(EngineRegistry.manifestName))
+        guard let revision = EngineIdentityLedger.latestExactRevision(
+            engineID: "llama.cpp", upstreamURL: recipe?.upstreamURL)
+        else {
             appendCommandLog("⚠️ 无法精确重建 llama.cpp：引擎身份账本中没有已记录的 40 位 commit。")
             commandStatus = "构建失败"
             statusMessage = "没有可用的已记录 commit"
