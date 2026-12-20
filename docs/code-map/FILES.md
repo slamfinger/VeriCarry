@@ -2,9 +2,9 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `30bc3650`（2026-12-20 现树）。
+**快照**：`main` @ `83aa33aa`（2026-12-20 现树）。
 
-**口径**：产品源码 321 个 Swift 文件 / 111,033 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 322 个 Swift 文件 / 111,048 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
@@ -282,7 +282,7 @@
 - **SettleEntry.swift**（319）— 结算消费入口（handler 与值类型；生产接线在 `SettlementEntryAdapter`；allow_recompute 严格 CFBoolean）。
 - **SettleEntryAdapter.swift**（19）— 结算消费的生产适配器：唯一原生消费事务（`ProducerIdentity.consumeSettle`），载体中立。
 
-## VeriCarry/Inference/Engine（18 文件 / 6,867 行）— 推理载体（MLX / llama.cpp / 云端）
+## VeriCarry/Inference/Engine（19 文件 / 6,882 行）— 推理载体（MLX / llama.cpp / 云端）
 
 - **CloudAPIRuntime.swift**（519）— 云端 /models 目录与云路由运行时；缺失即未知，不补默认上下文长度。
 - **GGUFEngineClient.swift**（292）— GGUF 引擎客户端（llama-server 交互）。
@@ -290,7 +290,7 @@
 - **MLXSessionOps.swift**（459）— 会话操作扩展（ES 投影/内存分支 fork）。
 - **ManagedGGUF+Slot.swift**（182）— GGUF 槽位活动扩展。
 - **ManagedGGUFRuntime.swift**（315）— GGUF 运行时（settlementConsumption 接线；SlotActivity 扩展）。
-- **NativeMLX.swift**（2,875）— MLX 运行时主件（generate 流/内存池 capture/purge；生成主流程按 `admitGenerationRequest` / `acquireGenerationSession` / `consumeGenerationStream` / `finalizeCancelledGeneration` / `finalizeCompletedGeneration` 分阶段；加载期身份种子教义所在；quiescence/lease 消费方）。请求预算在 `NativeMLXBudget.swift`，完成/取消收尾在 `NativeMLXFinalization.swift`。
+- **NativeMLX.swift**（2,152）— MLX 运行时主件（generate 流/内存池 capture/purge；生成主流程按 `admitGenerationRequest` / `acquireGenerationSession` / `consumeGenerationStream` / `finalizeCancelledGeneration` / `finalizeCompletedGeneration` 分阶段；加载期身份种子教义所在；quiescence/lease 消费方）。请求预算在 `NativeMLXBudget.swift`，完成/取消收尾在 `NativeMLXFinalization.swift`，会话池在 `NativeMLXSessionPool.swift`。
 - **NativeMLXBudget.swift**（377）— 请求预算：`budgetRenderedTokens` 渲染计数、`currentEngineIdentity`/`budgetIdentity`、`requestBudgetVerdict` 准入与 `requestBudgetVerdictAdmitted`、内存前缀池抵扣与 `budgetLogLine`。
 - **NativeMLXCompletion.swift**（137）— 完成判定与完成行纯逻辑：fail-closed 停因表 `completion(for:)`、诊断路由标签 `completionDiagnosticRoute` 与每轮完成 trace 行 `completionTraceLine`（位置顺序只追加）。
 - **NativeMLXContinuity.swift**（105）— 会话续接签名纯逻辑：`isPrefix`、`firstPrefixMismatch`、`messagesMatchForReuse`、`continuityText`、`prefixDiffLine`（角色＋去尾空白文本＋工具存在性）。
@@ -299,6 +299,7 @@
 - **NativeMLXMessageProjection.swift**（67）— 消息形态投影：`diagnosticNormalizedMessages`（消息签名诊断投影）与 `assistantToJSON`（助手回显 JSON 形，`makeChatMessages` 的逆）。
 - **NativeMLXResidency.swift**（311）— MLX 驻留（驻留后端实现）。
 - **NativeMLXSessionSelection.swift**（87）— 会话选择纯逻辑：LRU 可驱逐选取与在飞保护、准入前缀比较门、换页/驻留压力原因码、操作租约。
+- **NativeMLXSessionPool.swift**（738）— 会话池：`acquireGenerationSession` / `adoptLiveSession` 获取与收养、`cancelledPrefixRetention`、`evictInterruptedExecution`、`evictSessionsIfNeeded` LRU 驱逐、`sessionTokens` 与 `logMemory`。
 - **NativeMLXToolEchoNorm.swift**（143）— 入站转写工具回显归一化：同位置/拆分的 `tool_calls` 对齐到账本规范形（`ToolEchoNormalization`、`normalizeToolEcho`）。
 - **NativeMLXToolSpecs.swift**（66）— 工具 schema 成形：`toolsForChoice`（仅具名 function 选择收窄声明）、`makeToolSpecs` 与 `toSendable`（JSON 工具转官方 `ToolSpec`）。
 - **OversizedRuntime.swift**（399）— 超大上下文运行时（stopGeneration 单调意图＋双 stall 重检）。
