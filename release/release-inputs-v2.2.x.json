@@ -1501,6 +1501,10 @@
       "output": "VeriCarry/Inference/Engine/NativeMLXKVCacheConfig.swift"
     },
     {
+      "path": "VeriCarry/Inference/Engine/NativeMLXLifecycle.swift",
+      "output": "VeriCarry/Inference/Engine/NativeMLXLifecycle.swift"
+    },
+    {
       "path": "VeriCarry/Inference/Engine/NativeMLXMessageProjection.swift",
       "output": "VeriCarry/Inference/Engine/NativeMLXMessageProjection.swift"
     },
