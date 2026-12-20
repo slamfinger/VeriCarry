@@ -1905,6 +1905,10 @@
       "output": "VeriCarry/Protocol/Wire/HTTPServerResponsesStreaming.swift"
     },
     {
+      "path": "VeriCarry/Protocol/Wire/HTTPServerResponsesStreamingPhases.swift",
+      "output": "VeriCarry/Protocol/Wire/HTTPServerResponsesStreamingPhases.swift"
+    },
+    {
       "path": "VeriCarry/Protocol/Wire/HTTPServerSettleRoutes.swift",
       "output": "VeriCarry/Protocol/Wire/HTTPServerSettleRoutes.swift"
     },

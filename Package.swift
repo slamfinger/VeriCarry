@@ -271,6 +271,7 @@ let package = Package(
                 "Protocol/Wire/HTTPServerResponsesParams.swift",
                 "Protocol/Wire/HTTPServerResponsesState.swift",
                 "Protocol/Wire/HTTPServerResponsesStreaming.swift",
+                "Protocol/Wire/HTTPServerResponsesStreamingPhases.swift",
                 "Protocol/Wire/HTTPServerSettleRoutes.swift",
                 "Protocol/Wire/HTTPServerToolArguments.swift",
                 "Protocol/Wire/HTTPServerTools.swift",
