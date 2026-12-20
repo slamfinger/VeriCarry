@@ -2,14 +2,14 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `417e9b30`（2026-12-20 现树）。
+**快照**：`main` @ `b7c0ce28`（2026-12-20 现树）。
 
-**口径**：产品源码 330 个 Swift 文件 / 111,139 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 330 个 Swift 文件 / 111,195 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
 
-## VeriCarryRuntimeContract（75 文件 / 30,679 行）— ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`）
+## VeriCarryRuntimeContract（75 文件 / 30,701 行）— ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`）
 
 - **AsyncLock.swift**（52）— 异步锁：FIFO 交接，允许跨 await 持有。
 - **Bootstrap.swift**（205）— 启动预检：fail-closed 报告＋launchedAt 贯通。
@@ -52,7 +52,7 @@
 - **ESISProjectNotes.swift**（1,240）— 项目笔记：ProjectNote 记录/历史/组合、kind 归一与分期匹配、水印；同节为 chat 消息列举、搜索与索引行读取。
 - **ESISRenderingSnapshots.swift**（102）— 渲染快照持久化：schema、saveRenderSnapshot / loadRenderSnapshot / latestRenderSnapshot。
 - **ESISTopics.swift**（330）— 主题语义持久化：待打标轮查询、打标前上下文、语义结果发布、有效主题定义读取。
-- **EngineRecipe.swift**（241）— 引擎配方描述。
+- **EngineRecipe.swift**（263）— 引擎配方描述：锁定检出与上游最新克隆/更新命令构造、缓存清理与阶段解析。
 - **ExecStateContract.swift**（72）— 执行状态后端契约。
 - **ISAdmission.swift**（259）— IS 准入（读端）：缺记录与空值才硬拒；freshness / payload 漂移以 `SettlementRiskNotice` 附着返回，不再走 Refusal（#529）。
 - **ISContextLedger.swift**（314）— IS 上下文台账：冻结渲染块 LRU（仅进程内存）＋已结算摘要内存链（FIFO 64，喂推理不走 IS 读）。
@@ -335,7 +335,7 @@
 - **NativeMLXObservation.swift**（193）— MLX 观测（observation 结构）。
 - **SlotProgressMonitor.swift**（568）— 槽位进度监视。
 
-## VeriCarry/App（21 文件 / 7,591 行）— macOS UI 壳
+## VeriCarry/App（21 文件 / 7,589 行）— macOS UI 壳
 
 - **BackendSelection.swift**（17）— 后端选择小件。
 - **BootstrapRunner.swift**（70）— 启动引导跑器（loadLegacyGraph 用 lstat 区分 ENOENT 与 I/O 错）。
@@ -344,7 +344,7 @@
 - **ExecutionStateGraph.swift**（939）— 执行状态图数据层（单 SQLite 权威＋JSON 迁移/投影；fork 经 mutate 权威面）；SwiftUI 视图已拆到 `ExecutionStateGraphView.swift`。
 - **ExecutionStateGraphView.swift**（430）— 执行状态图 SwiftUI 视图（ExecutionStateGraphView / StateNodeView / LiveExecutionStateView）。
 - **ExternalTurnSink.swift**（106）— 外部轮次汇入。
-- **FirstRunWizard.swift**（479）— 首启向导（不自动弹面板、alreadyInstalled 自动收尾）。
+- **FirstRunWizard.swift**（477）— 首启向导（不自动弹面板、alreadyInstalled 自动收尾）。
 - **MenuApp.swift**（344）— 菜单栏 App 入口（NSApplication 装配）。
 - **MultiFormatCollection.swift**（295）— 多格式采集入口（codex- 前缀剥离等）。
 - **Settings+CloudAPI.swift**（126）— 云端上游表单：读取已有声明进入编辑、复位/保存（Key 入 Keychain 并启用）、探测标签、删除声明与 Key。
@@ -369,7 +369,7 @@
 - **PortableHost.swift**（469）— 非 Apple 宿主：socket 监听＋可选平台 TLS＋可选 llama.cpp 子进程＋云端模型；读取 config.json 的便携键，无路由或无引擎即拒绝。
 - **PortableLocalEngine.swift**（72）— 无头宿主的 llama.cpp 子进程：loopback、单模型单槽；不做孤进程清扫与健康重启（归 App 壳）。
 
-## VeriCarry/System（19 文件 / 4,686 行）— 系统集成、进程与端口共用层
+## VeriCarry/System（19 文件 / 4,722 行）— 系统集成、进程与端口共用层
 
 - **BackendConfig+Llama.swift**（115）— llama.cpp 启动参数构建：chat template/jinja、投机采样、flash-attn、mmproj、采样参数与 shell 查找链。
 - **BackendConfig.swift**（60）— 本地引擎启动配置（可移植）：可执行文件四级解析（custom/shell/managed bin）＋解析来源，供 `ProcessRuntime` 与引擎身份账本使用。
@@ -377,10 +377,10 @@
 - **EngineIdentityLedger.swift**（295）— 引擎身份账本（只记不判；probeVersion 单探测；append 无 O_APPEND 为已知 P3）。
 - **EngineOrphanSweep.swift**（111）— 引擎孤进程清扫（llama-server 是普通子进程，不随 App 退出）。
 - **BinaryDownloader.swift**（254）— 外部二进制下载器：staging 下载、取消、大小上限、URLSession delegate 单次结算与 `installAtomically` 原子安装（含 `BinaryDownloaderError`）。
-- **EnvManager.swift**（731）— 环境管理（bootstrap/安装校验/工作目录/trace）；下载器在 `BinaryDownloader.swift`，进程执行在 `EnvironmentProcessRunner.swift`，HF 自举在 `HuggingFaceBootstrapper.swift`，llama.cpp 构建/安装与探测在 `LlamaCppInstaller.swift`，模型下载命令在 `ModelDownloadCommand.swift`。
+- **EnvManager.swift**（753）— 环境管理（bootstrap/安装校验/工作目录/trace）；下载器在 `BinaryDownloader.swift`，进程执行在 `EnvironmentProcessRunner.swift`，HF 自举在 `HuggingFaceBootstrapper.swift`，llama.cpp 构建/安装与探测在 `LlamaCppInstaller.swift`，模型下载命令在 `ModelDownloadCommand.swift`。
 - **EnvironmentProcessRunner.swift**（121）— EnvManager 进程执行与输出采集：`captureCommand` 取 stdout、`runProcess` 单流式核、`runCommand` 日志回灌、`runCommandWithEnv` 环境内 shell 执行。
 - **HuggingFaceBootstrapper.swift**（272）— HF CLI 自举：受管 `hf` 检测、钉版本 uv 下载/校验/解包、Homebrew 与 python3 venv 回退安装。
-- **LlamaCppInstaller.swift**（398）— llama.cpp 构建/安装/校验：锁定版本检出、Metal 构建、二进制与动态库落地、`--version` 单探测与安装后清理；含 `probeLlamaServerVersion`、`llamaServerRuns`、`findSystemLlamaServer`。
+- **LlamaCppInstaller.swift**（412）— llama.cpp 构建/安装/校验：跟随上游最新检出（无版本锁定）、Metal 构建、二进制与动态库落地、`--version` 单探测与安装后清理；含 `probeLlamaServerVersion`、`llamaServerRuns`、`findSystemLlamaServer`。
 - **ModelDownloadCommand.swift**（149）— HF 下载命令：`formatDownloadCommand` 归一化（仓库/子路径/URL/hf:// → `hf download`）、`buildHfDownload` 子路径与 include 规则、`downloadModel` 下载执行与进度/日志状态。
 - **EnvPathHelpers.swift**（30）— HTTP 层从 `EnvManager` 取用的两件路径 helper：稳定 root id（FNV-1a）与已安装工具定位。
 - **FileSHA256.swift**（30）— 流式 SHA-256 文件摘要 helper。
