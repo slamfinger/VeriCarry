@@ -17,7 +17,7 @@ private let vericarryCarrierProtectedTables: Set<String> = [
     "topic_assignments",
 ]
 
-private func vericarryCarrierAuthorizer(
+func vericarryCarrierAuthorizer(
     _ userData: UnsafeMutableRawPointer?,
     _ action: Int32,
     _ arg1: UnsafePointer<CChar>?,
@@ -534,7 +534,7 @@ public final class ESISDatabase {
         return Int(sqlite3_column_int64(stmt, 0))
     }
 
-    private static let v1 = """
+    static let v1 = """
     CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL, checksum TEXT);
     CREATE TABLE roots(root_id TEXT PRIMARY KEY, category TEXT NOT NULL, display_name TEXT,
                        locator_type TEXT, status TEXT NOT NULL DEFAULT 'present',
@@ -571,7 +571,7 @@ public final class ESISDatabase {
     /// through SQLite as the authoritative read/write store, without touching the
     /// settlement (IS) tables owned by the native gate. checkpoint state_id carries
     /// no FK so reconciling states can never cascade into settlements.
-    private static let v2 = """
+    static let v2 = """
     ALTER TABLE execution_states ADD COLUMN next_input TEXT;
     ALTER TABLE execution_states ADD COLUMN prefix_json TEXT;
     ALTER TABLE execution_states ADD COLUMN checkpoint_ids_json TEXT;
@@ -586,7 +586,7 @@ public final class ESISDatabase {
     /// affected settlements flip to 'invalid'; unrelated valid results are kept.
     /// It never rewrites a settlement payload and stores no external file bytes —
     /// validity is metadata only, distinct from the native gate's validation_status.
-    private static let v3 = """
+    static let v3 = """
     ALTER TABLE settlements ADD COLUMN validity TEXT NOT NULL DEFAULT 'valid';
     ALTER TABLE settlements ADD COLUMN invalidated_at TEXT;
     CREATE INDEX idx_settlements_validity ON settlements(validity);
@@ -599,7 +599,7 @@ public final class ESISDatabase {
     /// The legacy inline columns stay (NOT NULL) but become empty for addressed
     /// rows, so old readers fail closed rather than silently reading stale
     /// copies.
-    private static let v8Tables = """
+    static let v8Tables = """
     CREATE TABLE IF NOT EXISTS is_objects(
         object_id TEXT PRIMARY KEY,
         byte_size INTEGER NOT NULL,
@@ -654,7 +654,7 @@ public final class ESISDatabase {
 
     /// Columns that attach existing IS rows to objects. Guarded individually so
     /// re-running v8 after a partial repair never tries to add them twice.
-    private static let v8Columns: [(table: String, column: String, sql: String)] = [
+    static let v8Columns: [(table: String, column: String, sql: String)] = [
         ("file_contents", "object_id",
          "ALTER TABLE file_contents ADD COLUMN object_id TEXT REFERENCES is_objects(object_id);"),
         ("chat_messages", "content_object_id",
@@ -665,7 +665,7 @@ public final class ESISDatabase {
          "ALTER TABLE settlements ADD COLUMN payload_object_id TEXT REFERENCES is_objects(object_id);"),
     ]
 
-    private static let v8Indexes = """
+    static let v8Indexes = """
     CREATE INDEX IF NOT EXISTS idx_is_objects_created ON is_objects(created_order);
     CREATE INDEX IF NOT EXISTS idx_is_index_identity ON is_index_entries(srs_identity, append_order);
     CREATE INDEX IF NOT EXISTS idx_is_dependency_current
@@ -679,7 +679,7 @@ public final class ESISDatabase {
     /// Rebuildable search projection. The objects remain authoritative in
     /// \`is_objects\`; only payloads referenced by settlements, summaries, or
     /// retrieval settlements are included in trigram postings.
-    private static let settledObjectFTSSchemaV43 = """
+    static let settledObjectFTSSchemaV43 = """
     DROP TRIGGER IF EXISTS is_objects_fts_ai;
     DROP TRIGGER IF EXISTS is_fts_settlements_ai;
     DROP TRIGGER IF EXISTS is_fts_settlements_au;
@@ -774,7 +774,7 @@ public final class ESISDatabase {
     /// they must be findable via is_search. Only the projection is registered here;
     /// the objects and judgments themselves are not rewritten. Existing entries are backfilled once;
     /// new entries are automatically registered by triggers — registration must not depend on callers remembering to do it.
-    private static let projectNoteSearchProjectionV59 = """
+    static let projectNoteSearchProjectionV59 = """
     INSERT INTO is_objects_fts(rowid, content)
     SELECT o.rowid, CAST(o.content AS TEXT) FROM is_objects o
     JOIN project_notes p ON p.object_id = o.object_id
@@ -798,7 +798,7 @@ public final class ESISDatabase {
     /// Bounded external-content source: FTS5 rebuild can only see rows registered
     /// in is_search_indexed. The view makes the projection boundary structural.
     /// Retrieval settlements are search-result echoes and never register here.
-    private static let settledObjectFTSSchema = """
+    static let settledObjectFTSSchema = """
     DROP TRIGGER IF EXISTS is_objects_fts_ai;
     DROP TRIGGER IF EXISTS is_fts_search_indexed_ai;
     DROP TRIGGER IF EXISTS is_fts_settlements_ai;
@@ -882,7 +882,7 @@ public final class ESISDatabase {
     /// advancement records the child ES that consumed it. The tables are additive;
     /// `retrieval_settlements` gains only the two columns the bridge needs (whether
     /// chat was part of the input, and the bridged settlement id).
-    private static let v9 = """
+    static let v9 = """
     CREATE TABLE IF NOT EXISTS information_demands(
         demand_id TEXT PRIMARY KEY,
         state_id TEXT,
@@ -931,7 +931,7 @@ public final class ESISDatabase {
         ON information_items(kind, state);
     """
 
-    private static let v9Columns: [(table: String, column: String, sql: String)] = [
+    static let v9Columns: [(table: String, column: String, sql: String)] = [
         ("retrieval_settlements", "include_chat",
          "ALTER TABLE retrieval_settlements ADD COLUMN include_chat INTEGER NOT NULL DEFAULT 0;"),
         ("retrieval_settlements", "bridged_settlement_id",
@@ -944,7 +944,7 @@ public final class ESISDatabase {
     /// instead of re-reading the files and turns it was derived from. The row is
     /// keyed by settlement and keeps the source payload digest it distilled, so
     /// a summary can never be read as belonging to a different settlement.
-    private static let v10 = """
+    static let v10 = """
     CREATE TABLE IF NOT EXISTS settlement_summaries(
         settlement_id TEXT PRIMARY KEY,
         session_id TEXT,
@@ -966,7 +966,7 @@ public final class ESISDatabase {
     /// carries `model_calls` as data, not as log text. Derived settlements are
     /// `DERIVED_CONSUMPTION` rows: chainable as a continuation anchor, never
     /// counted as model output.
-    private static let v11 = """
+    static let v11 = """
     CREATE TABLE IF NOT EXISTS settlement_reuse_contracts(
         settlement_id TEXT PRIMARY KEY,
         contract_id TEXT NOT NULL,
@@ -1001,7 +1001,7 @@ public final class ESISDatabase {
         ON settlement_consumptions(consumer_settlement_id);
     """
 
-    private static let v11SummaryColumns: [(table: String, column: String, sql: String)] = [
+    static let v11SummaryColumns: [(table: String, column: String, sql: String)] = [
         ("settlement_summaries", "derivation_type",
          "ALTER TABLE settlement_summaries ADD COLUMN derivation_type TEXT;"),
         ("settlement_summaries", "provenance_settlement_id",
@@ -1015,12 +1015,12 @@ public final class ESISDatabase {
     /// fabricated. Declared snapshots that never reached P2 stay as orphans by
     /// design: v1 has no TTL and no GC, and a zero reference count is not
     /// deletion authorization.
-    private static let v12Columns: [(table: String, column: String, sql: String)] = [
+    static let v12Columns: [(table: String, column: String, sql: String)] = [
         ("settlements", "input_snapshot_object_id",
          "ALTER TABLE settlements ADD COLUMN input_snapshot_object_id TEXT REFERENCES is_objects(object_id);"),
     ]
 
-    private static let v12Indexes = """
+    static let v12Indexes = """
     CREATE INDEX IF NOT EXISTS idx_settlements_input_snapshot
         ON settlements(input_snapshot_object_id);
     """
@@ -1029,12 +1029,12 @@ public final class ESISDatabase {
     /// B-path states carry none) and never backfilled; the partial unique index
     /// makes "one execution per fingerprint" a storage guarantee as well as a
     /// checked precondition, while leaving NULL keys unconstrained.
-    private static let v13Columns: [(table: String, column: String, sql: String)] = [
+    static let v13Columns: [(table: String, column: String, sql: String)] = [
         ("execution_states", "idempotency_key",
          "ALTER TABLE execution_states ADD COLUMN idempotency_key TEXT;"),
     ]
 
-    private static let v13Indexes = """
+    static let v13Indexes = """
     CREATE UNIQUE INDEX IF NOT EXISTS idx_execution_states_idempotency
         ON execution_states(idempotency_key) WHERE idempotency_key IS NOT NULL;
     """
@@ -1045,7 +1045,7 @@ public final class ESISDatabase {
     /// invented (a reuse creates none), so `consumer_state_id` stays NULL.
     /// `model_calls=0` is a column, not log text, and `canonical_digest` seals
     /// the exact (scope, user text) key the reuse was decided on.
-    private static let v14 = """
+    static let v14 = """
     CREATE TABLE IF NOT EXISTS information_reuse_events(
         reuse_id TEXT PRIMARY KEY,
         source_settlement_id TEXT NOT NULL,
@@ -1067,12 +1067,12 @@ public final class ESISDatabase {
     /// the request starts, but it only becomes ordinary semantic memory when
     /// that same turn produces its reply. The default 'committed' covers rows
     /// whose turn already has its reply, and that state is not rewritten.
-    private static let v15Columns: [(table: String, column: String, sql: String)] = [
+    static let v15Columns: [(table: String, column: String, sql: String)] = [
         ("chat_messages", "turn_state",
          "ALTER TABLE chat_messages ADD COLUMN turn_state TEXT NOT NULL DEFAULT 'committed';"),
     ]
 
-    private static let v15Indexes = """
+    static let v15Indexes = """
     CREATE INDEX IF NOT EXISTS idx_chat_messages_eligible
         ON chat_messages(session_id, turn_state, id);
     """
@@ -1083,7 +1083,7 @@ public final class ESISDatabase {
     /// the request that produced them, and only `verifyExternalTurn` — which
     /// requires that request's own question and answer to both be present —
     /// promotes them to `committed`.
-    private static let v16Columns: [(table: String, column: String, sql: String)] = [
+    static let v16Columns: [(table: String, column: String, sql: String)] = [
         ("chat_messages", "source_kind",
          "ALTER TABLE chat_messages ADD COLUMN source_kind TEXT NOT NULL DEFAULT 'local';"),
         ("chat_messages", "source_provider",
@@ -1094,7 +1094,7 @@ public final class ESISDatabase {
          "ALTER TABLE chat_messages ADD COLUMN verified_at TEXT;"),
     ]
 
-    private static let v16Indexes = """
+    static let v16Indexes = """
     CREATE INDEX IF NOT EXISTS idx_chat_messages_request
         ON chat_messages(session_id, request_id);
     CREATE INDEX IF NOT EXISTS idx_chat_messages_source
@@ -1112,7 +1112,7 @@ public final class ESISDatabase {
     /// `information_demands.request_identity` keeps a retrieval demand's
     /// lifecycle with the request that raised it: a call without a session has
     /// no shared demand to supersede, while knowledge stays shared.
-    private static let v17Tables = """
+    static let v17Tables = """
     CREATE TABLE IF NOT EXISTS settlement_source_identities(
         identity_id TEXT PRIMARY KEY,
         source_type TEXT NOT NULL,
@@ -1140,12 +1140,12 @@ public final class ESISDatabase {
         ON settlement_operation_keys(settlement_id);
     """
 
-    private static let v17Columns: [(table: String, column: String, sql: String)] = [
+    static let v17Columns: [(table: String, column: String, sql: String)] = [
         ("information_demands", "request_identity",
          "ALTER TABLE information_demands ADD COLUMN request_identity TEXT;"),
     ]
 
-    private static let v17Indexes = """
+    static let v17Indexes = """
     CREATE INDEX IF NOT EXISTS idx_information_demands_request
         ON information_demands(session_id, request_identity, query, state);
     """
@@ -1153,7 +1153,7 @@ public final class ESISDatabase {
     /// v18 binds the tokenizer identity to the ES at begin time. NULL remains
     /// meaningful for legacy/non-MCP states; MCP settlement requires a recorded
     /// begin-time tokenizer and never backfills an unverifiable identity.
-    private static let v18Columns: [(table: String, column: String, sql: String)] = [
+    static let v18Columns: [(table: String, column: String, sql: String)] = [
         ("execution_states", "tokenizer_identity",
          "ALTER TABLE execution_states ADD COLUMN tokenizer_identity TEXT;"),
     ]
@@ -1161,7 +1161,7 @@ public final class ESISDatabase {
     /// v19 distinguishes states owned by the native graph from externally begun
     /// MCP executions. A graph snapshot may reconcile only its own states; it
     /// must not erase an external, unsettled ES that has not entered that graph.
-    private static let v19Columns: [(table: String, column: String, sql: String)] = [
+    static let v19Columns: [(table: String, column: String, sql: String)] = [
         ("execution_states", "graph_managed",
          "ALTER TABLE execution_states ADD COLUMN graph_managed INTEGER NOT NULL DEFAULT 1;"),
     ]
@@ -1169,14 +1169,14 @@ public final class ESISDatabase {
     /// v46: stable logical Agent continuity is independent of a rotating MCP
     /// session. NULL remains the legacy/session-scoped meaning; no historical
     /// session IDs are guessed or merged during migration.
-    private static let v46Columns: [(table: String, column: String, sql: String)] = [
+    static let v46Columns: [(table: String, column: String, sql: String)] = [
         ("execution_states", "continuity_id",
          "ALTER TABLE execution_states ADD COLUMN continuity_id TEXT;"),
         ("information_demands", "continuity_id",
          "ALTER TABLE information_demands ADD COLUMN continuity_id TEXT;"),
     ]
 
-    private static let v46Indexes = """
+    static let v46Indexes = """
     CREATE INDEX IF NOT EXISTS idx_execution_states_continuity
         ON execution_states(continuity_id) WHERE continuity_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_information_demands_continuity
@@ -1184,20 +1184,20 @@ public final class ESISDatabase {
     """
 
     /// v47: MCP client-wide bearer identity. Only its SHA-256 digest is stored.
-    private static let v47Columns: [(table: String, column: String, sql: String)] = [
+    static let v47Columns: [(table: String, column: String, sql: String)] = [
         ("execution_states", "client_identity_id",
          "ALTER TABLE execution_states ADD COLUMN client_identity_id TEXT;"),
         ("information_demands", "client_identity_id",
          "ALTER TABLE information_demands ADD COLUMN client_identity_id TEXT;"),
     ]
-    private static let v47Indexes = """
+    static let v47Indexes = """
     CREATE INDEX IF NOT EXISTS idx_execution_states_client_identity
         ON execution_states(client_identity_id) WHERE client_identity_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_information_demands_client_identity
         ON information_demands(client_identity_id, query, state)
         WHERE client_identity_id IS NOT NULL;
     """
-    private static let v47Tables = """
+    static let v47Tables = """
     CREATE TABLE IF NOT EXISTS mcp_client_identities(
         client_identity_id TEXT PRIMARY KEY, created_at TEXT NOT NULL, revoked_at TEXT);
     """
@@ -1213,1907 +1213,9 @@ public final class ESISDatabase {
     public func runMigrations() throws {
         ESISDatabase.migrationLock.lock()
         defer { ESISDatabase.migrationLock.unlock() }
-        if try schemaVersion() < 1 {
-            try transaction {
-                try rawExec( ESISDatabase.v1)
-                try recordMigrationRow(1, "vericarry-es-is-v1")
-            }
-        }
-        if try schemaVersion() < 2 {
-            try transaction {
-                try rawExec( ESISDatabase.v2)
-                try recordMigrationRow(2, "vericarry-es-is-v2")
-            }
-        }
-        if try schemaVersion() < 3 {
-            try transaction {
-                try rawExec( ESISDatabase.v3)
-                try recordMigrationRow(3, "vericarry-es-is-v3")
-            }
-        }
-        if try schemaVersion() < 4 {
-            try transaction {
-                try rawExec( """
-                CREATE TABLE chat_messages(
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id TEXT NOT NULL,
-                    role TEXT NOT NULL,
-                    content TEXT NOT NULL,
-                    model TEXT,
-                    content_sha256 TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                );
-                CREATE INDEX idx_chat_messages_session ON chat_messages(session_id, id);
-                """)
-                try recordMigrationRow(4, "vericarry-chat-persistence-v4")
-            }
-        }
-        if try schemaVersion() < 5 {
-            try transaction {
-                try rawExec( """
-                CREATE TABLE file_contents(
-                    root_id TEXT NOT NULL REFERENCES roots(root_id) ON DELETE CASCADE,
-                    relative_path TEXT NOT NULL,
-                    content_sha256 TEXT NOT NULL,
-                    content TEXT NOT NULL,
-                    settled_at TEXT NOT NULL,
-                    PRIMARY KEY(root_id, relative_path)
-                );
-                """)
-                try recordMigrationRow(5, "vericarry-file-content-settle-v5")
-            }
-        }
-        if try schemaVersion() < 6 {
-            try transaction {
-                try rawExec( """
-                CREATE TABLE retrieval_settlements(
-                    demand_id TEXT PRIMARY KEY,
-                    query TEXT NOT NULL,
-                    root_ids TEXT NOT NULL,
-                    inputs_digest TEXT NOT NULL,
-                    result_sha256 TEXT NOT NULL,
-                    result_json TEXT NOT NULL,
-                    hit_count INTEGER NOT NULL,
-                    status TEXT NOT NULL,
-                    settled_at TEXT NOT NULL
-                );
-                """)
-                try recordMigrationRow(6, "vericarry-demand-retrieval-settlement-v6")
-            }
-        }
-        // Repair pass: a build shipped with the v4/v5/v6 gates out of order, so
-        // MAX(version) moved straight to 6 and skipped the table creation for
-        // chat_messages and file_contents. Those databases report v6 while the
-        // tables are absent. Re-assert every later table idempotently.
-        if try schemaVersion() < 7 {
-            try transaction {
-                try rawExec( """
-                CREATE TABLE IF NOT EXISTS chat_messages(
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id TEXT NOT NULL,
-                    role TEXT NOT NULL,
-                    content TEXT NOT NULL,
-                    model TEXT,
-                    content_sha256 TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS idx_chat_messages_session
-                    ON chat_messages(session_id, id);
-                CREATE TABLE IF NOT EXISTS file_contents(
-                    root_id TEXT NOT NULL REFERENCES roots(root_id) ON DELETE CASCADE,
-                    relative_path TEXT NOT NULL,
-                    content_sha256 TEXT NOT NULL,
-                    content TEXT NOT NULL,
-                    settled_at TEXT NOT NULL,
-                    PRIMARY KEY(root_id, relative_path)
-                );
-                CREATE TABLE IF NOT EXISTS retrieval_settlements(
-                    demand_id TEXT PRIMARY KEY,
-                    query TEXT NOT NULL,
-                    root_ids TEXT NOT NULL,
-                    inputs_digest TEXT NOT NULL,
-                    result_sha256 TEXT NOT NULL,
-                    result_json TEXT NOT NULL,
-                    hit_count INTEGER NOT NULL,
-                    status TEXT NOT NULL,
-                    settled_at TEXT NOT NULL
-                );
-                """)
-                try recordMigrationRow(7, "vericarry-schema-repair-v7")
-            }
-        }
-        if try schemaVersion() < 8 {
-            try transaction {
-                try rawExec( ESISDatabase.v8Tables)
-                for column in ESISDatabase.v8Columns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try rawExec( ESISDatabase.v8Indexes)
-                try backfillCarrierObjectsV8()
-                try recordMigrationRow(8, "vericarry-is-carrier-v8")
-            }
-        }
-        if try schemaVersion() < 9 {
-            try transaction {
-                try rawExec( ESISDatabase.v9)
-                for column in ESISDatabase.v9Columns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try recordMigrationRow(9, "vericarry-es-is-loop-v9")
-            }
-        }
-        if try schemaVersion() < 10 {
-            try transaction {
-                try rawExec( ESISDatabase.v10)
-                _ = try backfillSettleSummariesTx()
-                try recordMigrationRow(10, "vericarry-settlement-summaries-v10")
-            }
-        }
-        if try schemaVersion() < 11 {
-            try transaction {
-                try rawExec( ESISDatabase.v11)
-                for column in ESISDatabase.v11SummaryColumns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try recordMigrationRow(11, "vericarry-settlement-consumption-v11")
-            }
-        }
-        if try schemaVersion() < 12 {
-            try transaction {
-                for column in ESISDatabase.v12Columns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try rawExec( ESISDatabase.v12Indexes)
-                try recordMigrationRow(12, "vericarry-snapshot-reference-v12")
-            }
-        }
-        if try schemaVersion() < 13 {
-            try transaction {
-                for column in ESISDatabase.v13Columns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try rawExec( ESISDatabase.v13Indexes)
-                try recordMigrationRow(13, "vericarry-managed-idempotency-v13")
-            }
-        }
-        if try schemaVersion() < 14 {
-            try transaction {
-                try rawExec( ESISDatabase.v14)
-                try recordMigrationRow(14, "vericarry-information-reuse-v14")
-            }
-        }
-        if try schemaVersion() < 15 {
-            try transaction {
-                for column in ESISDatabase.v15Columns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try rawExec( ESISDatabase.v15Indexes)
-                try recordMigrationRow(15, "vericarry-chat-turn-eligibility-v15")
-            }
-        }
-        if try schemaVersion() < 16 {
-            try transaction {
-                for column in ESISDatabase.v16Columns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try rawExec( ESISDatabase.v16Indexes)
-                try recordMigrationRow(16, "vericarry-external-turn-provenance-v16")
-            }
-        }
-        if try schemaVersion() < 17 {
-            try transaction {
-                try rawExec( ESISDatabase.v17Tables)
-                for column in ESISDatabase.v17Columns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try rawExec( ESISDatabase.v17Indexes)
-                try recordMigrationRow(17, "vericarry-settlement-source-identity-v17")
-            }
-        }
-        if try schemaVersion() < 18 {
-            try transaction {
-                for column in ESISDatabase.v18Columns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try recordMigrationRow(18, "vericarry-es-tokenizer-identity-v18")
-            }
-        }
-        if try schemaVersion() < 19 {
-            try transaction {
-                for column in ESISDatabase.v19Columns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try recordMigrationRow(19, "vericarry-es-graph-ownership-v19")
-            }
-        }
-        if try schemaVersion() < 20 {
-            try transaction {
-                // Historical InformationLoop rows stored an opaque demand hash,
-                // so their source paths cannot be identified selectively. Mark
-                // those rows for conservative invalidation; v2 rows are explicit.
-                try rawExec( """
-                UPDATE retrieval_settlements
-                SET inputs_digest='legacy-v1:' || inputs_digest
-                WHERE inputs_digest NOT LIKE '{%'
-                  AND inputs_digest NOT LIKE 'v2:%'
-                  AND inputs_digest NOT LIKE 'legacy-v1:%';
-                """)
-                try recordMigrationRow(20, "vericarry-retrieval-input-basis-version-v20")
-            }
-        }
-        if try schemaVersion() < 21 {
-            try transaction {
-                // v2 added these two columns with `ALTER TABLE ... ADD COLUMN` and
-                // no DEFAULT, and `insertExecutionStateRow` never listed
-                // checkpoint_ids_json, so a NULL here is a legacy write, not
-                // corruption. readGraph() fails closed on NULL, so rewrite each
-                // list from the authoritative `checkpoints` rows for that state and
-                // fall back to the serialized empty collection. Blank or malformed
-                // values are deliberately left alone: they stay corruption.
-                // The ordering is explicit rather than left to the scan, so the
-                // rebuilt list matches the `created_at` order readGraph() gives the
-                // checkpoints it joins to, whatever physical order the rows live in.
-                try rawExec( """
-                UPDATE execution_states
-                SET checkpoint_ids_json = COALESCE(
-                        (SELECT json_group_array(ordered.checkpoint_id)
-                           FROM (SELECT checkpoint_id, created_at
-                                   FROM checkpoints
-                                  WHERE checkpoints.state_id = execution_states.state_id
-                                  ORDER BY created_at, checkpoint_id) AS ordered),
-                        '[]')
-                WHERE checkpoint_ids_json IS NULL;
-                UPDATE execution_states
-                SET prefix_json = '[]'
-                WHERE prefix_json IS NULL;
-                """)
-                try recordMigrationRow(21, "vericarry-es-legacy-null-graph-columns-v21")
-            }
-        }
-        if try schemaVersion() < 22 {
-            try transaction {
-                // The two producers of dependency_edges (advancement and
-                // consumption) already guard with NOT EXISTS; the public
-                // addDependency did not, so a caller repeating a pair could
-                // inflate the graph. Collapse the historical duplicates first,
-                // then let the constraint hold for every future writer.
-                try rawExec( """
-                DELETE FROM dependency_edges
-                WHERE edge_id NOT IN (
-                    SELECT MIN(edge_id) FROM dependency_edges
-                    GROUP BY from_settlement, to_settlement, kind
-                );
-                CREATE UNIQUE INDEX IF NOT EXISTS idx_dependency_edges_unique
-                    ON dependency_edges(from_settlement, to_settlement, kind);
-                """)
-                // Invalidation recorded when a row stopped being eligible but
-                // never why. The cause is what makes "typed invalidation" a
-                // statement about the data rather than about our intentions.
-                if try !columnExists("settlements", "invalidated_cause") {
-                    try rawExec( """
-                    ALTER TABLE settlements ADD COLUMN invalidated_cause TEXT;
-                    """)
-                }
-                try recordMigrationRow(22, "vericarry-dependency-edge-unique-v22")
-            }
-        }
-        if try schemaVersion() < 23 {
-            try transaction {
-                // Sealed content and dynamic validity are two axes. A settlement
-                // row carries only sealed content and provenance; validity is an
-                // append-only event ledger, and the current value is derived from
-                // it. Nothing rewrites a settlement to record that its evidence
-                // moved, and a settlement that was never invalidated carries one
-                // 'valid' event and no invalid one.
-                try rawExec( """
-                CREATE TABLE IF NOT EXISTS settlement_validity_events(
-                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    settlement_id TEXT NOT NULL,
-                    validity TEXT NOT NULL,
-                    cause TEXT,
-                    recorded_at TEXT NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS idx_settlement_validity_events_settlement
-                    ON settlement_validity_events(settlement_id, event_id);
-                INSERT INTO settlement_validity_events(
-                    settlement_id, validity, cause, recorded_at)
-                SELECT settlement_id, 'valid', NULL, settled_at FROM settlements
-                 WHERE NOT EXISTS (
-                    SELECT 1 FROM settlement_validity_events e
-                     WHERE e.settlement_id = settlements.settlement_id);
-                """)
-                // A database whose tables were rebuilt out of order may have
-                // skipped v3 and never gained the columns at all; there is
-                // nothing to migrate from in that case.
-                if try columnExists("settlements", "validity") {
-                    let hasAt = try columnExists("settlements", "invalidated_at")
-                    let hasCause = try columnExists("settlements", "invalidated_cause")
-                    let at = hasAt ? "ifnull(invalidated_at, settled_at)" : "settled_at"
-                    let cause = hasCause ? "invalidated_cause" : "NULL"
-                    try rawExec( """
-                    INSERT INTO settlement_validity_events(
-                        settlement_id, validity, cause, recorded_at)
-                    SELECT settlement_id, 'invalid', \(cause), \(at)
-                      FROM settlements WHERE validity = 'invalid';
-                    """)
-                }
-                try rawExec( """
-                CREATE VIEW IF NOT EXISTS settlement_current_validity AS
-                SELECT s.settlement_id,
-                       ifnull(v.validity, 'valid') AS validity,
-                       CASE WHEN v.validity = 'invalid'
-                            THEN v.recorded_at END AS invalidated_at,
-                       CASE WHEN v.validity = 'invalid'
-                            THEN v.cause END AS invalidated_cause
-                  FROM settlements s
-                  LEFT JOIN settlement_validity_events v
-                    ON v.event_id = (
-                        SELECT MAX(e.event_id) FROM settlement_validity_events e
-                         WHERE e.settlement_id = s.settlement_id);
-                """)
-                // No second source of truth: the columns go away once their
-                // contents live in the ledger. The old index references the
-                // column, so it must be dropped first.
-                try rawExec( "DROP INDEX IF EXISTS idx_settlements_validity;")
-                for column in ["validity", "invalidated_at", "invalidated_cause"] {
-                    if try columnExists("settlements", column) {
-                        try Self.rawExec(
-                            handle, "ALTER TABLE settlements DROP COLUMN \(column);")
-                    }
-                }
-                try recordMigrationRow(23, "vericarry-settlement-validity-ledger-v23")
-            }
-        }
-        if try schemaVersion() < 24 {
-            try transaction {
-                // MCP rounds arrive one call at a time and nothing in the
-                // protocol forces every round to arrive: the caller decides.
-                // A ledger of "which round numbers were seen" turns that from
-                // an assumption into a reading — a gap is a number missing from
-                // this table, not a fact nobody recorded.
-                try rawExec( """
-                CREATE TABLE IF NOT EXISTS chat_turn_ledger(
-                    session_id TEXT NOT NULL,
-                    turn_index INTEGER NOT NULL,
-                    request_id TEXT NOT NULL,
-                    seen_at TEXT NOT NULL,
-                    PRIMARY KEY(session_id, turn_index)
-                );
-                CREATE INDEX IF NOT EXISTS idx_chat_turn_ledger_session
-                    ON chat_turn_ledger(session_id, turn_index);
-                """)
-                try recordMigrationRow(24, "vericarry-chat-turn-ledger-v24")
-            }
-        }
-        if try schemaVersion() < 25 {
-            try transaction {
-                // A project brief is a judgement, not a document. Documents are
-                // appended and then superseded by newer documents of the same
-                // name; a judgement that is rewritten in place loses the record
-                // of what was believed before. So each note is immutable, and
-                // "current" is derived: the note of a kind that nothing later
-                // supersedes. Nothing is overwritten and nothing is deleted.
-                try rawExec( """
-                CREATE TABLE IF NOT EXISTS project_notes(
-                    note_id TEXT PRIMARY KEY,
-                    kind TEXT NOT NULL,
-                    claim TEXT NOT NULL,
-                    supersedes TEXT,
-                    object_id TEXT NOT NULL,
-                    recorded_at TEXT NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS idx_project_notes_kind
-                    ON project_notes(kind, recorded_at);
-                """)
-                try recordMigrationRow(25, "vericarry-project-notes-v25")
-            }
-        }
-
-        if try schemaVersion() < 26 {
-            try transaction {
-                // Title is only a human-readable name, not part of the unique key (key is root_id + relative_path).
-                // Default value is derived from the file name; after a human edit, re-import does not overwrite it.
-                if try !columnExists("external_files", "title") {
-                    try rawExec( "ALTER TABLE external_files ADD COLUMN title TEXT;")
-                }
-                try recordMigrationRow(26, "vericarry-external-file-title-v26")
-            }
-        }
-
-        if try schemaVersion() < 27 {
-            try transaction {
-                // Search index. Text is stored once in is_objects (47 MB, max single entry 1.6 MB).
-                // A full LIKE scan takes 0.21 s, growing linearly with more keywords; trigram queries stay below 0.01 s.
-                // trigram is the only tokenizer that handles Chinese substrings — unicode61 on Chinese returns
-                // zero hits silently, so the default tokenizer cannot be used.
-                //
-                // Using external content: the index stores only 3-character fragments, not a copy of the text (a duplicated
-                // text copy would nearly double the store). is_objects is an append-only content-addressable table:
-                // the whole store has no UPDATE / DELETE, so only one INSERT trigger is needed.
-                try rawExec( """
-                CREATE VIRTUAL TABLE IF NOT EXISTS is_objects_fts USING fts5(
-                    content,
-                    content='is_objects',
-                    content_rowid='rowid',
-                    tokenize='trigram'
-                );
-                CREATE TRIGGER IF NOT EXISTS is_objects_fts_ai
-                AFTER INSERT ON is_objects BEGIN
-                    INSERT INTO is_objects_fts(rowid, content)
-                    VALUES (new.rowid, CAST(new.content AS TEXT));
-                END;
-                """)
-                // Existing objects are indexed once (the INSERT trigger is not yet present when the table is created).
-                try rawExec(
-                    "INSERT INTO is_objects_fts(is_objects_fts) VALUES('rebuild');")
-                try recordMigrationRow(27, "vericarry-object-fts-trigram-v27")
-            }
-        }
-
-        if try schemaVersion() < 28 {
-            try transaction {
-                // Index covers settlement artifacts/summaries only, not all body text.
-                //
-                // A trigram index over all is_objects rows costs 88 MB for 45 MB of
-                // body text; most of that text belongs to sessions that never settle.
-                // Settlement references only 714 objects / 9 MB.
-                // The index is derived, so rebuilding it erases no records.
-                //
-                // Rows outside the index are not lost: retrieval SQL falls back to LIKE
-                // for rows not indexed; the union of both paths is the full hit set.
-                try rawExec( ESISDatabase.settledObjectFTSSchemaV43)
-                try recordMigrationRow(28, "vericarry-object-fts-settled-only-v28")
-            }
-        }
-
-        if try schemaVersion() < 29 {
-            // Cleanup bypasses two protections: append-only triggers and authorizer DELETE
-            // denial on protected tables; dropped for this migration, restored.
-            _ = sqlite3_set_authorizer(handle, nil, nil)
-            do {
-                try transaction {
-                // Delete demand-input rows: disposable copies, not source records.
-                //
-                // These rows are not source facts: query, time, and status live in
-                // information_demands; dependency rows duplicate the retrieval process.
-                // 184,512 rows cover 388 demands (~475 candidates each), repeating one
-                // candidate list.
-                //
-                // Append-only triggers guard normal writes; explicit maintenance drops
-                // it, deletes, then restores it and logs the deleted row count.
-                let candidates: Int = try {
-                    let stmt = try prepare(
-                        "SELECT COUNT(*) FROM is_dependency_entries WHERE reason='demand-input';")
-                    defer { sqlite3_finalize(stmt) }
-                    return try stepRowOrDone(stmt) ? Int(sqlite3_column_int64(stmt, 0)) : 0
-                }()
-                try rawExec( """
-                DROP TRIGGER IF EXISTS is_dependency_entries_append_only_update;
-                DROP TRIGGER IF EXISTS is_dependency_entries_append_only_delete;
-                DELETE FROM is_dependency_entries WHERE reason='demand-input';
-                CREATE TRIGGER is_dependency_entries_append_only_update
-                    BEFORE UPDATE ON is_dependency_entries BEGIN
-                        SELECT RAISE(ABORT, 'is_dependency_entries is append-only');
-                    END;
-                CREATE TRIGGER is_dependency_entries_append_only_delete
-                    BEFORE DELETE ON is_dependency_entries BEGIN
-                        SELECT RAISE(ABORT, 'is_dependency_entries is append-only');
-                    END;
-                """)
-                    try recordMigrationRow(
-                        29, "vericarry-drop-demand-input-candidates-v29: deleted \(candidates) rows")
-                }
-            } catch {
-                _ = sqlite3_set_authorizer(handle, vericarryCarrierAuthorizer, nil)
-                throw error
-            }
-            _ = sqlite3_set_authorizer(handle, vericarryCarrierAuthorizer, nil)
-        }
-
-        if try schemaVersion() < 30 {
-            try transaction {
-                // settlement_summaries.query stores a prefix; full text in the object.
-                //
-                // This column is a second full-text copy: 184 rows / 3.2 MB; a 96k
-                // stress case stores the same 384 KB text in the object, this column,
-                // and FTS. The summary object is authoritative, and every read decodes
-                // it and calls verified(_:), so this column must not store full text.
-                //
-                // query_truncated records whether the row holds a prefix or the full
-                // text: a full-text read must compare exactly; a prefix read must use
-                // hasPrefix; after verification, return the full text from the object.
-                // Callers get the complete question; only the stored row is shorter.
-                if try !columnExists("settlement_summaries", "query_truncated") {
-                    try Self.rawExec(
-                        handle,
-                        """
-                        ALTER TABLE settlement_summaries
-                        ADD COLUMN query_truncated INTEGER NOT NULL DEFAULT 0;
-                        """)
-                }
-                let limit = Int64(SettlementSummaryPolicy.queryExcerptCharacters)
-                let shortened: Int = try {
-                    let stmt = try prepare("""
-                    SELECT COUNT(*) FROM settlement_summaries WHERE LENGTH(query) > ?;
-                    """)
-                    defer { sqlite3_finalize(stmt) }
-                    try bind(stmt, 1, limit)
-                    return try stepRowOrDone(stmt) ? Int(sqlite3_column_int64(stmt, 0)) : 0
-                }()
-                try execBinding("""
-                UPDATE settlement_summaries
-                   SET query = substr(query, 1, ?), query_truncated = 1
-                 WHERE LENGTH(query) > ?;
-                """) { stmt in
-                    try bind(stmt, 1, limit)
-                    try bind(stmt, 2, limit)
-                }
-                try recordMigrationRow(
-                    30,
-                    "vericarry-settlement-query-excerpt-v30: shortened \(shortened) rows "
-                        + "to \(limit) chars")
-            }
-        }
-
-        if try schemaVersion() < 31 {
-            try transaction {
-                // Turn summaries/keyword indexes: auxiliary; title_source tracks origin
-                //
-                // All three tables are auxiliary: dropping them leaves ES/IS working;
-                // summary question and answer text live in is_objects, reached via
-                // chat_messages.content_object_id. This table stores no second pointer,
-                // avoiding a second copy of the same fact.
-                //
-                // The primary key is (session_id, turn_index), not answer_message_id:
-                // turn_index is the chat_turn_ledger number, so 'which turn lacks a
-                // summary' and 'turn-number gap' are one check. Re-summarizing a
-                // turn overwrites (derived content is rebuildable), not a second
-                // row.
-                try rawExec( """
-                CREATE TABLE IF NOT EXISTS turn_digests(
-                    session_id TEXT NOT NULL,
-                    turn_index INTEGER NOT NULL,
-                    question_message_id INTEGER REFERENCES chat_messages(id) ON DELETE SET NULL,
-                    answer_message_id INTEGER REFERENCES chat_messages(id) ON DELETE SET NULL,
-                    digest TEXT NOT NULL,
-                    keywords TEXT NOT NULL,
-                    model TEXT,
-                    created_at TEXT NOT NULL,
-                    PRIMARY KEY(session_id, turn_index)
-                );
-                CREATE INDEX IF NOT EXISTS turn_digests_answer
-                    ON turn_digests(answer_message_id);
-                CREATE TABLE IF NOT EXISTS keywords(
-                    keyword_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    term TEXT NOT NULL UNIQUE,
-                    created_at TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS turn_keywords(
-                    session_id TEXT NOT NULL,
-                    turn_index INTEGER NOT NULL,
-                    keyword_id INTEGER NOT NULL
-                        REFERENCES keywords(keyword_id) ON DELETE CASCADE,
-                    PRIMARY KEY(session_id, turn_index, keyword_id),
-                    FOREIGN KEY(session_id, turn_index)
-                        REFERENCES turn_digests(session_id, turn_index) ON DELETE CASCADE
-                );
-                """)
-                // Title source: when a person organizes files, the filename often is
-                // the title, so such rows mark 'filename'; a title read from the
-                // document is 'document'; a human edit is 'human'. This column
-                // separates placeholder from real title: when a document title becomes
-                // available, only 'filename' rows are replaced; human-set titles are
-                // never overwritten.
-                //
-                // No separate node table for directories: category folders establish
-                // coarse identity in the relative_path prefix; derive reconstructs it.
-                if try !columnExists("external_files", "title_source") {
-                    try rawExec( """
-                    ALTER TABLE external_files ADD COLUMN title_source TEXT;
-                    UPDATE external_files SET title_source='filename'
-                     WHERE title IS NOT NULL AND title<>'';
-                    """)
-                }
-                try recordMigrationRow(31, "vericarry-turn-digests-v31")
-            }
-        }
-
-        if try schemaVersion() < 32 {
-            try transaction {
-                // Space is the aggregation key; it narrows retrieval scope first.
-                //
-                // Identity and location are separate: space_id=identity, root=location.
-                // Space only aggregates and narrows retrieval scope; it never enters
-                // object_id, canonical_digest, dependency_id, reuse criteria—otherwise
-                // the same content in two spaces becomes two dependencies; reuse fails.
-                try rawExec( """
-                CREATE TABLE IF NOT EXISTS spaces(
-                    space_id TEXT PRIMARY KEY,
-                    title TEXT NOT NULL,
-                    title_source TEXT NOT NULL,
-                    kind TEXT NOT NULL,
-                    parent_space_id TEXT REFERENCES spaces(space_id),
-                    created_at TEXT NOT NULL
-                );
-                """)
-                if try !columnExists("roots", "space_id") {
-                    try rawExec( """
-                    ALTER TABLE roots ADD COLUMN space_id TEXT REFERENCES spaces(space_id);
-                    ALTER TABLE agent_sessions ADD COLUMN space_id TEXT REFERENCES spaces(space_id);
-                    CREATE INDEX IF NOT EXISTS roots_space ON roots(space_id);
-                    CREATE INDEX IF NOT EXISTS agent_sessions_space
-                        ON agent_sessions(space_id);
-                    """)
-                }
-                // Backfill: one space per root; title=last path segment ('filename', or
-                // 'human' if edited). space_id is not path-derived: created, not tied
-                // to the current directory; it stays stable when the space moves.
-                var pending: [(rootID: String, title: String, kind: String)] = []
-                let listing = try prepare("""
-                SELECT root_id, COALESCE(display_name,''), COALESCE(locator_type,'')
-                  FROM roots WHERE space_id IS NULL ORDER BY root_id;
-                """)
-                defer { sqlite3_finalize(listing) }
-                while try stepRowOrDone(listing) {
-                    let rootID = sqlite3_column_text(listing, 0).map { String(cString: $0) } ?? ""
-                    let display = sqlite3_column_text(listing, 1).map { String(cString: $0) } ?? ""
-                    let locator = sqlite3_column_text(listing, 2).map { String(cString: $0) } ?? ""
-                    let last = (display as NSString).lastPathComponent
-                    pending.append((
-                        rootID,
-                        last.isEmpty ? rootID : last,
-                        locator == "path" ? "directory" : "collection"))
-                }
-                let now = Self.stamp(Date())
-                for entry in pending {
-                    let spaceID = "space-" + UUID().uuidString.lowercased()
-                    try execBinding("""
-                    INSERT INTO spaces(space_id, title, title_source, kind,
-                                       parent_space_id, created_at)
-                    VALUES(?,?,'filename',?,NULL,?);
-                    """) { stmt in
-                        try bind(stmt, 1, spaceID)
-                        try bind(stmt, 2, entry.title)
-                        try bind(stmt, 3, entry.kind)
-                        try bind(stmt, 4, now)
-                    }
-                    try execBinding("UPDATE roots SET space_id=? WHERE root_id=?;") { stmt in
-                        try bind(stmt, 1, spaceID)
-                        try bind(stmt, 2, entry.rootID)
-                    }
-                }
-                try recordMigrationRow(
-                    32, "vericarry-spaces-v32: \(pending.count) spaces")
-            }
-        }
-
-        if try schemaVersion() < 33 {
-            try transaction {
-                // Root's directory inode: filesystem-level identity for that directory.
-                //
-                // A path is only a name; same name can be another directory: replaced
-                // mount, bind mount, or volume swap. "no file visible" is not
-                // deletion. MemPalace's source_identity.py documents these shapes; why
-                // directory's own inode works: st_dev cannot separate bind mounts (same
-                // device on both sides), while a directory inode belongs to filesystem
-                // structure. If unavailable, store NULL; never treat it as changed.
-                if try !columnExists("roots", "locator_inode") {
-                    try Self.rawExec(
-                        handle, "ALTER TABLE roots ADD COLUMN locator_inode INTEGER;")
-                }
-                try recordMigrationRow(33, "vericarry-root-locator-inode-v33")
-            }
-        }
-
-        if try schemaVersion() < 34 {
-            // ALTER on protected is_dependency_entries is rejected by authorizer;
-            // remove the guard for this migration only, then restore it immediately.
-            //
-            // Dependencies carry two clocks: world time for bytes, record time for ES.
-            //
-            //   valid_from / valid_to  world time: when these bytes are true
-            //   known_from / known_to  record time: when ES believes it
-            //
-            // One clock fails: prior ES time as valid_to with valid_from from file
-            // mtime makes versions overlap: content changes long before we notice.
-            // Two clocks keep intervals disjoint and still answer what the file was
-            // on that day.
-            _ = sqlite3_set_authorizer(handle, nil, nil)
-            do {
-                try transaction {
-                    if try !columnExists("is_dependency_entries", "source_time") {
-                        try rawExec( """
-                        ALTER TABLE is_dependency_entries ADD COLUMN source_time TEXT;
-                        """)
-                    }
-                    try rawExec( """
-                    DROP VIEW IF EXISTS is_dependency_intervals;
-                    CREATE VIEW is_dependency_intervals AS
-                    SELECT dependency_id,
-                           content_address,
-                           revision,
-                           recorded_at AS known_from,
-                           LEAD(recorded_at) OVER (
-                               PARTITION BY dependency_id ORDER BY revision) AS known_to,
-                           COALESCE(source_time, recorded_at) AS valid_from,
-                           LEAD(COALESCE(source_time, recorded_at)) OVER (
-                               PARTITION BY dependency_id ORDER BY revision) AS valid_to,
-                           CASE WHEN source_time IS NULL THEN 'es-time'
-                                ELSE 'source-time' END AS valid_from_source
-                      FROM is_dependency_entries;
-                    """)
-                    try recordMigrationRow(34, "vericarry-dependency-intervals-v34")
-                }
-            } catch {
-                _ = sqlite3_set_authorizer(handle, vericarryCarrierAuthorizer, nil)
-                throw error
-            }
-            _ = sqlite3_set_authorizer(handle, vericarryCarrierAuthorizer, nil)
-        }
-
-        if try schemaVersion() < 35 {
-            try transaction {
-                // The turn ledger must name the producer of each turn number.
-                //
-                // chat_turn_ledger records MCP chat_round: caller picks turn number,
-                // so a gap means a missed write—valid only for caller-numbered rows.
-                //
-                // Bridge-imported history has no caller-assigned number; its order is
-                // determined by arrival. Such rows are contiguous, so gap is not
-                // a missed write. Mixed rows make gaps look like missing writes, origin
-                // is stored per row, never inferred from the session prefix.
-                if try !columnExists("chat_turn_ledger", "origin") {
-                    try rawExec( """
-                    ALTER TABLE chat_turn_ledger
-                      ADD COLUMN origin TEXT NOT NULL DEFAULT 'mcp';
-                    """)
-                }
-                try recordMigrationRow(35, "vericarry-turn-ledger-origin-v35")
-            }
-        }
-
-        if try schemaVersion() < 36 {
-            try transaction {
-                // Settlement rows store the task-contract version that authorized them.
-                //
-                // Derived outputs let one input settle differently under different task
-                // contract. A payload digest alone cannot tell restatement from derived
-                // output, nor audit its contract version. Store contract id and
-                // contract digest per row: id names contract, digest pins exact bytes
-                // of that version. Missing columns stay NULL; never backfill or guess.
-                if try !columnExists("settlements", "result_contract_id") {
-                    try rawExec( """
-                    ALTER TABLE settlements ADD COLUMN result_contract_id TEXT;
-                    """)
-                }
-                if try !columnExists("settlements", "result_contract_digest") {
-                    try rawExec( """
-                    ALTER TABLE settlements ADD COLUMN result_contract_digest TEXT;
-                    """)
-                }
-                try recordMigrationRow(36, "vericarry-result-contract-identity-v36")
-            }
-        }
-
-        if try schemaVersion() < 37 {
-            try transaction {
-                // Correction channel: new rows only; settled rows are never edited.
-                //
-                // The other half: reject-on-conflict stops silent overwrite by a later
-                // body, but bad content needs a legal exit; every resubmit under the
-                // same idempotency key is rejected, so the correct text cannot enter.
-                //
-                // Correction events only: the original row stays and original object
-                // is immutable; old and new digests remain with reason, actor, time.
-                // Audit reconstructs who corrected which text and when; error remains
-                // recorded; pointer moves to new object, so reads/search see the fix.
-                try rawExec( """
-                CREATE TABLE IF NOT EXISTS chat_message_corrections(
-                    correction_id TEXT PRIMARY KEY,
-                    message_id INTEGER NOT NULL REFERENCES chat_messages(id),
-                    previous_object_id TEXT,
-                    previous_sha256 TEXT NOT NULL,
-                    corrected_object_id TEXT NOT NULL REFERENCES is_objects(object_id),
-                    corrected_sha256 TEXT NOT NULL,
-                    reason TEXT NOT NULL,
-                    actor TEXT NOT NULL,
-                    corrected_at TEXT NOT NULL,
-                    CHECK(length(correction_id)=64)
-                );
-                CREATE INDEX IF NOT EXISTS idx_chat_message_corrections_message
-                    ON chat_message_corrections(message_id, corrected_at);
-                """)
-                try recordMigrationRow(37, "vericarry-chat-message-corrections-v37")
-            }
-        }
-
-        if try schemaVersion() < 38 {
-            try transaction {
-                if try !columnExists("roots", "locator_device") {
-                    try rawExec( "ALTER TABLE roots ADD COLUMN locator_device INTEGER;")
-                }
-                // v33 stored only st_ino. There is no historical st_dev to recover.
-                // The v39 migration below marks every incomplete legacy pair as
-                // requiring explicit adoption; this migration only adds the column.
-                try recordMigrationRow(38, "vericarry-root-device-inode-v38")
-            }
-        }
-
-        if try schemaVersion() < 39 {
-            try transaction {
-                if try !columnExists("roots", "locator_identity_unverified") {
-                    try rawExec( """
-                    ALTER TABLE roots
-                      ADD COLUMN locator_identity_unverified INTEGER NOT NULL DEFAULT 0;
-                    """)
-                }
-                // A NULL device OR inode means the old database cannot prove which
-                // physical directory its inventory described. This includes v33
-                // rows whose filesystem reported inode 0. Never bless today's path
-                // as their historical identity; explicit adoption is required.
-                try rawExec( """
-                UPDATE roots SET locator_identity_unverified=1
-                 WHERE locator_device IS NULL OR locator_inode IS NULL;
-                """)
-                try recordMigrationRow(39, "vericarry-root-identity-adoption-v39")
-            }
-        }
-        if try schemaVersion() < 40 {
-            try transaction {
-                // Append-only audit of risk-accepted settlement writes. A row
-                // exists only when a caller explicitly accepted an invalidated or
-                // missing dependency; the notice annotates the preserved result,
-                // never rewrites it.
-                try rawExec( """
-                CREATE TABLE IF NOT EXISTS settlement_risk_notices(
-                    settlement_id TEXT NOT NULL,
-                    code TEXT NOT NULL,
-                    target_settlement_id TEXT NOT NULL,
-                    detail TEXT NOT NULL DEFAULT '',
-                    recorded_at TEXT NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS idx_settlement_risk_notices_settlement
-                    ON settlement_risk_notices(settlement_id);
-                """)
-                try recordMigrationRow(40, "vericarry-settlement-risk-notices-v40")
-            }
-        }
-
-        if try schemaVersion() < 41 {
-            try transaction {
-                // Keep the persisted lifecycle domain closed even for direct SQL writers.
-                // Unknown historical values are not rewritten; admission/read paths fail closed.
-                try rawExec( """
-                CREATE TRIGGER IF NOT EXISTS execution_states_lifecycle_insert_guard
-                BEFORE INSERT ON execution_states
-                WHEN NEW.lifecycle IS NULL OR NEW.lifecycle NOT IN ('active','saved','restored','discarded')
-                BEGIN SELECT RAISE(ABORT, 'invalid execution state lifecycle'); END;
-                CREATE TRIGGER IF NOT EXISTS execution_states_lifecycle_update_guard
-                BEFORE UPDATE OF lifecycle ON execution_states
-                WHEN NEW.lifecycle IS NULL OR NEW.lifecycle NOT IN ('active','saved','restored','discarded')
-                BEGIN SELECT RAISE(ABORT, 'invalid execution state lifecycle'); END;
-                """)
-                try recordMigrationRow(41, "vericarry-execution-state-lifecycle-enum-v41")
-            }
-        }
-
-        if try schemaVersion() < 42 {
-            try transaction {
-                // Root identifiers are opaque strings. A textual version prefix
-                // can collide with a legacy root ID, so persist the new JSON scope
-                // in its own column; NULL means the historical CSV representation.
-                if try !columnExists("retrieval_settlements", "root_ids_json") {
-                    try rawExec( """
-                    ALTER TABLE retrieval_settlements ADD COLUMN root_ids_json TEXT;
-                    """)
-                }
-
-                // Rows written by v41 may be either new JSON scopes or old opaque
-                // IDs that happen to look like JSON. Their meaning cannot be
-                // recovered losslessly. Invalidate these cached retrievals and
-                // their bridged settlement closure rather than guessing.
-                let ambiguousRows = try prepare("""
-                SELECT DISTINCT bridged_settlement_id
-                  FROM retrieval_settlements
-                 WHERE status='valid'
-                   AND root_ids LIKE 'json-v1:%'
-                   AND bridged_settlement_id IS NOT NULL;
-                """)
-                defer { sqlite3_finalize(ambiguousRows) }
-                var ambiguousSettlementIDs: [String] = []
-                while try stepRowOrDone(ambiguousRows) {
-                    guard let value = sqlite3_column_text(ambiguousRows, 0) else {
-                        throw DatabaseError.sql("root-scope migration: NULL bridged settlement id")
-                    }
-                    ambiguousSettlementIDs.append(String(cString: value))
-                }
-                let affected = try transitiveDependents(seeds: ambiguousSettlementIDs)
-                try markSettlesInvalidTx(
-                    affected, cause: "root-scope-format-migration-v42")
-                try rawExec( """
-                UPDATE retrieval_settlements SET status='invalidated'
-                 WHERE status='valid' AND root_ids LIKE 'json-v1:%';
-                """)
-                try recordMigrationRow(42, "vericarry-retrieval-root-scope-column-v42")
-            }
-        }
-
-        if try schemaVersion() < 43 {
-            try transaction {
-                // Reassert the v28 settled-only FTS projection for databases whose
-                // migration head advanced while an older full-object FTS survived.
-                // The projection is derived: rebuilding it never deletes payloads,
-                // settlements, provenance, dependencies, or chat history.
-                // v44 immediately installs the self-bounded projection. Recording
-                // this superseded intermediate version avoids building an FTS index
-                // that would be discarded again in the same database open.
-                try recordMigrationRow(43, "vericarry-object-fts-scope-reassert-v43")
-            }
-        }
-
-        if try schemaVersion() < 44 {
-            try transaction {
-                // Rebuild FTS over a view whose rows are exactly the registered
-                // search projection. Future FTS5 rebuilds therefore preserve scope.
-                try rawExec( ESISDatabase.settledObjectFTSSchema)
-                try recordMigrationRow(44, "vericarry-object-fts-self-bounded-v44")
-            }
-        }
-
-        if try schemaVersion() < 45 {
-            try transaction {
-                // v45: keep the rebuildable FTS projection aligned with current
-                // references. Historical object bytes and source rows are untouched.
-                try rawExec( """
-                DROP TRIGGER IF EXISTS is_fts_search_indexed_ad;
-                DROP TRIGGER IF EXISTS is_fts_settlements_au;
-                DROP TRIGGER IF EXISTS is_fts_summaries_au;
-                DROP TRIGGER IF EXISTS is_fts_retrieval_au;
-
-                -- The retirement triggers probe this reference family on every
-                -- settlement/retrieval replacement; keep those checks indexed.
-                CREATE INDEX IF NOT EXISTS idx_settlement_summaries_object
-                    ON settlement_summaries(summary_object_id);
-                CREATE INDEX IF NOT EXISTS idx_is_search_indexed_object_id
-                    ON is_search_indexed(object_id);
-
-                CREATE TRIGGER is_fts_search_indexed_ad
-                AFTER DELETE ON is_search_indexed BEGIN
-                    INSERT INTO is_objects_fts(is_objects_fts, rowid, content)
-                    SELECT 'delete', old.object_rowid, CAST(o.content AS TEXT)
-                      FROM is_objects o WHERE o.rowid = old.object_rowid;
-                END;
-
-                CREATE TRIGGER is_fts_settlements_au
-                AFTER UPDATE OF payload_object_id ON settlements BEGIN
-                    INSERT OR IGNORE INTO is_search_indexed(object_rowid, object_id)
-                    SELECT o.rowid, o.object_id FROM is_objects o
-                     WHERE o.object_id = new.payload_object_id
-                       AND ifnull(new.validation_status,'') <> 'IS_RETRIEVAL';
-                    DELETE FROM is_search_indexed
-                     WHERE object_id = old.payload_object_id
-                       AND old.payload_object_id IS NOT NULL
-                       AND NOT EXISTS (SELECT 1 FROM settlements s
-                                        WHERE s.payload_object_id = old.payload_object_id)
-                       AND NOT EXISTS (SELECT 1 FROM settlement_summaries s
-                                        WHERE s.summary_object_id = old.payload_object_id)
-                       AND NOT EXISTS (SELECT 1 FROM retrieval_settlements r
-                                        WHERE r.result_object_id = old.payload_object_id);
-                END;
-
-                CREATE TRIGGER is_fts_summaries_au
-                AFTER UPDATE OF summary_object_id ON settlement_summaries BEGIN
-                    INSERT OR IGNORE INTO is_search_indexed(object_rowid, object_id)
-                    SELECT o.rowid, o.object_id FROM is_objects o
-                     WHERE o.object_id = new.summary_object_id;
-                    DELETE FROM is_search_indexed
-                     WHERE object_id = old.summary_object_id
-                       AND old.summary_object_id IS NOT NULL
-                       AND NOT EXISTS (SELECT 1 FROM settlements s
-                                        WHERE s.payload_object_id = old.summary_object_id)
-                       AND NOT EXISTS (SELECT 1 FROM settlement_summaries s
-                                        WHERE s.summary_object_id = old.summary_object_id)
-                       AND NOT EXISTS (SELECT 1 FROM retrieval_settlements r
-                                        WHERE r.result_object_id = old.summary_object_id);
-                END;
-
-                CREATE TRIGGER is_fts_retrieval_au
-                AFTER UPDATE OF result_object_id ON retrieval_settlements BEGIN
-                    INSERT OR IGNORE INTO is_search_indexed(object_rowid, object_id)
-                    SELECT o.rowid, o.object_id FROM is_objects o
-                     WHERE o.object_id = new.result_object_id;
-                    DELETE FROM is_search_indexed
-                     WHERE object_id = old.result_object_id
-                       AND old.result_object_id IS NOT NULL
-                       AND NOT EXISTS (SELECT 1 FROM settlements s
-                                        WHERE s.payload_object_id = old.result_object_id)
-                       AND NOT EXISTS (SELECT 1 FROM settlement_summaries s
-                                        WHERE s.summary_object_id = old.result_object_id)
-                       AND NOT EXISTS (SELECT 1 FROM retrieval_settlements r
-                                        WHERE r.result_object_id = old.result_object_id);
-                END;
-
-                -- Repair stale rows created by v44 update triggers.
-                DELETE FROM is_search_indexed
-                 WHERE NOT EXISTS (
-                     SELECT 1 FROM is_objects o
-                      WHERE o.rowid = is_search_indexed.object_rowid
-                        AND (
-                            EXISTS (SELECT 1 FROM settlements s
-                                     WHERE s.payload_object_id = o.object_id)
-                            OR EXISTS (SELECT 1 FROM settlement_summaries s
-                                        WHERE s.summary_object_id = o.object_id)
-                            OR EXISTS (SELECT 1 FROM retrieval_settlements r
-                                        WHERE r.result_object_id = o.object_id)
-                        )
-                 );
-                """)
-                try recordMigrationRow(45, "vericarry-object-fts-current-reference-projection-v45")
-            }
-        }
-
-        if try schemaVersion() < 46 {
-            try transaction {
-                for column in ESISDatabase.v46Columns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try rawExec( ESISDatabase.v46Indexes)
-                try recordMigrationRow(46, "vericarry-logical-agent-continuity-v46")
-            }
-        }
-        if try schemaVersion() < 47 {
-            try transaction {
-                for column in ESISDatabase.v47Columns
-                where try !columnExists(column.table, column.column) {
-                    try rawExec( column.sql)
-                }
-                try rawExec( ESISDatabase.v47Indexes)
-                try rawExec( ESISDatabase.v47Tables)
-                try recordMigrationRow(47, "vericarry-mcp-client-identity-v47")
-            }
-        }
-        if try schemaVersion() < 48 {
-            try transaction {
-                // Recover bearer ownership from the server-generated MCP session
-                // prefix before assigning truly legacy/local rows to owner.
-                try rawExec( """
-                UPDATE information_demands
-                   SET client_identity_id=lower(substr(session_id, 5, 64))
-                 WHERE client_identity_id IS NULL
-                   AND session_id LIKE 'mcp-%'
-                   AND length(session_id) >= 69
-                   AND substr(session_id, 69, 1) = '-'
-                   AND substr(session_id, 5, 64) NOT GLOB '*[^0-9a-f]*';
-                UPDATE execution_states
-                   SET client_identity_id=(
-                       SELECT d.client_identity_id FROM information_demands d
-                        WHERE d.state_id=execution_states.state_id
-                          AND d.client_identity_id IS NOT NULL
-                        ORDER BY d.created_at DESC, d.demand_id DESC LIMIT 1)
-                 WHERE client_identity_id IS NULL
-                   AND EXISTS (
-                       SELECT 1 FROM information_demands d
-                        WHERE d.state_id=execution_states.state_id
-                          AND d.client_identity_id IS NOT NULL);
-                UPDATE execution_states
-                   SET client_identity_id='owner'
-                 WHERE client_identity_id IS NULL;
-                UPDATE information_demands
-                   SET client_identity_id='owner'
-                 WHERE client_identity_id IS NULL;
-
-                -- A historical bearer digest recovered from an MCP session is
-                -- still the same client capability. Restore a missing registry
-                -- row so its old token can reconnect. INSERT OR IGNORE preserves
-                -- an explicit revoked_at value; migration must never reactivate
-                -- a client that was deliberately revoked.
-                INSERT OR IGNORE INTO mcp_client_identities(
-                    client_identity_id, created_at, revoked_at)
-                SELECT DISTINCT recovered.client_identity_id, CURRENT_TIMESTAMP, NULL
-                  FROM (
-                      SELECT client_identity_id FROM information_demands
-                      UNION
-                      SELECT client_identity_id FROM execution_states
-                  ) AS recovered
-                 WHERE recovered.client_identity_id IS NOT NULL
-                   AND recovered.client_identity_id <> 'owner'
-                   AND length(recovered.client_identity_id) = 64
-                   AND lower(recovered.client_identity_id) = recovered.client_identity_id
-                   AND recovered.client_identity_id NOT GLOB '*[^0-9a-f]*';
-                """)
-                // Project notes are append-only. Preserve every provider note and
-                // create one owner-scoped projection from the latest local notes.
-                for baseKind in ["brief", "digest"] {
-                    let sourceKinds = [
-                        baseKind, "\(baseKind)@codex",
-                        "\(baseKind)@zcode", "\(baseKind)@qoder",
-                    ]
-                    var sections: [String] = []
-                    for sourceKind in sourceKinds {
-                        if let note = try currentProjectNote(kind: sourceKind),
-                           !note.claim.isEmpty {
-                            sections.append("[\(sourceKind)]\n\(note.claim)")
-                        }
-                    }
-                    guard !sections.isEmpty else { continue }
-                    let claim = sections.joined(separator: "\n\n")
-                    let ownerKind = "\(baseKind)@owner"
-                    let objectID = try ensureObject(Data(claim.utf8))
-                    let current = try currentProjectNote(kind: ownerKind)
-                    guard current?.objectID != objectID else { continue }
-                    try execBinding("""
-                    INSERT INTO project_notes(
-                        note_id, kind, claim, supersedes, object_id, recorded_at)
-                    VALUES(?,?,?,?,?,?);
-                    """) { stmt in
-                        try bind(stmt, 1, UUID().uuidString)
-                        try bind(stmt, 2, ownerKind)
-                        try bind(stmt, 3, claim)
-                        try bind(stmt, 4, current?.noteID)
-                        try bind(stmt, 5, objectID)
-                        try bind(stmt, 6, Self.stamp(Date()))
-                    }
-                }
-                try recordMigrationRow(48, "vericarry-local-agent-owner-namespace-v48")
-            }
-        }
-        if try schemaVersion() < 49 {
-            try transaction {
-                // v49: two note namespaces remain — `@owner` for all first-party
-                // local work, `@<64-hex bearer digest>` for an external MCP
-                // client. Scope-less kinds and the per-provider twins are
-                // pre-release development residue: fold each base kind's newest
-                // judgement into @owner, then retire the legacy rows. Chat and
-                // turn-digest history is deliberately left alone.
-                let legacySuffixes = ["@codex", "@zcode", "@qoder"]
-                var baseKinds = Set<String>()
-                let kindsStmt = try prepare("SELECT DISTINCT kind FROM project_notes;")
-                defer { sqlite3_finalize(kindsStmt) }
-                while try stepRowOrDone(kindsStmt) {
-                    let kind = String(cString: sqlite3_column_text(kindsStmt, 0))
-                    if let at = kind.firstIndex(of: "@") {
-                        if legacySuffixes.contains(String(kind[at...])) {
-                            baseKinds.insert(String(kind[..<at]))
-                        }
-                    } else {
-                        baseKinds.insert(kind)
-                    }
-                }
-                for base in baseKinds.sorted() {
-                    let ownerKind = "\(base)@owner"
-                    var winner: ProjectNote?
-                    for candidate in [base, ownerKind] + legacySuffixes.map({ base + $0 }) {
-                        guard let note = try currentProjectNote(kind: candidate),
-                              !note.claim.isEmpty,
-                              let stamp = Double(note.recordedAt)
-                        else { continue }
-                        if let best = winner, (Double(best.recordedAt) ?? 0) >= stamp {
-                            continue
-                        }
-                        winner = note
-                    }
-                    guard let winner, winner.kind != ownerKind else { continue }
-                    let current = try currentProjectNote(kind: ownerKind)
-                    let objectID = try ensureObject(Data(winner.claim.utf8))
-                    guard current?.objectID != objectID else { continue }
-                    try execBinding("""
-                    INSERT INTO project_notes(
-                        note_id, kind, claim, supersedes, object_id, recorded_at)
-                    VALUES(?,?,?,?,?,?);
-                    """) { stmt in
-                        try bind(stmt, 1, UUID().uuidString)
-                        try bind(stmt, 2, ownerKind)
-                        try bind(stmt, 3, winner.claim)
-                        try bind(stmt, 4, current?.noteID)
-                        try bind(stmt, 5, objectID)
-                        try bind(stmt, 6, Self.stamp(Date()))
-                    }
-                }
-                try rawExec("""
-                DELETE FROM project_notes
-                 WHERE kind NOT LIKE '%@%'
-                    OR kind LIKE '%@codex'
-                    OR kind LIKE '%@zcode'
-                    OR kind LIKE '%@qoder';
-                """)
-                try recordMigrationRow(49, "vericarry-owner-only-note-namespaces-v49")
-            }
-        }
-
-        if try schemaVersion() < 50 {
-            try transaction {
-                try rawExec("""
-                CREATE TABLE IF NOT EXISTS external_source_dependencies(
-                    dependency_id TEXT PRIMARY KEY,
-                    created_at TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS external_source_location_events(
-                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    dependency_id TEXT NOT NULL
-                        REFERENCES external_source_dependencies(dependency_id),
-                    root_id TEXT NOT NULL,
-                    relative_path TEXT NOT NULL,
-                    content_digest TEXT,
-                    action TEXT NOT NULL CHECK(action IN ('attach','detach')),
-                    reason TEXT NOT NULL,
-                    recorded_at TEXT NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS idx_external_source_location_path
-                    ON external_source_location_events(root_id, relative_path, event_id DESC);
-                CREATE INDEX IF NOT EXISTS idx_external_source_location_dependency
-                    ON external_source_location_events(dependency_id, event_id DESC);
-                CREATE TABLE IF NOT EXISTS external_source_items(
-                    source_item_id TEXT PRIMARY KEY,
-                    dependency_id TEXT NOT NULL
-                        REFERENCES external_source_dependencies(dependency_id),
-                    item_key TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    UNIQUE(dependency_id, item_key)
-                );
-                CREATE TABLE IF NOT EXISTS settlement_source_item_bindings(
-                    binding_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    settlement_id TEXT NOT NULL REFERENCES settlements(settlement_id),
-                    dependency_id TEXT NOT NULL
-                        REFERENCES external_source_dependencies(dependency_id),
-                    source_item_id TEXT NOT NULL REFERENCES external_source_items(source_item_id),
-                    item_content_address TEXT NOT NULL REFERENCES is_objects(object_id),
-                    item_digest TEXT NOT NULL,
-                    item_keyword TEXT NOT NULL,
-                    item_locator TEXT NOT NULL,
-                    revision INTEGER NOT NULL CHECK(revision >= 1),
-                    recorded_at TEXT NOT NULL,
-                    UNIQUE(settlement_id, source_item_id)
-                );
-                CREATE INDEX IF NOT EXISTS idx_settlement_source_item_settlement
-                    ON settlement_source_item_bindings(settlement_id);
-                CREATE INDEX IF NOT EXISTS idx_settlement_source_item_dependency
-                    ON settlement_source_item_bindings(dependency_id, source_item_id);
-                CREATE TRIGGER IF NOT EXISTS external_source_dependencies_append_only_update
-                    BEFORE UPDATE ON external_source_dependencies BEGIN
-                        SELECT RAISE(ABORT, 'external source identity is immutable');
-                    END;
-                CREATE TRIGGER IF NOT EXISTS external_source_dependencies_append_only_delete
-                    BEFORE DELETE ON external_source_dependencies BEGIN
-                        SELECT RAISE(ABORT, 'external source identity is immutable');
-                    END;
-                CREATE TRIGGER IF NOT EXISTS external_source_location_events_append_only_update
-                    BEFORE UPDATE ON external_source_location_events BEGIN
-                        SELECT RAISE(ABORT, 'external source location history is append-only');
-                    END;
-                CREATE TRIGGER IF NOT EXISTS external_source_location_events_append_only_delete
-                    BEFORE DELETE ON external_source_location_events BEGIN
-                        SELECT RAISE(ABORT, 'external source location history is append-only');
-                    END;
-                CREATE TRIGGER IF NOT EXISTS external_source_items_append_only_update
-                    BEFORE UPDATE ON external_source_items BEGIN
-                        SELECT RAISE(ABORT, 'external source item identity is immutable');
-                    END;
-                CREATE TRIGGER IF NOT EXISTS external_source_items_append_only_delete
-                    BEFORE DELETE ON external_source_items BEGIN
-                        SELECT RAISE(ABORT, 'external source item identity is immutable');
-                    END;
-                CREATE TRIGGER IF NOT EXISTS settlement_source_item_bindings_append_only_update
-                    BEFORE UPDATE ON settlement_source_item_bindings BEGIN
-                        SELECT RAISE(ABORT, 'settlement source item bindings are append-only');
-                    END;
-                CREATE TRIGGER IF NOT EXISTS settlement_source_item_bindings_append_only_delete
-                    BEFORE DELETE ON settlement_source_item_bindings BEGIN
-                        SELECT RAISE(ABORT, 'settlement source item bindings are append-only');
-                    END;
-                """)
-                try backfillExtSourceDepsV50()
-                if try columnExists("settlement_bindings", "source_dependency_id") == false {
-                    try rawExec("""
-                    ALTER TABLE settlement_bindings
-                        ADD COLUMN source_dependency_id TEXT
-                        REFERENCES external_source_dependencies(dependency_id);
-                    """)
-                }
-                try rawExec("""
-                CREATE INDEX IF NOT EXISTS idx_settlement_bindings_source_dependency
-                    ON settlement_bindings(source_dependency_id)
-                    WHERE source_dependency_id IS NOT NULL;
-                UPDATE settlement_bindings
-                   SET source_dependency_id=(
-                       SELECT l.dependency_id
-                         FROM external_files f
-                         JOIN external_source_location_events l
-                           ON l.root_id=f.root_id AND l.relative_path=f.relative_path
-                        WHERE f.file_id=settlement_bindings.source_file_id
-                          AND l.action='attach'
-                        ORDER BY l.event_id DESC LIMIT 1)
-                 WHERE source_file_id IS NOT NULL;
-                """)
-                try recordMigrationRow(50, "vericarry-stable-external-source-dependencies-v50")
-            }
-        }
-
-        if try schemaVersion() < 51 {
-            try transaction {
-                if try columnExists("execution_states", "branch_id") == false {
-                    try rawExec("ALTER TABLE execution_states ADD COLUMN branch_id TEXT;")
-                }
-                try rawExec("""
-                WITH RECURSIVE branch_members(state_id, branch_id) AS (
-                    SELECT state_id, state_id
-                      FROM execution_states
-                     WHERE parent_id IS NULL
-                    UNION
-                    SELECT child.state_id, parent.branch_id
-                      FROM execution_states child
-                      JOIN branch_members parent ON child.parent_id=parent.state_id
-                )
-                UPDATE execution_states
-                   SET branch_id=COALESCE(
-                       (SELECT branch_members.branch_id FROM branch_members
-                         WHERE branch_members.state_id=execution_states.state_id),
-                       state_id)
-                 WHERE branch_id IS NULL;
-                """)
-                if try columnExists("dependency_edges", "dependency_scope") == false {
-                    try rawExec("""
-                    ALTER TABLE dependency_edges
-                        ADD COLUMN dependency_scope TEXT NOT NULL DEFAULT 'shared_base'
-                        CHECK(dependency_scope IN ('shared_base','branch_local'));
-                    """)
-                }
-                if try columnExists("dependency_edges", "branch_id") == false {
-                    try rawExec("ALTER TABLE dependency_edges ADD COLUMN branch_id TEXT;")
-                }
-                try rawExec("""
-                CREATE INDEX IF NOT EXISTS idx_dependency_edges_scope_branch
-                    ON dependency_edges(dependency_scope, branch_id, to_settlement);
-                """)
-                try recordMigrationRow(51, "vericarry-es-branch-scoped-dependency-edges-v51")
-            }
-        }
-
-        if try schemaVersion() < 52 {
-            try transaction {
-                try normalizeProjectNoteKindsV52()
-                try recordMigrationRow(52, "vericarry-project-note-kind-normalization-v52")
-            }
-        }
-
-        if try schemaVersion() < 53 {
-            try transaction {
-                // Retrieval settlements are echoes of search results, not
-                // first-class settled objects. Stop registering them in the
-                // search projection. Existing map rows and FTS postings are
-                // left for the separately authorized rebuild + VACUUM.
-                try rawExec( """
-                DROP TRIGGER IF EXISTS is_fts_retrieval_ai;
-                DROP TRIGGER IF EXISTS is_fts_retrieval_au;
-                """)
-                try recordMigrationRow(53, "vericarry-retrieval-echo-not-searchable-v53")
-            }
-        }
-
-        if try schemaVersion() < 54 {
-            try transaction {
-                // An IS_RETRIEVAL settlement is the ES-visible mirror of a
-                // search result; its payload is an echo, not a first-class
-                // settled object. v53 stopped the retrieval triggers; this
-                // stops the bridge settlement from registering the same echo
-                // through the settlements triggers. Existing map rows and FTS
-                // postings stay for the separately authorized rebuild + VACUUM.
-                try rawExec( """
-                DROP TRIGGER IF EXISTS is_fts_settlements_ai;
-                DROP TRIGGER IF EXISTS is_fts_settlements_au;
-                CREATE TRIGGER is_fts_settlements_ai
-                AFTER INSERT ON settlements BEGIN
-                    INSERT OR IGNORE INTO is_search_indexed(object_rowid, object_id)
-                    SELECT o.rowid, o.object_id FROM is_objects o
-                     WHERE o.object_id = new.payload_object_id
-                       AND ifnull(new.validation_status,'') <> 'IS_RETRIEVAL';
-                END;
-                CREATE TRIGGER is_fts_settlements_au
-                AFTER UPDATE OF payload_object_id ON settlements BEGIN
-                    INSERT OR IGNORE INTO is_search_indexed(object_rowid, object_id)
-                    SELECT o.rowid, o.object_id FROM is_objects o
-                     WHERE o.object_id = new.payload_object_id
-                       AND ifnull(new.validation_status,'') <> 'IS_RETRIEVAL';
-                    DELETE FROM is_search_indexed
-                     WHERE object_id = old.payload_object_id
-                       AND old.payload_object_id IS NOT NULL
-                       AND NOT EXISTS (SELECT 1 FROM settlements s
-                                        WHERE s.payload_object_id = old.payload_object_id)
-                       AND NOT EXISTS (SELECT 1 FROM settlement_summaries s
-                                        WHERE s.summary_object_id = old.payload_object_id)
-                       AND NOT EXISTS (SELECT 1 FROM retrieval_settlements r
-                                        WHERE r.result_object_id = old.payload_object_id);
-                END;
-                """)
-                try recordMigrationRow(54, "vericarry-is-retrieval-settlement-not-searchable-v54")
-            }
-        }
-
-        if try schemaVersion() < 55 {
-            try transaction {
-                try rawExec("""
-                CREATE TABLE IF NOT EXISTS topic_chains(
-                    topic_id TEXT PRIMARY KEY,
-                    scope TEXT NOT NULL,
-                    client_identity_id TEXT NOT NULL,
-                    genesis_key TEXT NOT NULL,
-                    title TEXT NOT NULL,
-                    defining_paragraph_object_id TEXT NOT NULL REFERENCES is_objects(object_id),
-                    initial_question TEXT,
-                    reconstructed INTEGER NOT NULL DEFAULT 0 CHECK(reconstructed IN (0,1)),
-                    created_at TEXT NOT NULL,
-                    UNIQUE(scope, client_identity_id, genesis_key)
-                );
-                CREATE TABLE IF NOT EXISTS topic_aliases(
-                    alias_id TEXT PRIMARY KEY,
-                    topic_id TEXT NOT NULL REFERENCES topic_chains(topic_id),
-                    alias_key TEXT NOT NULL,
-                    alias TEXT NOT NULL,
-                    recorded_at TEXT NOT NULL,
-                    UNIQUE(topic_id, alias_key)
-                );
-                CREATE TABLE IF NOT EXISTS topic_segments(
-                    segment_id TEXT PRIMARY KEY,
-                    topic_id TEXT NOT NULL REFERENCES topic_chains(topic_id),
-                    parent_segment_id TEXT REFERENCES topic_segments(segment_id),
-                    segment_ordinal INTEGER NOT NULL CHECK(segment_ordinal > 0),
-                    opening_event_key TEXT NOT NULL,
-                    opened_at TEXT NOT NULL,
-                    UNIQUE(topic_id, segment_ordinal),
-                    UNIQUE(topic_id, opening_event_key)
-                );
-                CREATE TABLE IF NOT EXISTS topic_events(
-                    event_id TEXT PRIMARY KEY,
-                    topic_id TEXT NOT NULL REFERENCES topic_chains(topic_id),
-                    segment_id TEXT NOT NULL REFERENCES topic_segments(segment_id),
-                    event_key TEXT NOT NULL,
-                    kind TEXT NOT NULL CHECK(kind IN ('genesis','segment_opened','fork_point')),
-                    payload_object_id TEXT REFERENCES is_objects(object_id),
-                    recorded_at TEXT NOT NULL,
-                    UNIQUE(topic_id, event_key)
-                );
-                CREATE TABLE IF NOT EXISTS topic_deltas(
-                    delta_id TEXT PRIMARY KEY,
-                    topic_id TEXT NOT NULL REFERENCES topic_chains(topic_id),
-                    segment_id TEXT NOT NULL REFERENCES topic_segments(segment_id),
-                    delta_key TEXT NOT NULL,
-                    sequence INTEGER NOT NULL CHECK(sequence > 0),
-                    kind TEXT NOT NULL,
-                    payload_object_id TEXT NOT NULL REFERENCES is_objects(object_id),
-                    source_refs_object_id TEXT REFERENCES is_objects(object_id),
-                    semantics_object_id TEXT REFERENCES is_objects(object_id),
-                    recorded_at TEXT NOT NULL,
-                    UNIQUE(topic_id, delta_key),
-                    UNIQUE(topic_id, sequence)
-                );
-                CREATE TABLE IF NOT EXISTS topic_assignments(
-                    assignment_id TEXT PRIMARY KEY,
-                    topic_id TEXT REFERENCES topic_chains(topic_id),
-                    segment_id TEXT REFERENCES topic_segments(segment_id),
-                    scope TEXT NOT NULL,
-                    client_identity_id TEXT NOT NULL,
-                    assignment_key TEXT NOT NULL,
-                    session_id TEXT NOT NULL,
-                    request_id TEXT,
-                    state_id TEXT,
-                    settlement_id TEXT,
-                    window_id TEXT,
-                    semantics_object_id TEXT NOT NULL REFERENCES is_objects(object_id),
-                    assignment TEXT NOT NULL CHECK(assignment IN ('assigned','non-topic','unassigned','ambiguous')),
-                    method TEXT NOT NULL,
-                    source_refs_object_id TEXT REFERENCES is_objects(object_id),
-                    recorded_at TEXT NOT NULL,
-                    UNIQUE(scope, client_identity_id, assignment_key)
-                );
-                CREATE INDEX IF NOT EXISTS idx_topic_segments_tail
-                    ON topic_segments(topic_id, segment_ordinal DESC);
-                CREATE INDEX IF NOT EXISTS idx_topic_events_segment
-                    ON topic_events(topic_id, segment_id, recorded_at);
-                CREATE INDEX IF NOT EXISTS idx_topic_deltas_segment
-                    ON topic_deltas(topic_id, segment_id, sequence);
-                CREATE INDEX IF NOT EXISTS idx_topic_assignments_topic
-                    ON topic_assignments(topic_id, recorded_at);
-                CREATE TRIGGER IF NOT EXISTS topic_chains_no_update BEFORE UPDATE ON topic_chains BEGIN
-                    SELECT RAISE(ABORT, 'topic genesis is immutable'); END;
-                CREATE TRIGGER IF NOT EXISTS topic_chains_no_delete BEFORE DELETE ON topic_chains BEGIN
-                    SELECT RAISE(ABORT, 'topic genesis is immutable'); END;
-                CREATE TRIGGER IF NOT EXISTS topic_aliases_no_update BEFORE UPDATE ON topic_aliases BEGIN
-                    SELECT RAISE(ABORT, 'topic aliases are append-only'); END;
-                CREATE TRIGGER IF NOT EXISTS topic_aliases_no_delete BEFORE DELETE ON topic_aliases BEGIN
-                    SELECT RAISE(ABORT, 'topic aliases are append-only'); END;
-                CREATE TRIGGER IF NOT EXISTS topic_segments_no_update BEFORE UPDATE ON topic_segments BEGIN
-                    SELECT RAISE(ABORT, 'topic segments are append-only'); END;
-                CREATE TRIGGER IF NOT EXISTS topic_segments_no_delete BEFORE DELETE ON topic_segments BEGIN
-                    SELECT RAISE(ABORT, 'topic segments are append-only'); END;
-                CREATE TRIGGER IF NOT EXISTS topic_events_no_update BEFORE UPDATE ON topic_events BEGIN
-                    SELECT RAISE(ABORT, 'topic events are append-only'); END;
-                CREATE TRIGGER IF NOT EXISTS topic_events_no_delete BEFORE DELETE ON topic_events BEGIN
-                    SELECT RAISE(ABORT, 'topic events are append-only'); END;
-                CREATE TRIGGER IF NOT EXISTS topic_deltas_no_update BEFORE UPDATE ON topic_deltas BEGIN
-                    SELECT RAISE(ABORT, 'topic deltas are append-only'); END;
-                CREATE TRIGGER IF NOT EXISTS topic_deltas_no_delete BEFORE DELETE ON topic_deltas BEGIN
-                    SELECT RAISE(ABORT, 'topic deltas are append-only'); END;
-                CREATE TRIGGER IF NOT EXISTS topic_assignments_no_update BEFORE UPDATE ON topic_assignments BEGIN
-                    SELECT RAISE(ABORT, 'topic assignments are append-only'); END;
-                CREATE TRIGGER IF NOT EXISTS topic_assignments_no_delete BEFORE DELETE ON topic_assignments BEGIN
-                    SELECT RAISE(ABORT, 'topic assignments are append-only'); END;
-                """)
-                try recordMigrationRow(55, "vericarry-topic-chain-v55")
-            }
-        }
-
-        if try schemaVersion() < 56 {
-            try transaction {
-                // `lane` splits model and mechanical lanes: mechanical makes zero model
-                // calls, so it cannot share one model value with the model lane.
-                // `source_route` stores this answer's model id, copied from the session
-                // row's model column. Rows without it stay NULL: do not fabricate
-                // what cannot be recovered. No `local:` / `cloud:` prefix is added:
-                // cloud is model name, local is org/name, and presence of `/` is the
-                // routing criterion. Prefix rows stay as-is; append, never rewrite.
-                if try !columnExists("turn_digests", "lane") {
-                    try rawExec("ALTER TABLE turn_digests ADD COLUMN lane TEXT;")
-                }
-                if try !columnExists("turn_digests", "source_route") {
-                    try rawExec("ALTER TABLE turn_digests ADD COLUMN source_route TEXT;")
-                }
-                try recordMigrationRow(56, "vericarry-turn-digest-attribution-v56")
-            }
-        }
-
-        if try schemaVersion() < 57 {
-            try transaction {
-                if try !columnExists("chat_turn_ledger", "question_sha256") {
-                    try rawExec("ALTER TABLE chat_turn_ledger ADD COLUMN question_sha256 TEXT;")
-                }
-                try rawExec("""
-                    CREATE UNIQUE INDEX IF NOT EXISTS idx_chat_turn_ledger_request
-                        ON chat_turn_ledger(session_id, request_id);
-                    CREATE TABLE IF NOT EXISTS turn_dispositions (
-                        session_id TEXT NOT NULL,
-                        request_id TEXT NOT NULL,
-                        source_turn_index INTEGER,
-                        canonical_turn_index INTEGER,
-                        disposition TEXT NOT NULL,
-                        basis TEXT NOT NULL,
-                        evidence TEXT,
-                        created_at TEXT NOT NULL,
-                        PRIMARY KEY(session_id, request_id)
-                    );
-                    """)
-                let polluted: [(String, Int, Int)] = [
-                    ("codex-01a1a22a-f985-7d20-b5ff-5df099f73d06", 31256, 31257),
-                    ("codex-01a1b5b1-a9a6-75a1-b47f-091f8f6daa05", 1209617, 1209689),
-                    ("codex-01a1dbc5-feb8-7851-b8b8-9ffff000d986", 20261116, 20261134),
-                ]
-                let timestamp = Self.stamp(Date())
-                for (sessionID, first, last) in polluted {
-                    try execBinding("""
-                    INSERT OR IGNORE INTO turn_dispositions(
-                        session_id, request_id, source_turn_index,
-                        disposition, basis, evidence, created_at)
-                    SELECT session_id, request_id, turn_index,
-                           'legacy_turn_index', 'client_supplied_turn_index',
-                           'v57 preserve history and exclude from active statistics',
-                           ?
-                      FROM chat_turn_ledger
-                     WHERE session_id=? AND turn_index BETWEEN ? AND ?;
-                    """) { stmt in
-                        try bind(stmt, 1, timestamp)
-                        try bind(stmt, 2, sessionID)
-                        try bind(stmt, 3, Int64(first))
-                        try bind(stmt, 4, Int64(last))
-                    }
-                }
-                try recordMigrationRow(57, "vericarry-server-turn-settlement-v57")
-            }
-        }
-
-        if try schemaVersion() < 58 {
-            try transaction {
-                // The settlement payload's JSON wrapper enters the search projection; the
-                // same fact body, another content-addressed is_objects row, does not.
-                // insertNativeSettleRows registers new settlements by same rule;
-                // projection is derived; backfill adds and rewrites no object bytes.
-                _ = try backfillSettlementFactBodies()
-                try recordMigrationRow(58, "vericarry-settlement-fact-body-v58")
-            }
-        }
-
-        if try schemaVersion() < 59 {
-            try transaction {
-                // `project_notes` body is absent from search projection, so a brief or
-                // status write cannot be found in `is_search`: the judgment is written
-                // but cannot be read back. Entries are backfilled; new ones register by
-                // payload trigger; projection derived, changes no object bytes or note
-                try rawExec(ESISDatabase.projectNoteSearchProjectionV59)
-                try recordMigrationRow(59, "vericarry-project-note-search-v59")
-            }
-        }
-
-        if try schemaVersion() < 60 {
-            try transaction {
-                // Element-key digest: one row per assistant/tool element, keyed by
-                // sha256(role + 0x1e + sha256(text)). Identical element bytes on each
-                // resend keeps key and digest unchanged; replacement rewrites no prefix
-                //
-                // Why not a question key: tool-leg bytes do not fold into a question, so
-                // covered can never catch ledger. Element keys keep ledger and digest
-                // one-to-one, so the gap is zero by construction.
-                //
-                // Only the digest is stored; source text remains in chat_messages and
-                // client array. Dropping table rolls back all and leaves ES/IS intact.
-                //
-                // Retired at v69: the fold is a pure function of the request array,
-                // so nothing reads or writes this table any more. This block stays
-                // as migration history only; do not add writers back.
-                try rawExec( """
-                CREATE TABLE IF NOT EXISTS element_digests(
-                    session_id TEXT NOT NULL,
-                    element_key TEXT NOT NULL,
-                    role TEXT NOT NULL,
-                    text_sha256 TEXT NOT NULL,
-                    digest TEXT NOT NULL,
-                    bytes_in INTEGER NOT NULL,
-                    bytes_out INTEGER NOT NULL,
-                    lane TEXT NOT NULL DEFAULT 'mechanical',
-                    created_at TEXT NOT NULL,
-                    PRIMARY KEY(session_id, element_key)
-                );
-                CREATE INDEX IF NOT EXISTS element_digests_text
-                    ON element_digests(session_id, text_sha256);
-                """)
-                try recordMigrationRow(60, "vericarry-element-digests-v60")
-            }
-        }
-
-        if try schemaVersion() < 61 {
-            // Shape probe rows live in the database: the tool layer otherwise has no
-            // home. Ledger, digest, and settlement have tables, but tool elements live
-            // only in request arrays; `chat_messages` has only user/assistant roles.
-            // A table beside other records makes evidence queryable with one SQL
-            // statement, without a second tool.
-            try transaction {
-                try rawExec( """
-                CREATE TABLE IF NOT EXISTS prompt_shapes(
-                    shape_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id TEXT NOT NULL,
-                    recorded_at TEXT NOT NULL,
-                    model TEXT,
-                    window_tokens INTEGER,
-                    messages INTEGER NOT NULL,
-                    chars INTEGER NOT NULL,
-                    live_elements INTEGER NOT NULL,
-                    known_elements INTEGER NOT NULL,
-                    dropped INTEGER NOT NULL,
-                    replaced INTEGER NOT NULL,
-                    prev_missing INTEGER,
-                    prev_live INTEGER,
-                    reset INTEGER NOT NULL DEFAULT 0,
-                    first_user TEXT,
-                    window_start INTEGER,
-                    window_end INTEGER,
-                    items_json TEXT NOT NULL,
-                    roles_json TEXT NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS prompt_shapes_session
-                    ON prompt_shapes(session_id, recorded_at);
-                """)
-                try rawExec( """
-                CREATE VIEW IF NOT EXISTS prompt_shape_view AS
-                SELECT session_id, recorded_at, model, window_tokens, messages, chars,
-                       CASE WHEN window_tokens > 0
-                            THEN round(chars * 100.0 / (window_tokens * 2.0), 3)
-                            ELSE NULL END AS fill_pct,
-                       live_elements, replaced, dropped, prev_missing, reset, first_user
-                FROM prompt_shapes ORDER BY recorded_at;
-                """)
-                try recordMigrationRow(61, "vericarry-prompt-shapes-v61")
-            }
-        }
-
-        if try schemaVersion() < 62 {
-            // A leg (tool call or tool result) needs identity in the volatile table.
-            //
-            // A table of folded items alone cannot answer which leg entered a request
-            // or which call it belongs to. Leg identity is `call_id` + `name`: a
-            // `tool_call` and its `tool_result` match by `call_id`, and the result
-            // body's sha is the object the dependency edge points to. These columns
-            // fit the same volatile table; dropping it remains a full rollback.
-            try transaction {
-                for (column, type) in [
-                    ("call_id", "TEXT"), ("name", "TEXT"), ("kind", "TEXT"),
-                ] where try !columnExists("element_digests", column) {
-                    try rawExec(
-                        "ALTER TABLE element_digests ADD COLUMN \(column) \(type);")
-                }
-                try recordMigrationRow(62, "vericarry-element-leg-identity-v62")
-            }
-        }
-
-        if try schemaVersion() < 63 {
-            // Two correlated subqueries in the search projection lack indexes.
-            //
-            // `forEachSearchableObjectRow`'s SELECT has two row-evaluated subqueries:
-            // the object's latest judgment, `MAX(q.rowid) WHERE q.object_id=?`, and
-            // whether it is superseded, `EXISTS(... WHERE q.supersedes=?)`. With only
-            // `(kind, recorded_at)` on `project_notes`, both degrade to a full scan per
-            // row. The planner then abandons FTS for `SCAN o`, so the same SQL reads
-            // every object row instead of using the index. The indexes keep the output
-            // identical while removing that scan.
-            try transaction {
-                try rawExec("""
-                CREATE INDEX IF NOT EXISTS idx_project_notes_object
-                    ON project_notes(object_id);
-                CREATE INDEX IF NOT EXISTS idx_project_notes_supersedes
-                    ON project_notes(supersedes);
-                """)
-                try recordMigrationRow(63, "vericarry-project-notes-lookup-indexes-v63")
-            }
-        }
-
-        if try schemaVersion() < 64 {
-            // Turn-semantics labels and topic-scope clarification do not get a separate
-            // topic identity table: main's `topic_chains` is itself genesis, with
-            // `defining_paragraph_object_id` is content-addressed, with an immutable
-            // trigger. Topic chains receive genesis; attribution goes only through the
-            // mainline `topic_assignments`. Two side tables attach to `topic_chains`.
-            //
-            // `suggested_topic_id` is the brief segmentation key: consecutive turns in
-            // one topic forms one subitem; not every digest row creates a brief. It is
-            // not attribution, hence no foreign key; `topic_assignments` decides that.
-            try transaction {
-                try rawExec("""
-                CREATE TABLE IF NOT EXISTS topic_scope_clarification(
-                    clarification_id TEXT PRIMARY KEY,
-                    topic_id TEXT NOT NULL REFERENCES topic_chains(topic_id),
-                    clarification TEXT NOT NULL,
-                    source_refs_json TEXT NOT NULL,
-                    created_at TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS turn_semantics(
-                    turn_ref TEXT PRIMARY KEY,
-                    approximate_semantics TEXT NOT NULL,
-                    context_refs_json TEXT NOT NULL,
-                    suggested_topic_id TEXT
-                );
-                CREATE INDEX IF NOT EXISTS idx_topic_scope_clarification_topic
-                    ON topic_scope_clarification(topic_id, created_at, clarification_id);
-                CREATE TRIGGER IF NOT EXISTS topic_scope_clarification_no_update
-                BEFORE UPDATE ON topic_scope_clarification BEGIN
-                    SELECT RAISE(ABORT, 'topic scope clarification is append-only');
-                END;
-                CREATE TRIGGER IF NOT EXISTS topic_scope_clarification_no_delete
-                BEFORE DELETE ON topic_scope_clarification BEGIN
-                    SELECT RAISE(ABORT, 'topic scope clarification is append-only');
-                END;
-                CREATE TRIGGER IF NOT EXISTS turn_semantics_no_update BEFORE UPDATE ON turn_semantics BEGIN
-                    SELECT RAISE(ABORT, 'turn semantics are immutable');
-                END;
-                CREATE TRIGGER IF NOT EXISTS turn_semantics_no_delete BEFORE DELETE ON turn_semantics BEGIN
-                    SELECT RAISE(ABORT, 'turn semantics are immutable');
-                END;
-                """)
-                try recordMigrationRow(64, "vericarry-turn-semantics-v64")
-            }
-        }
-
-        if try schemaVersion() < 65 {
-            // Per-turn accounting of what a digest kept from the turn it replaced.
-            //
-            // This is VeriCarry's own ledger, not a prompt: the numbers come from bytes
-            // the host already holds (the settled question+answer and the digest
-            // text), so no model is asked to judge its own recall and the wire is
-            // untouched. `anchor_*` counts verbatim fact tokens (codes, versions,
-            // quantities) in the turn versus those the digest still says — the
-            // density claim becomes a division instead of a belief.
-            //
-            // Keyed by (session_id, turn_index) like turn_digests, deliberately
-            // WITHOUT model: cloud models must share one history, so a model name
-            // may never segment the record. `model` stays provenance for cost.
-            // No foreign key: this is derived, rebuildable, and must not block or
-            // cascade with digest repair.
-            try transaction {
-                try rawExec("""
-                CREATE TABLE IF NOT EXISTS turn_memory(
-                    session_id TEXT NOT NULL,
-                    turn_index INTEGER NOT NULL,
-                    raw_chars INTEGER NOT NULL,
-                    digest_chars INTEGER NOT NULL,
-                    anchor_total INTEGER NOT NULL,
-                    anchor_kept INTEGER NOT NULL,
-                    lane TEXT,
-                    model TEXT,
-                    updated_at TEXT NOT NULL,
-                    PRIMARY KEY(session_id, turn_index)
-                );
-                """)
-                try recordMigrationRow(65, "vericarry-turn-memory-v65")
-            }
-        }
-
-        if try schemaVersion() < 66 {
-            // A judgement is a base plus increments, not a new full text each time.
-            //
-            // `project_notes` already keeps every version, but a version that
-            // restates the whole judgement makes the "increment" unknowable: the
-            // store then holds N copies and no way to say what changed between
-            // them. `append=1` marks a row whose claim is ONLY the increment; the
-            // row it points at through `supersedes` is the previous state, and the
-            // reader composes base + increments in order. Existing rows default to
-            // 0 and therefore keep their meaning exactly.
-            //
-            // This is a description, not a gate: a full-text rewrite still writes,
-            // it is only reported as a rewrite (increment share over one half).
-            try transaction {
-                // A replayed step (version register rolled back while the physical
-                // schema survived) must not try to add the column twice.
-                if try !columnExists("project_notes", "append") {
-                    try rawExec("""
-                    ALTER TABLE project_notes ADD COLUMN append INTEGER NOT NULL DEFAULT 0;
-                    """)
-                }
-                try recordMigrationRow(66, "vericarry-project-note-append-v66")
-            }
-        }
-
-        if try schemaVersion() < 67 {
-            // A shape belongs to the agent, not to the request. The first request
-            // from a new agent already carries sys/tools/user; every later request
-            // re-serializes the same array, so the ledger grew with the square of
-            // one session's length (2.2k rows = 96MB in four days). One row per
-            // agent, written once at first contact, is the reading.
-            //
-            // Undeclared clients fall back to their session id in the same column
-            // so they still get one shape each. Existing rows keep NULL and stay
-            // readable; NULLs are distinct in a unique index, so they do not
-            // collide with each other or with the new keys.
-            try transaction {
-                if try !columnExists("prompt_shapes", "agent_id") {
-                    try rawExec("""
-                    ALTER TABLE prompt_shapes ADD COLUMN agent_id TEXT;
-                    """)
-                }
-                try rawExec("""
-                CREATE UNIQUE INDEX IF NOT EXISTS prompt_shapes_agent
-                    ON prompt_shapes(agent_id);
-                """)
-                try recordMigrationRow(67, "vericarry-prompt-shape-agent-v67")
-            }
-        }
-
-        if try schemaVersion() < 68 {
-            // The shape reading is one `[SHAPE]` trace line per request now. The
-            // table held a second copy of the same numbers that only tests read,
-            // and the first-contact write was the probe's only reason to walk and
-            // serialize the client array.
-            try transaction {
-                try rawExec("DROP VIEW IF EXISTS prompt_shape_view;")
-                try rawExec("DROP TABLE IF EXISTS prompt_shapes;")
-                try recordMigrationRow(68, "vericarry-prompt-shape-retired-v68")
-            }
-        }
-
-        if try schemaVersion() < 69 {
-            // The element digest was a render cache of a pure function: the raw
-            // text is read from the request array, folded, and never retained.
-            // Keeping a table added a write, a delete policy, and a stale-state
-            // class without changing a single rendered byte.
-            try transaction {
-                try rawExec("DROP TABLE IF EXISTS element_digests;")
-                try recordMigrationRow(69, "vericarry-element-digest-cache-retired-v69")
-            }
-        }
+        try migrateV1ThroughV23IfNeeded()
+        try migrateV24ThroughV46IfNeeded()
+        try migrateV47ThroughV69IfNeeded()
 
         // Freed pages are not returned to the filesystem automatically, so the freelist
         // can grow large; check its size on open and VACUUM above a threshold.
@@ -3169,7 +1271,7 @@ public final class ESISDatabase {
 
     /// Backfill one stable dependency identity for every legacy indexed file.
     /// Existing path-keyed bindings and dependency entries are retained.
-    private func backfillExtSourceDepsV50() throws {
+    func backfillExtSourceDepsV50() throws {
         let stmt = try prepare("""
         SELECT root_id, relative_path, content_digest,
                COALESCE(indexed_at, CURRENT_TIMESTAMP)
