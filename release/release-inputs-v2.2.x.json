@@ -1997,6 +1997,10 @@
       "output": "VeriCarry/System/HuggingFaceBootstrapper.swift"
     },
     {
+      "path": "VeriCarry/System/LlamaCppInstaller.swift",
+      "output": "VeriCarry/System/LlamaCppInstaller.swift"
+    },
+    {
       "path": "VeriCarry/System/PlatformSockets.swift",
       "output": "VeriCarry/System/PlatformSockets.swift"
     },
