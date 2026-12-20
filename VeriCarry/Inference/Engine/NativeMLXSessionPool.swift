@@ -447,18 +447,28 @@ extension NativeMLX {
         )
     }
 
-    /// P1 session LRU (count dimension) + P2 Admission (memory dimension): when count is over limit or under swap
-    /// pressure, the least recently used sessions first have their KV released by the canonical `clear()`
-    /// (outside the lock), then their buffers are reclaimed. The memory dimension pushes the sum of warm session
-    /// KV tokens back under warmTokenBudget — parallel sessions pushing prefill into the swap ramp is a direct
-    /// multiplier for the “rebuild × timeout” loop. A swap read of nil (unknown) does not trigger the memory dimension:
-    /// unknown must not masquerade as pressure.
-    @discardableResult
-    func evictSessionsIfNeeded(keeping currentKey: String) async -> SessionEvictionReport {
-        // Only snapshots are taken inside the lock; token counting runs outside the lock. Between the snapshot
-        // and removal, the dictionary may be mutated by deleteSessionBranch (which does not go through the gate),
-        // so final removals perform identity confirmation under the lock
-        // (see the atomic removal section below).
+    /// Decision stage of session eviction: snapshot the pool, measure warm
+    /// tokens and the residency curve, and select victims along the count
+    /// (P1 LRU), swap (P2 memory budget) and residency byte dimensions. No
+    /// session is mutated here; the identity-confirmed removal happens in
+    /// `evictSessionsIfNeeded` after the pressure purge below.
+    struct SessionEvictionPlan {
+        let victims: [(key: String, session: ChatSession, tokens: Int)]
+        let warmTokens: Int
+        let warmBytes: Int
+        let ceilingBytes: Int
+        let remainingCount: Int
+        let swap: UInt64?
+        let swapPressure: Bool
+        let residencyFired: Bool
+    }
+
+    /// Pre-removal decision stage (see `SessionEvictionPlan`). Only snapshots
+    /// are taken inside the lock; token counting runs outside the lock.
+    /// Between this snapshot and removal, the dictionary may be mutated by
+    /// deleteSessionBranch (which does not go through the gate), so final
+    /// removals still perform identity confirmation under the lock.
+    func planSessionEviction(keeping currentKey: String) async -> SessionEvictionPlan {
         let snapshot: [(key: String, session: ChatSession, inFlight: Bool, protected: Bool)] = state.withLock { state in
             // Active protection: see SessionEvictionSelection.activeProtectedKey. When over limit, first evict other
             // idle sessions; soft-tolerate when there is nothing else to evict, never self-evict.
@@ -563,14 +573,92 @@ extension NativeMLX {
             }
         }
 
+        return SessionEvictionPlan(
+            victims: victims,
+            warmTokens: warmTokens,
+            warmBytes: warmBytes,
+            ceilingBytes: ceilingBytes,
+            remainingCount: lru.count,
+            swap: swap,
+            swapPressure: swapPressure,
+            residencyFired: residencyFired)
+    }
+
+    /// Outcome of the atomic removal stage: only removed entries may proceed to
+    /// clear(); skipped entries keep their KV because the snapshot went stale.
+    struct SessionEvictionRemoval {
+        let removed: [(key: String, session: ChatSession, tokens: Int)]
+        let skippedReplaced: Int
+        let skippedInFlight: Int
+        let skippedInFlightTokens: Int
+    }
+
+    /// Atomic removal: under the lock, confirm identity for each entry
+    /// (?.session === victim.session) before removing from the pool; only
+    /// successfully removed entries are allowed to proceed to the clear()
+    /// phase. Between the snapshot and removal, the dictionary may be mutated
+    /// by deleteSessionBranch — clearing without removal would leave a session
+    /// with emptied KV in the pool for reuse, and the count dimension would
+    /// repeatedly select the same victims on every request, causing
+    /// clear-thrashing. Snapshot eligibility is advisory: a request may claim
+    /// this session while token counts / residency are being planned, so the
+    /// live marker is re-checked in the same critical section as removal.
+    func removeEvictedSessions(
+        _ victims: [(key: String, session: ChatSession, tokens: Int)]
+    ) -> SessionEvictionRemoval {
+        var removed: [(key: String, session: ChatSession, tokens: Int)] = []
+        var skippedReplaced = 0
+        var skippedInFlight = 0
+        var skippedInFlightTokens = 0
+        state.withLock { state in
+            for victim in victims {
+                guard let live = state.sessions[victim.key], live.session === victim.session else {
+                    skippedReplaced += 1
+                    continue
+                }
+                guard SessionEvictionSelection.isEvictable(
+                    inFlightRequestId: live.inFlightRequestId) else {
+                    skippedInFlight += 1
+                    skippedInFlightTokens += victim.tokens
+                    continue
+                }
+                state.sessions.removeValue(forKey: victim.key)
+                removed.append(victim)
+            }
+        }
+        return SessionEvictionRemoval(
+            removed: removed,
+            skippedReplaced: skippedReplaced,
+            skippedInFlight: skippedInFlight,
+            skippedInFlightTokens: skippedInFlightTokens)
+    }
+
+    /// P1 session LRU (count dimension) + P2 Admission (memory dimension): when
+    /// count is over limit or under swap pressure, the least recently used
+    /// sessions first have their KV released by the canonical `clear()`
+    /// (outside the lock), then their buffers are reclaimed. The memory
+    /// dimension pushes the sum of warm session KV tokens back under
+    /// warmTokenBudget — parallel sessions pushing prefill into the swap ramp
+    /// is a direct multiplier for the “rebuild × timeout” loop. A swap read of
+    /// nil (unknown) does not trigger the memory dimension: unknown must not
+    /// masquerade as pressure.
+    @discardableResult
+    func evictSessionsIfNeeded(keeping currentKey: String) async -> SessionEvictionReport {
+        let plan = await planSessionEviction(keeping: currentKey)
+        let victims = plan.victims
+        let warmTokens = plan.warmTokens
+        let warmBytes = plan.warmBytes
+        let ceilingBytes = plan.ceilingBytes
+        let swap = plan.swap
+
         // Memory-pool prefixes are optional cancelled-turn accelerators, not live
         // session state. Release them as soon as measured memory pressure is
         // present, before deciding whether any live session can be evicted.
         // This keeps the two independent residency pools from competing for
         // memory while preserving ordinary no-pressure cache reuse.
         let pressureReason = SessionEvictionCacheReclaim.pressureReason(
-            swapPressure: swapPressure,
-            residencyPressure: residencyFired
+            swapPressure: plan.swapPressure,
+            residencyPressure: plan.residencyFired
         )
         if let pressureReason {
             _ = PrefixMemoryPool.shared.purge(reason: pressureReason)
@@ -578,7 +666,7 @@ extension NativeMLX {
         let purgeGlobalCache = pressureReason != nil
 
         var report = SessionEvictionReport()
-        report.warmSessions = 1 + lru.count
+        report.warmSessions = 1 + plan.remainingCount
         report.warmTokens = warmTokens
         report.warmBytes = warmBytes
         report.byteBudget = ceilingBytes
@@ -601,34 +689,11 @@ extension NativeMLX {
             return report
         }
 
-        // Atomic removal: under the lock, confirm identity for each entry (?.session === victim.session) before
-        // removing from the pool; only successfully removed entries are allowed to proceed to the clear() phase.
-        // Between the snapshot and removal, the dictionary may be mutated by deleteSessionBranch —
-        // clearing without removal would leave a session with emptied KV in the pool for reuse, and the count dimension
-        // would repeatedly select the same victims on every request, causing clear-thrashing.
-        var removed: [(key: String, session: ChatSession, tokens: Int)] = []
-        var skippedReplaced = 0
-        var skippedInFlight = 0
-        var skippedInFlightTokens = 0
-        state.withLock { state in
-            for victim in victims {
-                guard let live = state.sessions[victim.key], live.session === victim.session else {
-                    skippedReplaced += 1
-                    continue
-                }
-                // Snapshot eligibility is advisory. A request may claim this session
-                // while token counts / residency are being planned, so re-check the
-                // live marker in the same critical section as removal.
-                guard SessionEvictionSelection.isEvictable(
-                    inFlightRequestId: live.inFlightRequestId) else {
-                    skippedInFlight += 1
-                    skippedInFlightTokens += victim.tokens
-                    continue
-                }
-                state.sessions.removeValue(forKey: victim.key)
-                removed.append(victim)
-            }
-        }
+        let removal = removeEvictedSessions(victims)
+        let removed = removal.removed
+        let skippedReplaced = removal.skippedReplaced
+        let skippedInFlight = removal.skippedInFlight
+        let skippedInFlightTokens = removal.skippedInFlightTokens
         if skippedReplaced > 0 {
             traceLogger.trace(
                 "[MLX] evictSkipReplaced n=\(skippedReplaced)" +
@@ -689,7 +754,7 @@ extension NativeMLX {
                 $0 + residency.estimatedBytes(processedTokens: $1.tokens)
             }
         }
-        if residencyFired, let residency {
+        if plan.residencyFired, let residency {
             traceLogger.trace(
                 "[MLX] residencyCeiling evicted=\(removed.count)" +
                 " freedBytes=\(report.evictedBytes)" +
