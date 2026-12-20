@@ -1,7 +1,7 @@
 # VeriCarry 代码骨架入口（CODE_MAP）
 
-**快照**：`main` @ `3c534104`，2026-12-20 现树。
-**范围**：产品源码 309 个 Swift 文件 / 110,790 行（排除测试、`tools/` 与 `Package.swift`）。
+**快照**：`main` @ `4ea850cb`，2026-12-20 现树。
+**范围**：产品源码 312 个 Swift 文件 / 110,817 行（排除测试、`tools/` 与 `Package.swift`）。
 **用法**：先读本页建立模块与入口地图，再按任务进入 [逐文件字典](FILES.md)。
 **边界**：本页是导航，不替代源码与测试；行为以当前源码为准。
 **移植**：Windows / Linux 的目标与缺口见 [PORTABILITY.md](PORTABILITY.md)。
@@ -10,7 +10,7 @@
 
 | 模块 | 文件 | 行数 | 角色 |
 |---|---:|---:|---|
-| VeriCarryRuntimeContract | 65 | 30,466 | ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`） |
+| VeriCarryRuntimeContract | 68 | 30,493 | ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`） |
 | VeriCarry2Experimental | 17 | 2,704 | MLX 载体（执行状态、分段引擎、内存前缀身份） |
 | ExternalBrain | 2 | 278 | 网关后的可选外部网页来源 |
 | VeriCarryCollection | 26 | 8,759 | 会话采集与独立导出 target |
@@ -36,7 +36,7 @@
 | VeriCarry/Model | 11 | 3,502 | 模型身份、目录发现、配置与类型 |
 | VeriCarry/Lifecycle | 2 | 1,276 | 运行时生命周期 |
 | VeriCarry/Observability | 3 | 484 | 运行状态与 trace |
-| **合计** | **309** | **110,790** | |
+| **合计** | **312** | **110,817** | |
 
 ## 2. 模块依赖
 
@@ -76,7 +76,7 @@ ES/IS 核心文件公共前缀：`Packages/VeriCarryRuntime/Sources/VeriCarryRun
 | HTTP | `VeriCarry/Protocol/Transport/HTTPServer.swift`（2,082，连接上下文 `HTTPServerConnectionContext.swift` 571 / LOCALB 授权 `HTTPServerLOCBAuthorization.swift` 359 / SSE `HTTPServerSSE.swift` 224 / 解析 `HTTPServerParsing.swift` 426 / 参数提取 `HTTPServerParamExtract.swift` 285 / 响应助手 `HTTPServerResponseHelpers.swift` 261） | `Wire/HTTPServerTools.swift`（267，子件 350 / 467 / 320 / 561 / 206 / 296）/ `HTTPServerChat.swift`（204，子件 1,170 / 945 / 736 / 1,089）/ `HTTPServerCompletions.swift`（792）/ `HTTPServerResponses.swift`（191，流式 1,015 / 非流式 607）/ `HTTPServerMgmt.swift`（442，子件 646 / 146 / 347 / 148 / 195） |
 | off-Apple 宿主 | `Packages/VeriCarryServerEntry/Sources/VeriCarryServerEntry/VeriCarryServerMain.swift`（135） | `VeriCarry/Headless/PortableHost.swift`（469）→ `PortableLocalEngine.swift`（72）/ `SocketTransport.swift`（281）/ `PlatformTLS.swift`（435） |
 | 无头中继 | `Packages/VeriCarryHeadless/Sources/VeriCarryHeadless/HeadlessRunner.swift`（20） | `LoopbackHTTPServer.swift`（188）→ `OpenAIRelay.swift`（131） |
-| ES/IS 启动 | `Bootstrap.swift`（205） | `ESISDatabase.swift`（3,304）＋ `ESISDatabaseAnswerReuse.swift`（1,140）＋ `ESISDatabaseCarrier.swift`（238）＋ `ESISDatabaseChatSession.swift`（351）＋ `ESISDatabaseCoreHelpers.swift`（259）＋ `ESISDatabaseDemandSettle.swift`（255）＋ `ESISDatabaseDependencies.swift`（1,143）＋ `ESISDatabaseExternalFiles.swift`（288）＋ `ESISDatabaseFailureAudit.swift`（506）＋ `ESISDatabaseGraphAuthority.swift`（364）＋ `ESISDatabaseLegacyGraph.swift`（234）＋ `ESISDatabaseManagedCont.swift`（328）＋ `ESISDatabaseRoomCloseout.swift`（602）＋ `ESISDatabaseRoots.swift`（277）＋ `ESISDatabaseSettleConsume.swift`（386）＋ `ESISDatabaseSettleSummary.swift`（560）＋ `ESISDatabaseSettleWrite.swift`（645）＋ `ESISDatabaseSourceIdentity.swift`（388）＋ `ESISDatabaseSourceTimeBackfill.swift`（313）＋ `ESISDatabaseSpaceAssignment.swift`（611）＋ `ESISDatabaseSpaces.swift`（323）＋ `ESISChatTurns.swift`（452）＋ `ESISTurnDigests.swift`（937）＋ `ESISExternalTurns.swift`（917）＋ `ESISMcpTurnLedger.swift`（466）＋ `ESISProjectNotes.swift`（1,240）＋ `ESISRenderingSnapshots.swift`（102）＋ `ESISRootContentSettlement.swift`（679）＋ `ESISDemandRetrieval.swift`（810）＋ `ESISRootSourceAccess.swift`（692） |
+| ES/IS 启动 | `Bootstrap.swift`（205） | `ESISDatabase.swift`（1,406）＋ `ESISDatabaseMigrationsV1ThroughV23.swift`（369）＋ `ESISDatabaseMigrationsV24ThroughV46.swift`（706）＋ `ESISDatabaseMigrationsV47ThroughV69.swift`（850）＋ `ESISDatabaseAnswerReuse.swift`（1,140）＋ `ESISDatabaseCarrier.swift`（238）＋ `ESISDatabaseChatSession.swift`（351）＋ `ESISDatabaseCoreHelpers.swift`（259）＋ `ESISDatabaseDemandSettle.swift`（255）＋ `ESISDatabaseDependencies.swift`（1,143）＋ `ESISDatabaseExternalFiles.swift`（288）＋ `ESISDatabaseFailureAudit.swift`（506）＋ `ESISDatabaseGraphAuthority.swift`（364）＋ `ESISDatabaseLegacyGraph.swift`（234）＋ `ESISDatabaseManagedCont.swift`（328）＋ `ESISDatabaseRoomCloseout.swift`（602）＋ `ESISDatabaseRoots.swift`（277）＋ `ESISDatabaseSettleConsume.swift`（386）＋ `ESISDatabaseSettleSummary.swift`（560）＋ `ESISDatabaseSettleWrite.swift`（645）＋ `ESISDatabaseSourceIdentity.swift`（388）＋ `ESISDatabaseSourceTimeBackfill.swift`（313）＋ `ESISDatabaseSpaceAssignment.swift`（611）＋ `ESISDatabaseSpaces.swift`（323）＋ `ESISChatTurns.swift`（452）＋ `ESISTurnDigests.swift`（937）＋ `ESISExternalTurns.swift`（917）＋ `ESISMcpTurnLedger.swift`（466）＋ `ESISProjectNotes.swift`（1,240）＋ `ESISRenderingSnapshots.swift`（102）＋ `ESISRootContentSettlement.swift`（679）＋ `ESISDemandRetrieval.swift`（810）＋ `ESISRootSourceAccess.swift`（692） |
 | 结算 / 消费 | `SettleConsume.swift`（483） | `DeclarativeResult.swift`（770）/ `SnapshotContract.swift`（920）/ `ManagedCont.swift`（576）/ `ISAdmission.swift`（259） |
 | 检索 | `InfoLoop.swift`（1,726，文本匹配已拆到 `InfoLoopTextMatcher.swift`） | `ESISDemandRetrieval.swift`（810）/ `ESISRootContentSettlement.swift`（679）/ `ESISRootSourceAccess.swift`（692）/ `SegmentationTables.swift`（45） |
 | 摘要前缀替换 / 压实 | `VeriCarry/Protocol/Context/DigestPrefixCompaction.swift`（334） | `ISContextLedger.swift`（314，内存摘要链＋进程内冻结渲染块）/ `HTTPServerDigestRendering.swift`（1,089，替换门）/ `VeriCarry/App/TurnDigestScheduler.swift`（1,431，话题队列 `TurnDigestTopicQueue.swift` 113） |
@@ -111,6 +111,6 @@ ES/IS 核心文件公共前缀：`Packages/VeriCarryRuntime/Sources/VeriCarryRun
 
 ## 6. 更新
 
-本页与 [逐文件字典](FILES.md) 随 `main` @ `3c534104`（2026-12-20）现树重算（309 文件 / 110,790 行；`finalizeCompletedGeneration` 的停因判定表与完成 trace 行搬入纯逻辑子件 `NativeMLXCompletion.swift`，行为与行格式不变；Digest 替换门补上 `ledger_gap` / `l3_source_budget` 两条 fail-open reason 的 HTTP 测试并去掉一处不可达三元）。
+本页与 [逐文件字典](FILES.md) 随 `main` @ `4ea850cb`（2026-12-20）现树重算（312 文件 / 110,817 行；`ESISDatabase.runMigrations` 的 v1–v69 gate 逐字搬到 `ESISDatabaseMigrationsV1ThroughV23` / `V24ThroughV46` / `V47ThroughV69` 三个扩展文件，SQL、顺序、每版本独立事务与版本号不变，锁与 freelist/VACUUM/迁移头校验仍留在 `runMigrations`；跨文件只把迁移常量和 v50 回填助手从 `private` 放宽到 `internal`）。
 计数口径：`git ls-files` 中 `VeriCarry/` 与 `Packages/*/Sources/` 下的产品 Swift 文件，排除 `*Tests*`、`tools/` 与所有 `Package.swift`；
 行数按 `wc -l`；`VeriCarryTests/` 不计入。代码变动后同步重算模块计数并重新生成 FILES.md，不要只改单条数字。
