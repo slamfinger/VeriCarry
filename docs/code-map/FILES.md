@@ -2,14 +2,14 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `04db23ad`（2026-12-20 现树）。
+**快照**：`main` @ `6c0322df`（2026-12-20 现树）。
 
-**口径**：产品源码 318 个 Swift 文件 / 110,989 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 319 个 Swift 文件 / 111,003 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
 
-## VeriCarryRuntimeContract（74 文件 / 30,665 行）— ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`）
+## VeriCarryRuntimeContract（75 文件 / 30,679 行）— ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`）
 
 - **AsyncLock.swift**（52）— 异步锁：FIFO 交接，允许跨 await 持有。
 - **Bootstrap.swift**（205）— 启动预检：fail-closed 报告＋launchedAt 贯通。
@@ -56,13 +56,14 @@
 - **ExecStateContract.swift**（72）— 执行状态后端契约。
 - **ISAdmission.swift**（259）— IS 准入（读端）：缺记录与空值才硬拒；freshness / payload 漂移以 `SettlementRiskNotice` 附着返回，不再走 Refusal（#529）。
 - **ISContextLedger.swift**（314）— IS 上下文台账：冻结渲染块 LRU（仅进程内存）＋已结算摘要内存链（FIFO 64，喂推理不走 IS 读）。
-- **InfoLoop.swift**（1,144）— 产品侧闭环：ES 定 demand → IS 对已结算索引与 chat store 解析 → 结算绑定 → 执行状态记账；检索按 digest 验证，不新增第二条校验路径。被后续评估取代的 demand 在依据回来、且存储结果复核一致时复位为 RESOLVED。文件来源扫描在 `InfoLoopFileScanner.swift`，索引来源扫描在 `InfoLoopIndexedSourceScanner.swift`，会话来源扫描在 `InfoLoopChatScanner.swift`，轮摘要扫描在 `InfoLoopTurnScanner.swift`，一次解析状态与排序规则在 `InfoLoopResolutionContext.swift`，提交路径在 `InfoLoopResolutionCommit.swift`，文本匹配/评分在 `InfoLoopTextMatcher.swift`。
+- **InfoLoop.swift**（1,105）— 产品侧闭环：ES 定 demand → IS 对已结算索引与 chat store 解析 → 结算绑定 → 执行状态记账；检索按 digest 验证，不新增第二条校验路径。被后续评估取代的 demand 在依据回来、且存储结果复核一致时复位为 RESOLVED。文件来源扫描在 `InfoLoopFileScanner.swift`，索引来源扫描在 `InfoLoopIndexedSourceScanner.swift`，会话来源扫描在 `InfoLoopChatScanner.swift`，轮摘要扫描在 `InfoLoopTurnScanner.swift`，结算摘要扫描在 `InfoLoopSettlementScanner.swift`，一次解析状态与排序规则在 `InfoLoopResolutionContext.swift`，提交路径在 `InfoLoopResolutionCommit.swift`，文本匹配/评分在 `InfoLoopTextMatcher.swift`。
 - **InfoLoopFileScanner.swift**（83）— 物理文件来源 scanner：按完整关键词集合构建 source-item 身份，逐文件读取、hash 折叠 file inputs、记录 unavailable/changed 来源，生成已评分 item 与 `SourceItemScopeObservation`。
 - **InfoLoopChatScanner.swift**（86）— 会话来源 scanner：按 watermark 哈希 chat scope 行＋候选消息体字节扫描（echo 排除、digest 不一致抛 `sourceChangedWhileBeingRead`）并评分。
 - **InfoLoopIndexedSourceScanner.swift**（120）— 索引来源 scanner：`projectNotesMatchingAny` 判定（含上下文窗口与兜底行）＋ identity 范围内的已结算索引对象行；按命中行评分并收集候选。
 - **InfoLoopResolutionCommit.swift**（275）— `resolveOnce` post-ranking 提交：demand basis JSON、缓存校验、payload 编码、source bindings、cited settlement 边、单事务 `recordInformationRetrieval` 及冲突/越级重读缓存与复位分支。
 - **InfoLoopResolutionContext.swift**（119）— `resolveOnce` 单次求值状态：`scored` 有界 top-K、五路 `StreamingSHA256` 输入流、来源列表、计数、phase 计时，以及 `outranks` / `appendScored` / `sortScored` 规则。
 - **InfoLoopTurnScanner.swift**（71）— 轮摘要 scanner：关键词命中轮摘要评分＋轮次追问（newest-first、limit）structural 轮项；共享 identity 集合，写入 `turnInputs`。
+- **InfoLoopSettlementScanner.swift**（53）— 结算摘要 scanner：provenance mismatch 快照＋可引用 settlement summary 遍历（summary SHA 记录、命中计数、judged 评分）。
 - **InfoLoopTextMatcher.swift**（396）— 检索纯文本算法：查询词、ASCII 折叠、最早命中扫描、命中行与引用片段、关键词打分（权重/阈值/命中顺序不变）。
 - **LibC.swift**（311）— 唯一的平台 C 库门：`open` / `openat` / `close` / `read` / `pread` / `lseek` / `stat` / `lstat` / `fstat` / `realpath` / `dup` 包装＋errno 分类＋`FileStat` 时间戳的 Darwin/Glibc/Windows 分支。
 - **ManagedCont.swift**（576）— 受管续接：pinAnchor 依赖闭包校验（TOCTOU 收口）＋sourceDependencies 声明。
