@@ -929,6 +929,10 @@
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISDatabaseG2Tests.swift"
     },
     {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISDatabaseTestSupport.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISDatabaseTestSupport.swift"
+    },
+    {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISDatabaseTests.swift",
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISDatabaseTests.swift"
     },

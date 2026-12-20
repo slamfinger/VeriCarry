@@ -6,67 +6,9 @@ import XCTest
 /// ES → IS → ES seam: a demand resolves against a physical index that does not
 /// copy entity bytes plus stored chat, the resolution is settled and reusable,
 /// and the advancing settlement depends on the retrieval it consumed.
-final class InformationLoopTests: XCTestCase {
+final class InformationLoopTests: ESISDatabaseTestCase {
 
-    private func tempURL(_ name: String) -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent("vericarry-loop-\(UUID().uuidString)-\(name).sqlite3")
-    }
-
-    private func cleanup(_ url: URL) {
-        let fm = FileManager.default
-        for suffix in ["", "-wal", "-shm"] {
-            try? fm.removeItem(at: URL(fileURLWithPath: url.path + suffix))
-        }
-    }
-
-    private func makeWorkRoot() throws -> URL {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("vericarry-loop-work-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        return root.resolvingSymlinksInPath()
-    }
-
-    private func write(_ text: String, to root: URL, name: String) throws {
-        try Data(text.utf8).write(to: root.appendingPathComponent(name))
-    }
-
-    private func open(_ name: String) throws -> (URL, ESISDatabase) {
-        let url = tempURL(name)
-        let db = try ESISDatabase(url: url)
-        try db.runMigrations()
-        return (url, db)
-    }
-
-    private func rawText(_ url: URL, _ sql: String) throws -> String {
-        var handle: OpaquePointer?
-        guard sqlite3_open(url.path, &handle) == SQLITE_OK else {
-            throw ESISDatabase.DatabaseError.cannotOpen(url.path)
-        }
-        defer { sqlite3_close(handle) }
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(handle, sql, -1, &stmt, nil) == SQLITE_OK else {
-            throw ESISDatabase.DatabaseError.sql(sql)
-        }
-        defer { sqlite3_finalize(stmt) }
-        guard sqlite3_step(stmt) == SQLITE_ROW else { return "" }
-        return sqlite3_column_text(stmt, 0).map { String(cString: $0) } ?? ""
-    }
-
-    private func rawExec(_ url: URL, _ sql: String) throws {
-        var handle: OpaquePointer?
-        guard sqlite3_open(url.path, &handle) == SQLITE_OK else {
-            sqlite3_close(handle)
-            throw ESISDatabase.DatabaseError.cannotOpen(url.path)
-        }
-        defer { sqlite3_close(handle) }
-        var message: UnsafeMutablePointer<CChar>?
-        guard sqlite3_exec(handle, sql, nil, nil, &message) == SQLITE_OK else {
-            let detail = message.map { String(cString: $0) } ?? "unknown"
-            sqlite3_free(message)
-            throw ESISDatabase.DatabaseError.sql(detail)
-        }
-    }
+    override var tempDatabasePrefix: String { "loop" }
 
     // MARK: - Index without entity copies
 
