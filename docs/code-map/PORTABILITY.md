@@ -1,6 +1,6 @@
 # 移植地图：Windows / Linux
 
-**快照**：2026-12-19 现树（`main` @ `db176d0b`）。
+**快照**：2026-12-21 现树（`main` @ `d308a545`）；文件 / 行数计数与 [code-map/README.md](README.md) 同一快照。
 **用途**：回答"要在 Windows 或 Linux 上跑 VeriCarry，得动哪里"。本页只写现状与缺口，不写计划。
 
 ## 1. 判定口径
@@ -17,20 +17,23 @@
 `x86_64-unknown-windows-msvc` / `x86_64-unknown-linux-gnu`）。它按 target 逐个
 `swift test --filter`，只有被选中的 target 才会被编译和执行；根包里没有的东西不在它的覆盖内。
 最近记录：`VeriCarryHTTPServer`（完整 Wire 层）已在 windows-latest 与 ubuntu-24.04 车道真实编译，
-并通过 `VeriCarryHTTPServerTests` 端到端（models / chat completion / 本地引擎 / 上游路由）。最近一次为
-run 50341327328（head `35974db2`，2026-12-19）：windows-latest 与 ubuntu-24.04 均 success
+并通过 `VeriCarryHTTPServerTests` 端到端（models / chat completion / 本地引擎 / 上游路由）。最近一次为 run 50656590420
+（head `d308a545`，2026-12-21）：windows-latest 与 ubuntu-24.04 均 success（同一次运行里
+`VeriCarryCore cross-platform tests` 两条、`Transcript collection package` 三条全部 success）。
+再上一次为 run 50341327328（head `35974db2`，2026-12-19）：windows-latest 与 ubuntu-24.04 均 success
 （Portable server tests：42 / 41 例，1 skipped，0 failures）。
 
 同两条车道还链接**可执行体**并实跑它：`swift build --product vericarry-server` 之后由
 `tools/portable_host_smoke.sh` 启动进程、经 socket 后端读 `/v1/models` 后杀掉（#538）。这条检查
 不接触任何上游（`/v1/models` 只读已声明的上游表），所以它证明的是"这个平台能链接、能起监听、
-能应答"，而不是某个模型能推理。run 50341327328：windows-latest 与 ubuntu-24.04 均 PASS。
+能应答"，而不是某个模型能推理。run 50341327328：windows-latest 与 ubuntu-24.04 均 PASS；
+run 50656590420（2026-12-21）两条车道同一条检查仍 PASS。
 
 ## 2. 模块现状
 
 | 模块 | 文件 | 行 | 判定 | 卡在哪 |
 |---|---:|---:|---|---|
-| VeriCarryRuntimeContract | 57 | 30,385 | **核心可移植** | libc 经 `LibC.swift` / `WindowsFileSystem.swift`；macOS 全量测试通过，Windows/Linux 由 CI 验证 |
+| VeriCarryRuntimeContract | 75 | 30,751 | **核心可移植** | libc 经 `LibC.swift` / `WindowsFileSystem.swift`；macOS 全量测试通过，Windows/Linux 由 CI 验证 |
 | ExternalBrain | 2 | 278 | **可移植** | 无；8 例在两条车道原生执行 |
 | VeriCarryHeadless | 4 | 400 | **可移植** | 独立 loopback HTTP / OpenAI 兼容网关；raw socket 无第三方依赖；6 例在两条车道原生执行 |
 | ProcessRunner | 1 | — | **可移植** | 子进程 `PATH` 分隔符与键名大小写按平台处理；已纳入根包测试 |
@@ -43,17 +46,17 @@ run 50341327328（head `35974db2`，2026-12-19）：windows-latest 与 ubuntu-24
 | Inference / Policy 工具治理 | 1 | 441 | **可移植** | `ToolGovernance.swift` 只依赖 Foundation，已随 `VeriCarryInferenceHost` 编译；其余 4 个策略文件的卡点见 §5 |
 | VeriCarryCollection | 26 | 8,759 | **可移植** | `PlatformFile.swift` 是唯一文件门：POSIX 走 `openat` / `O_NOFOLLOW` / `flock`，Windows 走 `CreateFileW` / `LockFileEx` / `MoveFileExW`；`collection-package` 三行车道各真跑 227 例 |
 | LOCALBCore | 12 | 6,447 | **可移植** | 非 Apple 由 `LOCALBFileHost` 提供：POSIX 用 `flock` / `openat`，Windows 用 `LockFileEx` / `OPEN_REPARSE_POINT`；记录签名密钥与传输身份是托管根下的私有文件。三行车道各自跑测试（§4 第 3 项）|
-| Protocol / Context | 7 | 1,796 | 近可移植 | `IRAdapters` 用 swift-crypto 的 `Crypto`（可移植） |
+| Protocol / Context | 7 | 1,771 | 近可移植 | `IRAdapters` 用 swift-crypto 的 `Crypto`（可移植） |
 | Protocol / Continuation | 9 | 1,583 | 近可移植 | handler 与值类型多为 Foundation；`ContinuationSettlementAdapter` 留在 Apple 侧 |
-| Protocol / Transport | 11 | 5,419 | **已随 `VeriCarryHTTPServer` 在两条车道编译** | `Network` 只在 `NetworkTransport.swift`（`#if canImport(Network)`）；`start()` 对 `NetworkTransport.SecurityMode` / `Failure` 的引用都在守卫内，非 Apple 平台走 `.socket`；socket 模式的 TLS 在 Linux 由系统 OpenSSL、在 Windows 由系统 SChannel 进程内终止 |
-| Protocol / Wire | 43 | 16,526 | **已随 `VeriCarryHTTPServer` 在两条车道编译并跑端到端** | `HTTPServerTests`（models / chat completion / 本地引擎 / 上游路由）在 windows-latest 与 ubuntu-24.04 原生执行；Chat/Responses 已按入口、流式、非流式与纯规则拆分；管理路由已按读写/模型/结算/分支分组（LOCALB 门仍在中央 `route()`） |
+| Protocol / Transport | 9 | 4,691 | **已随 `VeriCarryHTTPServer` 在两条车道编译** | 上表 3 个 socket 切片之外的部分（3 + 9 = 12 文件 / 5,466 行）；`Network` 只在 `NetworkTransport.swift`（`#if canImport(Network)`）；`start()` 对 `NetworkTransport.SecurityMode` / `Failure` 的引用都在守卫内，非 Apple 平台走 `.socket`；socket 模式的 TLS 在 Linux 由系统 OpenSSL、在 Windows 由系统 SChannel 进程内终止 |
+| Protocol / Wire | 44 | 16,979 | **已随 `VeriCarryHTTPServer` 在两条车道编译并跑端到端** | `HTTPServerTests`（models / chat completion / 本地引擎 / 上游路由）在 windows-latest 与 ubuntu-24.04 原生执行；Chat/Responses 已按入口、流式、非流式与纯规则拆分；管理路由已按读写/模型/结算/分支分组（LOCALB 门仍在中央 `route()`） |
 | Inference / Policy | 9 | 2,855 | **宿主接缝与治理已在两条车道编译** | `RuntimeHost` / `ToolGovernance` / `LifecycleGates` / `RequestBudget` 随 `VeriCarryInferenceHost` 与 `VeriCarryHTTPServer` 编译；桌面 `ManagedGGUFRuntime` / `ExecutionPolicy` / `ExecutionLineage` 仍在 Apple 侧（见 §5） |
-| Inference / Memory · Engine | 18 | 6,811 | 不可移植 | MLX / llama.cpp 载体 |
+| Inference / Memory · Engine | 24 | 7,594 | 不可移植 | MLX / llama.cpp 载体（Memory 3 / 486，Engine 21 / 7,108） |
 | Inference / Host · Observe | 4 | 1,065 | 部分 | 依赖引擎快照类型 |
-| App | 17 | 7,569 | macOS 桌面壳（不可移植） | AppKit / SwiftUI / SystemConfiguration；off-Apple 壳是 `VeriCarryTray` |
+| App | 21 | 7,589 | macOS 桌面壳（不可移植） | AppKit / SwiftUI / SystemConfiguration；off-Apple 壳是 `VeriCarryTray` |
 | VeriCarryTray | 18 | 5,085 | **已进跨平台 target** | 托盘 + 设置窗口：Windows Win32 托盘/设置窗、Linux StatusNotifierItem/GTK 设置窗；随 cross-platform 车道编译，并在 Parallels Win11 / Ubuntu 24.04 实跑 |
 | VeriCarryServerEntry · Headless | 8 | 2,023 | **已进跨平台 target** | `vericarry-server` CLI（引擎/模型安装、采集、凭据、便携宿主）；`EngineInstaller` / `ModelInstaller` / `PortableCollection` 在 `VeriCarry/Headless` |
-| System | 12 | 4,652 | 部分 | `EngineOrphanSweep` / 进程三件套已跨平台化；`EnvManager` 仍是 launchctl / brew 路径 |
+| System | 19 | 4,935 | 部分 | `EngineOrphanSweep` / 进程三件套已跨平台化；`EnvManager` 仍是 launchctl / brew 路径 |
 
 Inference / Policy 的现状（2026-12-13 复核）：
 
@@ -261,7 +264,9 @@ Windows 走 `CreateToolhelp32Snapshot`（映像名 + 父 PID）。判定不变�
    `llama-server` 本身只有 30 KB / 10 KB 的原因。**临时目录（`VERICARRY_HOME`）里的实跑证据**：
    ubuntu-24.04 与本机 macOS 均为 `bin/llama-server`，windows-latest 为 `bin/llama-server.exe`，
    三条车道 run 49148186945；2026-12-19 run 50341327328 两条车道复核仍为 `bin/llama-server`
-   （30,840 bytes）与 `bin/llama-server.exe`（10,240 bytes）。macOS 不走这条路：它按钉住的源码自建。
+   （30,840 bytes）与 `bin/llama-server.exe`（10,240 bytes）。macOS 不走这条路：它按上游最新源码自建
+   （`LlamaCppInstaller`，默认跟随上游 HEAD；也可按引擎身份账本记录的 commit 做精确重建，见 2026-12-21 的
+   `RELEASE_NOTES_v2.2.8.md`）。
 
    引擎装好之后**真跑一次推理**也已进车道：`tools/portable_local_inference_smoke.sh` 用安装好的
    引擎加一份钉住摘要的 88 MB SmolLM2-135M Q2_K（`741ad12b…14fb9`），`VERICARRY_HOME` 指向全新临时目录

@@ -30,8 +30,8 @@
 | 路径 | 调用方式 | 身份与 ES/IS 归属 |
 | --- | --- | --- |
 | 1. 本机 Agent 使用本地模型 | 本机推理 Runtime 原生直连 ES/IS，不经过 HTTP/MCP | 固定 `owner` |
-| 2. 本机 Agent 使用内置 API/MCP | VeriCarry Agent API → MCP；Qoder、Codex、ZCode 等本机 MCP Client 也属于此类 | 固定 `owner`，本机 Agent 共用同一身份空间 |
-| 3. LAN 外部 Client | 通过 VeriCarry API 或 MCP，经服务端认证接入 | 注册凭证映射为稳定 `client_id`，不同 Client 的 ES/IS 隔离 |
+| 2. 本机 Agent 使用内置 API | VeriCarry Agent API；Qoder、Codex、ZCode 等本机客户端都走 `/v1/*` 受管入口（MCP 列自 2026-12-12 起为历史，见页首） | 固定 `owner`，本机 Agent 共用同一身份空间 |
+| 3. LAN 外部 Client | 通过 VeriCarry API（`/v1/*` 与 `/v1/vericarry/*`），经服务端认证接入 | 注册凭证映射为稳定 `client_id`，不同 Client 的 ES/IS 隔离 |
 
 统一的是身份和接入管理，不是执行通道。路径 1 保留 Runtime 原生执行；路径 2 的 loopback API/MCP 固定使用 `owner`；路径 3 由 HTTP ingress 解析统一 Bearer，API 与 MCP 共用同一个 `client_id`。身份不由模型供应商、`clientInfo`、provider、session ID 或 JSON-RPC `_meta` 决定。
 
@@ -50,6 +50,8 @@
 | `POST /v1/responses` | 受管 | 同上；另有显式消费（`settlement_consumption`，非流式 opt-in）与受管续跑字段 |
 | `POST /v1/completions`、`/completions` | **声明的兼容旁路** | 不做 ES 前置、不做 IS 复用、不写结算；wire 上始终带 `vericarry: {"managed": false, "reason": "legacy_text_completions"}` |
 | `GET /v1/models`、`GET /v1/models/<id>` | 只读 | 列模型；列表响应顶层带 `vericarry` 自举声明（§2.1.1） |
+
+**2026-12-21 复核补充**：`POST /v1/messages`（Anthropic Messages surface）现在也是受管入口——`HTTPServerAnthropic.swift` 用同一组 IR 适配器读请求，Cloud profile 声明 `anthropic` wire 时原样转发，本地模型用同一词汇作答（旧文「不支持 Anthropic 原生 wire」已过时，见 §4 表）。Agent 直接读写 IS/ES 的 HTTP 面是 `/v1/vericarry/*`：`search`、`is/object`、`is/status`、`es/consume`、`chats/rounds`、`es/settle`、`roots`、`notes`、`brief` 等；`/mcp` 自 2026-12-12 起固定返回 `410 mcp_retired`。
 
 `/v1/completions` 的旁路是声明行为而非遗漏：它的 prompt 是续写文本，不是信息需求。
 把 `managed=false` 写进响应体，使这个边界可从外部核验。
@@ -453,7 +455,7 @@ vericarry_es_fail(state_id, detail, [phase, evidence, model_calls, settlements_w
 | --- | --- |
 | Agent 进程内直接加载模型 | 不支持接管（见 §1） |
 | OpenAI-compatible Cloud API provider 作为**受管上游** | 支持（2026-11-28 双后端路由）；非 OpenAI-compatible provider 仍不支持 |
-| Anthropic 原生 wire（非 OpenAI-compatible） | 不支持；这类 Agent 走方式 B |
+| Anthropic 原生 wire（`POST /v1/messages`） | 支持（2026-12-21 复核：`HTTPServerAnthropic.swift` 受管入口；Cloud profile 的 `anthropic` wire 见 §4.2） |
 | MCP 工具粒度鉴权 | 未做 per-tool scopes。本机 loopback 共用 owner；LAN Client 的 API/MCP 共用 HTTP Authorization Bearer digest 命名空间 |
 | MCP 身份自证 | 远程 bearer 只标识可撤销的客户端命名空间，不证明自然人或 Agent 软件身份；`model` / `tokenizer` 仍由调用方自报 |
 | 跨模型复用（语义值） | 允许。IS 准入不比较消费者身份（`ISAdmission.admit` 保留签名但不使用 `consumer`，2026-11-12 裁定，见 [`docs/decisions/TRUST_BOUNDARY_SINGLE_USER_VS_MULTI_USER_20261112.md`](decisions/TRUST_BOUNDARY_SINGLE_USER_VS_MULTI_USER_20261112.md)）；真实引擎 A→B 换模型的读数未取 |
@@ -476,7 +478,7 @@ vericarry_es_fail(state_id, detail, [phase, evidence, model_calls, settlements_w
 
 本地与 Cloud API 是同一 IS 中的平等语义推理参与者：两者使用同一认证 Client 命名空间、需求检索、Brief、来源校验、结算与 Digest 路径。平等指 IS 参与资格与结算语义一致，不表示 KV 表示相同；Cloud API 不获得本地 KV、分支或 ES 快照续接权限。
 
-`/mcp` 保留为旧 MCP Agent 的兼容入口，供仍在 VeriCarry 外部自行调用模型、并显式提交外部结果的旧工作流使用。它不是本地模型或 Cloud API 模型接入 IS 的前置条件。常规受管 Agent 不需要 `initialize`、`tools/list`、`tools/call`，也不需要自行执行 `begin → infer → settle`。
+（2026-12-12 起 `/mcp` 已由 owner 裁定关闭，固定 `410 mcp_retired`；本段其余内容保留为 2026-11-28 的历史说明。）`/mcp` 当时保留为旧 MCP Agent 的兼容入口，供仍在 VeriCarry 外部自行调用模型、并显式提交外部结果的旧工作流使用。它不是本地模型或 Cloud API 模型接入 IS 的前置条件。常规受管 Agent 不需要 `initialize`、`tools/list`、`tools/call`，也不需要自行执行 `begin → infer → settle`。
 
 该边界不把手工项目治理操作（例如显式 Topic 变更、项目判断修订或历史消息更正）伪装成普通问答副作用；这些仍是独立的显式写入行为。后续若要完全移除 MCP 对这些兼容操作的依赖，应为它们设计各自的原生资源接口，而不是把全部工具塞进一个通用的 HTTP `operation` RPC。
 
@@ -508,10 +510,8 @@ curl -s $BASE/v1/chat/completions -H 'content-type: application/json' -d '{
 curl -s $BASE/v1/completions -H 'content-type: application/json' -d '{
   "model":"local","prompt":"VeriCarry is"}' | jq '.vericarry'
 
-# C. MCP 握手与结算读回（信息空间宿主即可满足，无需本地模型）
-curl -s $BASE/mcp -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call",
-       "params":{"name":"vericarry_is_status","arguments":{}}}' | jq '.result'
+# C. 信息空间状态读回（信息空间宿主即可满足，无需本地模型；/mcp 已退役，固定 410）
+curl -s $BASE/v1/vericarry/is/status | jq '{schema_match, corrupt_objects, dangling_references}'
 
 # D. 自举发现（旧客户端忽略 vericarry；新客户端读它）
 curl -s $BASE/v1/models | jq '.vericarry'
