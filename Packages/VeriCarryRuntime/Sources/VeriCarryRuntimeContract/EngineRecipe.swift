@@ -131,9 +131,11 @@ public struct EngineRecipe: Codable, Equatable, Sendable {
         ]
     }
 
-    /// A full 40-hex commit SHA is an exact revision that can be rebuilt byte for
-    /// byte. Tags and branch names are rejected: "Rebuild Exact Revision" must
-    /// land on the recorded commit, not on whatever a moving ref says.
+    /// A full 40-hex commit SHA is an exact revision that can be rebuilt from
+    /// the exact recorded source revision. (Source identity is not a claim of
+    /// byte-identical binaries: compiler, SDK and build flags also shape the
+    /// artifact.) Tags and branch names are rejected: "Rebuild Exact Revision"
+    /// must land on the recorded commit, not on whatever a moving ref says.
     public static func isExactRevision(_ revision: String?) -> Bool {
         guard let rev = revision?.trimmingCharacters(in: .whitespaces), rev.count == 40 else {
             return false
@@ -158,8 +160,14 @@ public struct EngineRecipe: Codable, Equatable, Sendable {
     }
 
     /// Git commands to move an existing checkout onto an EXACT recorded commit
-    /// (fetch the SHA, detach). Never `git pull`: the target is the recorded
-    /// commit, not a floating ref.
+    /// (fetch the SHA, force-detach, clean). Never `git pull`: the target is the
+    /// recorded commit, not a floating ref.
+    ///
+    /// `--force` discards local modifications that would block the switch, and
+    /// `clean -fdx` removes untracked/ignored leftovers from an earlier build,
+    /// so the exact revision builds from that commit's tree only. The managed
+    /// source directory is a cache (pruned after a successful build), so there
+    /// is no operator state here to preserve.
     public func exactRevisionCheckoutCommands(
         git: String, targetDir: String, revision: String
     ) -> [[String]] {
@@ -168,7 +176,8 @@ public struct EngineRecipe: Codable, Equatable, Sendable {
         let rev = revision.trimmingCharacters(in: .whitespaces)
         return [
             [git, "-C", targetDir, "fetch", "--depth", "1", "origin", rev],
-            [git, "-C", targetDir, "checkout", "--detach", rev],
+            [git, "-C", targetDir, "checkout", "--detach", "--force", rev],
+            [git, "-C", targetDir, "clean", "-fdx"],
         ]
     }
 

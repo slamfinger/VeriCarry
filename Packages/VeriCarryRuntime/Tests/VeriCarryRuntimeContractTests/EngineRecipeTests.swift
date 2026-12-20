@@ -95,11 +95,13 @@ final class EngineRecipeTests: XCTestCase {
         XCTAssertTrue(clone.allSatisfy { !$0.contains("pull") }, "no floating git pull")
         let checkout = r.exactRevisionCheckoutCommands(
             git: "/usr/bin/git", targetDir: "/tmp/src", revision: commit)
-        XCTAssertEqual(checkout.count, 2)
+        XCTAssertEqual(checkout.count, 3)
         XCTAssertEqual(checkout[0], ["/usr/bin/git", "-C", "/tmp/src", "fetch",
                                      "--depth", "1", "origin", commit])
         XCTAssertEqual(checkout[1], ["/usr/bin/git", "-C", "/tmp/src", "checkout",
-                                     "--detach", commit])
+                                     "--detach", "--force", commit])
+        XCTAssertEqual(checkout[2], ["/usr/bin/git", "-C", "/tmp/src", "clean", "-fdx"],
+                       "leftover local modifications and untracked files are discarded")
 
         XCTAssertTrue(EngineRecipe.isExactRevision(commit))
         for bad in ["b4540", "v1.2.3", "main", String(repeating: "z", count: 40), ""] {

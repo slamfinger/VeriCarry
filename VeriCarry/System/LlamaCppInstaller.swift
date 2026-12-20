@@ -61,6 +61,14 @@ extension EnvManager {
                 recipe: target.recipe, source: source, git: git, fm: fm,
                 exactRevision: revision)
 
+            if revision != nil, fm.fileExists(atPath: build) {
+                // An exact rebuild starts from a fresh configure: a build cache
+                // left by whatever commit was built last is state this revision
+                // did not select.
+                try? fm.removeItem(atPath: build)
+                appendCommandLog("🧹 精确重建：已清理旧的构建目录。")
+            }
+
             let builtBinary = try await buildLlamaCppServer(
                 source: source, build: build, cmake: cmake, fm: fm)
             guard let builtBinary else {
@@ -70,7 +78,7 @@ extension EnvManager {
             let targetBin = "\(Self.binDir)/llama-server"
             try installLlamaServer(binaryAt: builtBinary, targetBin: targetBin, fm: fm)
             try verifyAndRecordLlamaInstall(
-                targetBin: targetBin, resolvedCommit: resolvedCommit)
+                targetBin: targetBin, resolvedCommit: resolvedCommit, recipe: target.recipe)
             try finishLlamaCppInstall(recipe: target.recipe, fm: fm)
         } catch {
             appendCommandLog("❌ 构建中断：\(error.localizedDescription)")
@@ -211,6 +219,23 @@ extension EnvManager {
                     }
                 }
             }
+            // Verify what actually landed: a checkout that silently stayed on
+            // another commit, or a tree left dirty, would build something that
+            // is not the recorded revision.
+            let head = (try? await Self.captureCommand(
+                git, args: ["-C", source, "rev-parse", "HEAD"]))?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let head, head.lowercased() == revision.lowercased() else {
+                throw NSError(domain: "EnvManager", code: 409, userInfo: [NSLocalizedDescriptionKey:
+                    "精确检出失败：HEAD=\(head ?? "unknown")，期望 \(revision)。"])
+            }
+            let status = (try? await Self.captureCommand(
+                git, args: ["-C", source, "status", "--porcelain"]))?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard status.isEmpty else {
+                throw NSError(domain: "EnvManager", code: 409, userInfo: [NSLocalizedDescriptionKey:
+                    "精确检出的源码工作树不干净，已中止构建。"])
+            }
         } else if !fm.fileExists(atPath: "\(source)/.git") {
             appendCommandLog("📥 克隆 llama.cpp 上游最新源码（\(upstream)）…")
             try await networkCommandStep("克隆上游") {
@@ -337,7 +362,9 @@ extension EnvManager {
     /// than discard it into `nullDevice`, because the engine identity
     /// ledger needs it, and the install path must not spawn `--version`
     /// twice.
-    private func verifyAndRecordLlamaInstall(targetBin: String, resolvedCommit: String?) throws {
+    private func verifyAndRecordLlamaInstall(
+        targetBin: String, resolvedCommit: String?, recipe: EngineRecipe
+    ) throws {
         let probe = Self.probeLlamaServerVersion(targetBin)
         guard probe.ran else {
             throw NSError(domain: "EnvManager", code: 502, userInfo: [NSLocalizedDescriptionKey:
@@ -353,6 +380,8 @@ extension EnvManager {
             reason: EngineIdentityLedger.Reason.installVerify,
             executablePath: targetBin,
             pinnedRef: resolvedCommit,
+            engineID: recipe.id,
+            upstreamURL: recipe.upstreamURL,
             selfReport: .probed(probe.text))
         llamaServerProbeResult = nil
     }
