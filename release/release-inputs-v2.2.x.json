@@ -909,6 +909,10 @@
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/DirectoryManifestExportTests.swift"
     },
     {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISAnswerReuseTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISAnswerReuseTests.swift"
+    },
+    {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISArmsTests.swift",
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISArmsTests.swift"
     },
@@ -929,6 +933,10 @@
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISDatabaseG2Tests.swift"
     },
     {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISDatabaseMigrationTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISDatabaseMigrationTests.swift"
+    },
+    {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISDatabaseTestSupport.swift",
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISDatabaseTestSupport.swift"
     },
@@ -945,8 +953,16 @@
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISFormatSwapProbeTests.swift"
     },
     {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISGraphAuthorityTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISGraphAuthorityTests.swift"
+    },
+    {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISImportedConversationProbeTests.swift",
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISImportedConversationProbeTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISRootDependencyTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISRootDependencyTests.swift"
     },
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISSourceInvalidationArmsTests.swift",
@@ -959,6 +975,10 @@
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISStableIdentityProbeTests.swift",
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISStableIdentityProbeTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISTurnAndTopicTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISTurnAndTopicTests.swift"
     },
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/EngineRecipeTests.swift",
