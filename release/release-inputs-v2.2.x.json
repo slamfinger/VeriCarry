@@ -1497,6 +1497,10 @@
       "output": "VeriCarry/Inference/Engine/NativeMLXFinalization.swift"
     },
     {
+      "path": "VeriCarry/Inference/Engine/NativeMLXGeneration.swift",
+      "output": "VeriCarry/Inference/Engine/NativeMLXGeneration.swift"
+    },
+    {
       "path": "VeriCarry/Inference/Engine/NativeMLXKVCacheConfig.swift",
       "output": "VeriCarry/Inference/Engine/NativeMLXKVCacheConfig.swift"
     },
