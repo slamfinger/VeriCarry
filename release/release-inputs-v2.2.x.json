@@ -2001,6 +2001,10 @@
       "output": "VeriCarry/System/LlamaCppInstaller.swift"
     },
     {
+      "path": "VeriCarry/System/ModelDownloadCommand.swift",
+      "output": "VeriCarry/System/ModelDownloadCommand.swift"
+    },
+    {
       "path": "VeriCarry/System/PlatformSockets.swift",
       "output": "VeriCarry/System/PlatformSockets.swift"
     },
