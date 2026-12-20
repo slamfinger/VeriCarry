@@ -1,7 +1,7 @@
 # VeriCarry 代码骨架入口（CODE_MAP）
 
-**快照**：`main` @ `a56a699b`，2026-12-20 现树。
-**范围**：产品源码 330 个 Swift 文件 / 111,663 行（排除测试、`tools/` 与 `Package.swift`）。
+**快照**：`main` @ `05e9ea70`，2026-12-21 现树。
+**范围**：产品源码 330 个 Swift 文件 / 111,749 行（排除测试、`tools/` 与 `Package.swift`）。
 **用法**：先读本页建立模块与入口地图，再按任务进入 [逐文件字典](FILES.md)。
 **边界**：本页是导航，不替代源码与测试；行为以当前源码为准。
 **移植**：Windows / Linux 的目标与缺口见 [PORTABILITY.md](PORTABILITY.md)。
@@ -10,7 +10,7 @@
 
 | 模块 | 文件 | 行数 | 角色 |
 |---|---:|---:|---|
-| VeriCarryRuntimeContract | 75 | 30,742 | ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`） |
+| VeriCarryRuntimeContract | 75 | 30,751 | ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`） |
 | VeriCarry2Experimental | 17 | 2,704 | MLX 载体（执行状态、分段引擎、内存前缀身份） |
 | ExternalBrain | 2 | 278 | 网关后的可选外部网页来源 |
 | VeriCarryCollection | 26 | 8,759 | 会话采集与独立导出 target |
@@ -25,18 +25,18 @@
 | VeriCarry/Protocol/Wire | 44 | 16,979 | 四个 wire 面＋管理面 |
 | VeriCarry/Protocol/Context | 7 | 1,771 | 规范消息层与摘要前缀压实 |
 | VeriCarry/Protocol/Continuation | 9 | 1,583 | 准入、结算与分支 |
-| VeriCarry/Inference/Engine | 21 | 7,107 | 推理载体（MLX / llama.cpp / 云端） |
+| VeriCarry/Inference/Engine | 21 | 7,108 | 推理载体（MLX / llama.cpp / 云端） |
 | VeriCarry/Inference/Memory | 3 | 486 | 进程内前缀池与会话缓存元数据 |
 | VeriCarry/Inference/Policy | 9 | 2,855 | 门、预算、治理与宿主接缝 |
 | VeriCarry/Inference/Host | 1 | 220 | 无模型的 ES/IS 宿主 |
 | VeriCarry/Inference/Observe | 3 | 845 | 执行状态投影与进度观测 |
 | VeriCarry/App | 21 | 7,589 | macOS UI 壳 |
 | VeriCarry/Headless | 7 | 1,888 | 无头宿主与安装/采集入口（产品引导、便携宿主与 LOCALB 管理） |
-| VeriCarry/System | 19 | 4,859 | 系统集成、进程与端口共用层 |
+| VeriCarry/System | 19 | 4,935 | 系统集成、进程与端口共用层 |
 | VeriCarry/Model | 11 | 3,502 | 模型身份、目录发现、配置与类型 |
 | VeriCarry/Lifecycle | 2 | 1,276 | 运行时生命周期 |
 | VeriCarry/Observability | 3 | 484 | 运行状态与 trace |
-| **合计** | **330** | **111,663** | |
+| **合计** | **330** | **111,749** | |
 
 ## 2. 模块依赖
 
