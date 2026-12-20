@@ -15,10 +15,12 @@ import Foundation
 /// 3. Citations reconcile — every line coordinate falls inside the source's line
 ///    range and the body is a fragment of that source line.
 ///
-/// An unrecognised payload falls back to a head/tail cut (see `Budgets`) and
-/// says `未识别` in its header: that is the safety net, not the default.
+/// An unrecognised payload — a shape no extractor handles, or an extractor
+/// that produced nothing — is returned verbatim. There is no truncating
+/// fallback: a cut is never presented as a selection, so when the digest
+/// cannot be trusted the original bytes are kept.
 public enum MechanicalDigest {
-    public static let version = 3
+    public static let version = 4
 
     /// How wide a folded leg may be rendered. These decide the shape of a fold,
     /// never whether it happens — the shortest candidate wins either way. Set
@@ -101,17 +103,17 @@ public enum MechanicalDigest {
         guard !trimmed.hasPrefix("[leg ") else { return trimmed }
 
         let lines = trimmed.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        let fallback = headTailDigest(trimmed)
         // No size gate: a candidate is used only when it is shorter than the
-        // source. Head/tail is the last resort, the source itself the last.
+        // source. When no extractor recognises the payload the source itself is
+        // returned verbatim — there is no truncating fallback.
         func best(_ candidate: String) -> String {
-            shorter(candidate, than: trimmed, fallback: fallback)
+            shorter(candidate, than: trimmed)
         }
 
         // The operation decides when the name knows it; the line shape decides
-        // only for names this table does not know. Empty extraction from the
-        // named class still falls through to head/tail below, so a
-        // misclassification costs nothing.
+        // only for names this table does not know. An extractor that produces
+        // nothing leaves the payload unrecognised: the source is kept verbatim,
+        // so a misclassification costs nothing.
         let form: Shape
         switch op {
         case .search:
@@ -129,25 +131,25 @@ public enum MechanicalDigest {
             return best(diffDigest(lines, bytes: trimmed.utf8.count))
         case .search:
             // A named search with no `path:line` hit is not a search result;
-            // an empty extraction falls through to head/tail instead of
+            // an empty extraction keeps the source verbatim instead of
             // claiming "0 hits" about a payload it did not parse.
             let digest = searchDigest(lines, bytes: trimmed.utf8.count)
-            return digest.isEmpty ? best(fallback) : best(digest)
+            return digest.isEmpty ? trimmed : best(digest)
         case .markdown:
             let digest = markdownDigest(lines, bytes: trimmed.utf8.count)
-            return digest.isEmpty ? best(fallback) : best(digest)
+            return digest.isEmpty ? trimmed : best(digest)
         case .code:
             let digest = codeDigest(lines, bytes: trimmed.utf8.count)
             // A code fragment with no structural lines would yield an empty
-            // structure table, so fall back to head/tail.
-            return digest.isEmpty ? best(fallback) : best(digest)
+            // structure table; the source is kept verbatim.
+            return digest.isEmpty ? trimmed : best(digest)
         case .log, .prose: break
         }
 
         // Segmentation needs enough lines for a repeated shape to mean anything;
         // the shape extractors above do not. Line count is a form rule, size is
         // never a criterion: every candidate is compared with the source.
-        guard lines.count >= minLines else { return best(fallback) }
+        guard lines.count >= minLines else { return trimmed }
 
         var runs: [Run] = []
         var index = 0
@@ -173,18 +175,18 @@ public enum MechanicalDigest {
             }
         }
 
+        // Segmentation applies only to log-shaped legs, where repetition,
+        // bracket prefixes and leading path:line are measurable shape evidence.
+        // Prose (documents, ADRs, explanations) has none of the three and does
+        // not fold: compressing a document into a few "done/passed" lines
+        // misleads rather than compresses, so the source is kept verbatim.
+        guard logShaped(runs: runs, lines: lines) else { return trimmed }
         let meaningful = runs.indices.filter { !runs[$0].merged && runs[$0].kind != .noise }
         // Emptiness is allowed: a leg of progress output alone should not
         // consume a thousand characters of the prefix.
         guard !meaningful.isEmpty else {
             return "[leg v\(version) lines=\(lines.count) bytes=\(trimmed.utf8.count)] 无结论（仅进度输出）"
         }
-        // Segmentation applies only to log-shaped legs, where repetition,
-        // bracket prefixes and leading path:line are measurable shape evidence.
-        // Prose (documents, ADRs, explanations) has none of the three and takes
-        // the head/tail fallback: compressing a document into a few
-        // "done/passed" lines misleads rather than compresses.
-        guard logShaped(runs: runs, lines: lines) else { return fallback }
 
         var picked = Set<Int>()
         func take(_ kind: Kind, _ limit: Int) {
@@ -247,12 +249,10 @@ public enum MechanicalDigest {
         return best(rendered)
     }
 
-    /// Shared closing for the three specialised extractions: use it only when
-    /// shorter than the source, otherwise fall back to head/tail, and keep the
-    /// source verbatim when even that does not pay.
-    static func shorter(_ candidate: String, than text: String, fallback: String) -> String {
-        if candidate.count < text.count { return candidate }
-        return fallback.count < text.count ? fallback : text
+    /// Shared closing for the specialised extractions: use the candidate only
+    /// when it is shorter than the source; otherwise keep the source verbatim.
+    static func shorter(_ candidate: String, than text: String) -> String {
+        candidate.count < text.count ? candidate : text
     }
 
     enum Shape { case code, search, diff, markdown, log, prose }
@@ -281,7 +281,7 @@ public enum MechanicalDigest {
         if headings >= 4 { return .markdown }
         // Gaps in line numbers are normal because read tools number only the
         // matched lines, so only the count is required, not a ratio. With no
-        // structural line, `codeDigest` returns empty and the fallback applies.
+        // structural line, `codeDigest` returns empty and the source is kept.
         if numbered >= 8 { return .code }
         return .log
     }
@@ -538,15 +538,6 @@ public enum MechanicalDigest {
             return String(head[..<space]) + " …"
         }
         return String(head) + "…"
-    }
-
-    /// Not an extraction: what is left when no extractor recognises the payload.
-    /// The header says so, so a cut is never mistaken for a selection. Both ends,
-    /// always formatted — whether the form pays is the caller's comparison, and
-    /// a formatter that answers it by length is a gate in disguise.
-    static func headTailDigest(_ text: String) -> String {
-        "[leg 未识别 原文 \(text.count) 字，头 \(headChars) 尾 \(tailChars)]\n"
-            + String(text.prefix(headChars)) + "\n…\n" + String(text.suffix(tailChars))
     }
 
     /// A tool call's arguments are a command or a query, not prose: sentence

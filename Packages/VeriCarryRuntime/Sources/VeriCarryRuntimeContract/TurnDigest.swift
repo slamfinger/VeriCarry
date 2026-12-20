@@ -350,9 +350,10 @@ public enum TurnDigestText {
     /// rendered prefix byte-stable.
     ///
     /// Tool legs go through `MechanicalDigest`: segmented, classified, and cut by
-    /// evidence and conclusion, carrying source line coordinates. Head/tail
-    /// truncation is only the fallback for shapes it cannot recognise. The rule
-    /// that conclusions never enter a digest is unchanged.
+    /// evidence and conclusion, carrying source line coordinates. A leg whose
+    /// shape no extractor recognises (or whose extraction is empty) is kept
+    /// verbatim — there is no truncating fallback. The rule that conclusions
+    /// never enter a digest is unchanged.
     ///
     /// Assistant elements fold by selection, not by truncation. Sentences are
     /// scored (conclusion cues, an explicit digit, a path, position) and kept in

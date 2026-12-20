@@ -14,7 +14,7 @@
 1. **纯函数** —— 折叠结果只由元素自身的字节决定。不看它在第几轮、不看它属于哪个话题、不看上一轮发生过什么；请求之间不保留任何渲染状态。
 2. **形状不变** —— 条数、顺序、角色、`tool_call_id` 全部保持原样，只有已覆盖元素的**文本**变短。不删消息、不插摘要行。
 3. **易失层不落表** —— 工具腿与折叠元素不写任何表，第一次到场即折；IS 只落问答全文。
-4. **腿是操作，不是文本** —— 折叠的第一判据是操作类，不是行形状：`.search` 强制取坐标、`.exec` 按日志折（除非 payload 本身是 diff）；形状只在操作名未知时兜底，兜底结果须在表头标明 `[leg 未识别 …]`。
+4. **腿是操作，不是文本** —— 折叠的第一判据是操作类，不是行形状：`.search` 强制取坐标、`.exec` 按日志折（除非 payload 本身是 diff）；形状只在操作名未知时兜底。**无法可靠处理（无提取器匹配，或提取为空）时完整保留原文**：不截断、不生成「摘要把原文切掉了」的替身，也不把空提取写成「0 处命中」。
 5. **折与不折是比较，不是尺寸门** —— 候选与原文逐条比长短，短者胜；原文不短就保留。预算只决定**折后**的形状，不决定折不折。
 6. **会话级压实的标尺是渲染串** —— 提问 + 折叠指针 + digest 头计入压实标尺；raw 工具腿字节只进日志（`[DIGEST_BOUNDARY] raw_chars`）。阈值默认 200K 字符，不按上下文窗口推导。
 7. **锚定顺序只对重复提问生效** —— `turn_index` 在**结算**时分配，所以晚结算的轮次号大，位置却仍在客户端数组的原位。客户端只出现一次的问题**按哈希就地锚定**：哈希就是凭据，折叠在该元素原位改写，它的编号无关。只有客户端**重复展示**的问题才有歧义；那时回退的那一处**保持原文**，不封死整条链。
@@ -37,7 +37,7 @@
 ## 证据
 
 - 裁定：R-33 / R-43 / R-44（研究仓 `ES-IS-research:docs/decisions/RULINGS.md`）。
-- 实现锚点：`Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/MechanicalDigest.swift`（`Operation`、`best`、`shorter`、`searchDigest`、`commandDigest`、`headTailDigest`）；`VeriCarry/Protocol/Wire/HTTPServerChat.swift`（`elementFoldedMessages`、`digestSubstitutedMessages`）；`VeriCarry/App/Config.swift` 与 `VeriCarry/App/StatusBarCoordinator.swift`（预算读取与信任边界夹取）。
+- 实现锚点：`Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/MechanicalDigest.swift`（`Operation`、`best`、`shorter`、`searchDigest`、`commandDigest`；规则版本 `version = 4`）；`VeriCarry/Protocol/Wire/HTTPServerChat.swift`（`elementFoldedMessages`、`digestSubstitutedMessages`）；`VeriCarry/App/Config.swift` 与 `VeriCarry/App/StatusBarCoordinator.swift`（预算读取与信任边界夹取）。
 - 读数与证据原件在研究仓；本条不复制。
 
 ## 关联
@@ -50,3 +50,5 @@
 ## 当前性
 
 本条随渲染实现变化复核。实现改动若触及「纯函数 / 形状不变 / 不落表 / 操作分派 / 比较式折叠」任一条，须在本条记录复核结论，不得静默改变。
+
+- **2026-12-21 复核（规则版本 v3 → v4）**：第 4 条中「兜底结果须在表头标明 `[leg 未识别 …]`」的 head/tail 截断兜底（R-43 当时口径）已被**完整回退原文**取代——未识别的形态、提取为空的形态、行数不足以分段（`minLines`）都原样返回源字节，`headTailDigest` 已删除。`commandDigest` 的头/尾切分（`[leg 命令 …]`）不是兜底，保留不变。纯函数 / 形状不变 / 不落表 / 操作分派 / 比较式折叠五条未变。**裁定侧差异**：R-43 原文写的是 head/tail 兜底并加 `[leg 未识别 …]` 标注，因此旧实现是**遵守** R-43，不是违反；v4 是产品侧对该条款的收紧，研究仓裁定未改。

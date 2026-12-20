@@ -88,7 +88,8 @@ final class MechanicalDigestTests: XCTestCase {
     }
 
     /// Render width is configuration; the fold decision is not. The defaults
-    /// keep the historical numbers, and a narrower budget narrows the cut.
+    /// keep the historical numbers, and a narrower budget narrows the cut of
+    /// the one shape that still takes a head/tail cut: a command line.
     func testBudgetsDriveTheCutWidth() {
         XCTAssertEqual(
             MechanicalDigest.Budgets(),
@@ -99,11 +100,11 @@ final class MechanicalDigestTests: XCTestCase {
         let text = String(repeating: "x", count: 3000)
         MechanicalDigest.budgets = MechanicalDigest.Budgets(
             headChars: 200, tailChars: 60, totalBudget: 1200, lineCap: 160)
-        let narrow = MechanicalDigest.headTailDigest(text)
+        let narrow = MechanicalDigest.commandDigest(text)
         XCTAssertTrue(narrow.contains("头 200 尾 60"), narrow)
         XCTAssertLessThan(narrow.count, 400)
         MechanicalDigest.budgets = saved
-        XCTAssertTrue(MechanicalDigest.headTailDigest(text).contains("头 900 尾 240"))
+        XCTAssertTrue(MechanicalDigest.commandDigest(text).contains("头 900 尾 240"))
     }
 
     /// Size is not a criterion: a short leg folds when its shape extraction is
@@ -167,8 +168,10 @@ final class MechanicalDigestTests: XCTestCase {
     }
 
     /// Prose/docs are not logs: no repeats, no bracketed prefixes, no leading path:line.
-    /// This shape must use the head/tail fallback; a doc squeezed into "done" lines misleads.
-    func testProseFallsBackToHeadTail() {
+    /// No extractor recognises this shape, so the leg is kept verbatim — a cut
+    /// would be presented as a selection, and a doc squeezed into "done" lines
+    /// misleads rather than compresses.
+    func testProseIsKeptVerbatim() {
         let topics = ["延迟", "内存", "复用", "压实", "锚定", "结算", "依赖", "回退"]
         var lines = [String]()
         for i in 1...60 {
@@ -176,8 +179,28 @@ final class MechanicalDigestTests: XCTestCase {
         }
         let doc = lines.joined(separator: "\n")
         let digest = MechanicalDigest.toolDigest(doc)
-        XCTAssertTrue(digest.hasPrefix("[leg 未识别"), digest)
-        XCTAssertFalse(digest.contains("[结论"))
+        XCTAssertEqual(digest, doc, "未识别的形态必须完整回退原文")
+    }
+
+    /// An extractor that recognises the shape but yields nothing leaves the
+    /// payload unrecognised: the source is returned verbatim, never truncated
+    /// and never dressed up as "0 hits".
+    func testEmptyExtractionKeepsSourceVerbatim() {
+        // Named search, but no line carries a `path:line` coordinate.
+        let notSearch = (1...40)
+            .map { "note \($0): nothing here looks like a search hit and this line is long enough to lose real information if it were cut" }
+            .joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(notSearch, op: .search), notSearch)
+        // Numbered lines with no structural line at all: code shape, empty table.
+        let notCode = (1...40)
+            .map { "\($0)\t        let x\($0) = compute(\($0), seed: \($0 * 7))" }
+            .joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(notCode), notCode)
+        // Too few lines for segmentation: no shape evidence, keep the source.
+        let short = (1...3)
+            .map { "line \($0) of a very short leg" }
+            .joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(short), short)
     }
 
     /// A named search keeps its coordinates even when the hit count is too low
