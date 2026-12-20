@@ -1,6 +1,6 @@
 # A 30-Minute Entry Point for External Readers
 
-**Status**: FINAL-REVIEW DRAFT (English). Linked from README as the English entry (owner authorization 2026-11-14). Proactive external publication/sending still requires per-instance owner sign-off — this link is not that authorization.
+**Status**: current entry (English), no longer marked a skeleton draft as of 2026-12-21; re-verified by running Tier 0 + Tier 1 on 2026-12-21 (readings in §2). Linked from README as the English entry (owner authorization 2026-11-14). Proactive external publication/sending still requires per-instance owner sign-off — this link is not that authorization.
 **Purpose**: Serve **external scrutiny** — the public materials can be read, run, and challenged by anyone. This is **not** an invitation to a formal independent-review process; the project does not currently claim the conditions to convene one. This entry only lowers the cost of forming an outside judgment.
 **Audience**: first priority vLLM / SGLang / llama.cpp ecosystems.
 **Discipline**: no claim of product maturity, novelty, superiority, or general applicability. Every reading carries its scope; n=1 is labeled as such.
@@ -53,7 +53,7 @@ python3 ../ES-IS-research/docs/research/experiments/esis-gap-closure-20261110/ri
 ```
 
 - **Prerequisites**: python3 standard library only (argparse/json/os/shutil/sqlite3/subprocess/sys/tempfile). No third-party dependency, no model, no App build, no running instance. Self-contained in a temp directory.
-- **Verified reading (2026-11-14, run on a clean path in this repo)**: `EXIT=0`, final line `SELFCHECK PASS`; all four configurations (epsilon+delta / beta+gamma / epsilon+alpha / blind) classify red/green as expected.
+- **Verified reading (2026-11-14, run on a clean path in this repo; re-run on 2026-12-21 with the same result)**: `EXIT=0`, final line `SELFCHECK PASS`; all four configurations (epsilon+delta / beta+gamma / epsilon+alpha / blind) classify red/green as expected.
 - **What it proves**: the probe's own reading and classification logic can go red and green — including a falsification arm: `blind` (still returns a value after the control file changes) → positive control does not fire → `E2: void`; the probe refuses to count a run that cannot observe withdrawal as a pass.
 - **What it does NOT prove (key boundary)**: the self-check uses a **stub CLI**; it validates the **probe**, not VeriCarry's real system behavior. It must not be used to claim "ES/IS compositionality has been verified on the real system." This is the only zero-prerequisite reproducible artifact in the 30-minute entry; its role is to let an outside reader confirm with their own hands that this set of criteria self-falsifies — not a product demo.
 
@@ -65,7 +65,7 @@ python3 .../compose_probe/compose_probe.py --cli <path-to-contract-cli-binary> [
 
 - **Prerequisites**: a Swift toolchain (macOS Xcode CLT) to build the contract CLI — sources in `rig/baseline/contract_cli{,_v2}.swift` and `rig/compose_probe/product_rig/` (Swift package `turn-cli`). **Still loads no model and needs no full App.**
 - **What it proves**: compositionality readings of E1 (one demand, two authorities → one judgment? epsilon/beta) and E2 (does cross-space withdrawal travel by edge or by recompute? delta/gamma/alpha) against the real contract CLI.
-- **Status**: the device exists and the self-check is green; the formal `--cli` run requires building the CLI first and was **not** run in this window.
+- **Status (run on 2026-12-21)**: the device exists and the self-check is green. Pointing `product_rig`'s `Package.swift` at the local `VeriCarry/Packages/VeriCarryRuntime` builds it — the research and product repos are now separate, so the original relative path no longer resolves — after two driver-side call updates to the current main API (`recordNativeSettlementWithIdentity` has been merged into `recordNativeSettlement(settled, stateID:)`; `ISAdmission.Refusal` now has 4 cases: `noSettlement` / `unknownSettlement` / `producerBinding` / `emptyValue`). The pre-registered Probe / classify semantics in `compose_probe.py` were not changed. `compose_probe_product.py --cli turn-cli` classifies as `E1=epsilon / EDGES=2 / POS=BLIND / E2=void`, not the 2026-11-10 reading (`POS=fired / E2=gamma`). Each cause was measured directly: settlements are now bound at **source-item** granularity (`settlement_bindings.name = source-item:<id>`), which the file-level `affectedClosure(rootID:relativePath:)` explicitly excludes, so a `scan` (`settleWorkRootContents`) after the file changes reports `invalidatedSettlements=0` (it was 2 on 2026-11-10); a following `resolve` refreshes the item observation and only then invalidates the settlement, and admission returns **risk notices** (`invalidated` + `upstream_invalidated`) per R-42 instead of refusing (`admitted=true`). The instrument's positive control requires the control arm to refuse, hence BLIND / void — a direct consequence of the contract change under R-42, not a product regression; re-measuring E2 under the current contract needs a new instrument and is not promised here.
 
 ### Tier 2 · Full carrier-independence chain / C2 matrix (heavy prerequisites; not a 30-minute clean checkout)
 
@@ -75,7 +75,7 @@ python3 .../compose_probe/compose_probe.py --cli <path-to-contract-cli-binary> [
 - **Conclusion**: this tier is **not** a clean-checkout 30-minute demo. Packaging the full chain into a zero-build reproducible artifact is **open work** under the P2 hard precondition, and is not promised by this entry.
 
 **Honest scope (must appear in the public text)**:
-- Tier 0 actually run and verified (stub, falsification arm effective); Tier 1 device ready, not run in this window; Tier 2 heavy prerequisites, not a 30-minute demo. **A zero-build full-chain 30-minute demo does not currently exist.**
+- Tier 0 actually run and verified (stub, falsification arm effective; identical on 2026-11-14 and 2026-12-21); Tier 1 was run on 2026-12-21 and reads `POS=BLIND / E2=void` under the current contract (item-level bindings + R-42 risk notices), not the 2026-11-10 `POS=fired / E2=gamma`; Tier 2 has heavy prerequisites and is not a 30-minute demo. **A zero-build full-chain 30-minute demo does not currently exist.**
 - Supporting readings are all n=1 (single machine / single build / single model / single day); latency readings are contaminated by memory pressure and make no steady-state performance claim.
 - Evidence databases `*.sqlite3` and build artifacts are **not committed**; they are located by ledger + hash. The same-hash binary copy is unique; rebuilding from source does not guarantee the same hash.
 - Across engines only values pass; KV representations are not portable. A single-side reading is not extrapolated into a unified conformance.
@@ -104,7 +104,7 @@ The other 156 documents are a research archive, not required reading. To go deep
 
 ## 5. Pending owner sign-off / completion
 
-1. ~~Clean-checkout runnability of minimal-chain candidates~~ **Verified (2026-11-14)**: Tier 0 `compose_probe.py --self-check` ran zero-build/zero-model to `SELFCHECK PASS` (stub, falsification arm effective); Tier 1 needs the contract CLI built (no model), device ready but not run; Tier 2 heavy prerequisites, not a 30-minute demo. A zero-build full-chain demo does not exist; packaging it is open P2 work.
+1. ~~Clean-checkout runnability of minimal-chain candidates~~ **Verified (2026-11-14)**: Tier 0 `compose_probe.py --self-check` ran zero-build/zero-model to `SELFCHECK PASS` (stub, falsification arm effective); **re-verified 2026-12-21**: Tier 0 re-run identical; Tier 1 built after two API-rename adaptations and ran, reading `E1=epsilon / EDGES=2 / POS=BLIND / E2=void` (contract changed under R-42, see §2 Tier 1); Tier 2 heavy prerequisites, not a 30-minute demo. A zero-build full-chain demo does not exist; packaging it is open P2 work.
 2. This English final-review draft — **external publication requires owner sign-off**.
 3. ~~Link this entry from the README "Research & engineering docs" section~~ **Done (2026-11-14, owner authorized)**; proactive external sending remains separately gated.
 4. Until the related-work six-question audit (P3) is complete, the §3 comparison table stays labeled hypothesis and is not upgraded to an assertion.

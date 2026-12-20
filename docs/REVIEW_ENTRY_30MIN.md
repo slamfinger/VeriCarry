@@ -1,6 +1,6 @@
-# 30 分钟外部入口（骨架草稿）
+# 30 分钟外部入口
 
-**Status**: 已从 README「研究与工程文档」节链接（公开 scrutiny 入口，owner 授权 2026-11-14）。英文终审稿见 [REVIEW_ENTRY_30MIN_EN.md](REVIEW_ENTRY_30MIN_EN.md)，对外发布需 owner 签核。主动外发（如向上游投递）仍须逐次单独授权，本链接不构成该授权。
+**Status**: 当前入口（2026-12-21 起不再标“骨架草稿”）。已从 README「研究与工程文档」节链接（公开 scrutiny 入口，owner 授权 2026-11-14）；2026-12-21 按本文流程实跑复验（层 0 + 层 1，读数见 §2）。英文稿见 [REVIEW_ENTRY_30MIN_EN.md](REVIEW_ENTRY_30MIN_EN.md)，对外发布需 owner 签核。主动外发（如向上游投递）仍须逐次单独授权，本链接不构成该授权。
 **性质**: 服务**外部 scrutiny**（公开材料可被任何人读、跑、质疑），不是「邀请正式独立审查」——本项目当前无条件发起正式审查流程，本入口只降低外部判断的门槛。
 **语言**: 本稿中文；对外发布前需英文终审（受众第一优先 vLLM / SGLang / llama.cpp 生态）。
 **纪律**: 本入口不声称产品成熟度、不声称普遍适用性；所有读数带范围，n=1 如实标注。
@@ -9,7 +9,7 @@
 
 ## 0. 这篇入口解决什么
 
-外部评价指出：156 篇 markdown 是档案库，不是入口；缺一篇「读三样、跑一条最小链、30 分钟给判断」的路径。本骨架就是那篇路径的组件装配图。其余 156 篇降为附录，经 [docs/README.md](README.md) 导航。
+外部评价指出：156 篇 markdown 是档案库，不是入口；缺一篇「读三样、跑一条最小链、30 分钟给判断」的路径。本篇就是那条路径的组件装配图与实际跑法。其余 156 篇降为附录，经 [docs/README.md](README.md) 导航。
 
 **给外部读者的承诺**：30 分钟内你能形成自己的判断——这个问题是否清晰、边界是否诚实、能否复现、与已有技术是否重叠。四种结果（无新意 / 互补 / 复现成功 / 不采用）都有效；否定性结论欢迎。
 
@@ -53,7 +53,7 @@ python3 ../ES-IS-research/docs/research/experiments/esis-gap-closure-20261110/ri
 ```
 
 - **前置**：仅 python3 标准库（argparse/json/os/shutil/sqlite3/subprocess/sys/tempfile），无第三方依赖、无模型、无 App 构建、无运行实例。临时目录自包含。
-- **核验读数（2026-11-14，本仓干净路径实跑）**：`EXIT=0`，末行 `SELFCHECK PASS`；四组态（epsilon+delta / beta+gamma / epsilon+alpha / blind）分类全部按预期红绿。
+- **核验读数（2026-11-14，本仓干净路径实跑；2026-12-21 本机复跑一致）**：`EXIT=0`，末行 `SELFCHECK PASS`；四组态（epsilon+delta / beta+gamma / epsilon+alpha / blind）分类全部按预期红绿。
 - **它证明什么**：探针自身的读数与分类逻辑可红可绿——含证伪臂：`blind`（控制文件变更后仍返回值）→ 阳性对照未响 → `E2: void`，探针拒绝把看不见撤回的跑法计为通过。
 - **它不证明什么（关键边界）**：self-check 用 **stub CLI**，验证的是**探针**，不是 VeriCarry 真实系统行为。不得据此声称「ES/IS 组成性已在真实系统验证」。这是 30 分钟入口里唯一零门槛可复现的工件，定位是「让外部读者亲手确认这套判据会自我证伪」，不是产品演示。
 
@@ -65,7 +65,7 @@ python3 .../compose_probe/compose_probe.py --cli <contract-cli 二进制路径> 
 
 - **前置**：Swift 工具链（macOS Xcode CLT）构建 contract CLI——源在 `rig/baseline/contract_cli{,_v2}.swift` 与 `rig/compose_probe/product_rig/`（Swift package `turn-cli`）。**仍不加载模型、不需整机 App。**
 - **它证明什么**：E1（同一需求两权威 → 一份判定？epsilon/beta）、E2（跨空间撤回靠边还是重算？delta/gamma/alpha）对真实 contract CLI 的组成性读数。
-- **状态**：装置存在、self-check 已绿；正式 `--cli` 跑需先构建 CLI，本稿未在本窗实跑该层。
+- **状态（2026-12-21 实跑）**：装置存在、self-check 已绿。把 `product_rig` 的 `Package.swift` 指向本机 `VeriCarry/Packages/VeriCarryRuntime` 后编译通过——研究仓与产品仓已分家，原相对路径失效；并按当前 main 的 API 改了两处驱动侧调用才编过（`recordNativeSettlementWithIdentity` 已并入 `recordNativeSettlement(settled, stateID:)`；`ISAdmission.Refusal` 现为 4 个 case：`noSettlement` / `unknownSettlement` / `producerBinding` / `emptyValue`）。`compose_probe.py` 的 Probe / classify 语义未改。跑 `compose_probe_product.py --cli turn-cli` 的分类是 `E1=epsilon / EDGES=2 / POS=BLIND / E2=void`，与 2026-11-10 的记录（`POS=fired / E2=gamma`）不同。原因逐条实测：当前产品把结算绑定在 **source-item** 粒度（`settlement_bindings.name = source-item:<id>`），文件级 `affectedClosure(rootID:relativePath:)` 显式排除这类绑定，所以 `scan`（`settleWorkRootContents`）改文件后 `invalidatedSettlements=0`（2026-11-10 为 2）；随后一次 `resolve` 刷新 item 观测才把结算置失效，准入按 R-42 返回**风险提示**（`invalidated` + `upstream_invalidated`）而不是拒绝（`admitted=true`）。仪器的阳性对照要求「控制臂拒绝」，所以读 BLIND / void——这是合同按 R-42 改过的直接结果，不是产品回归；在当前合同下重测 E2 需要新版仪器，不在本文承诺之内。
 
 ### 层 2 · 载体独立性全链 / C2 矩阵（重前置，非 30 分钟干净 checkout）
 
@@ -75,7 +75,7 @@ python3 .../compose_probe/compose_probe.py --cli <contract-cli 二进制路径> 
 - **结论**：这一层**不是**干净 checkout 30 分钟可跑的演示。把全链打包成零构建可复现工件，是 P2 硬前置下的**未竟工作**，不在本入口承诺之内。
 
 **诚实范围（必须写进对外正文）**：
-- 层 0 已实跑核验（stub，证伪臂有效）；层 1 装置就绪未在本窗实跑；层 2 重前置、非 30 分钟演示。**零构建的全链 30 分钟演示目前不存在。**
+- 层 0 已实跑核验（stub，证伪臂有效；2026-11-14 与 2026-12-21 两次一致）；层 1 已于 2026-12-21 实跑，按当前合同（item 级绑定 + R-42 风险提示）读数是 `POS=BLIND / E2=void`，不是 2026-11-10 的 `POS=fired / E2=gamma`；层 2 重前置、非 30 分钟演示。**零构建的全链 30 分钟演示目前不存在。**
 - 旁证均 n=1（单机 / 单 build / 单模型 / 单日）；时延读数受内存压力污染，不作稳态性能声明。
 - 证据库 `*.sqlite3` 与构建产物**不入仓**，靠账本 + 哈希定位；同哈希二进制副本唯一，重建源码不保证同哈希。
 - 跨引擎只有值能过，KV 表示不可移植；单侧读数不外推为统一 conformance。
@@ -104,7 +104,7 @@ python3 .../compose_probe/compose_probe.py --cli <contract-cli 二进制路径> 
 
 ## 5. 待 owner 裁定 / 补全
 
-1. ~~最小链候选 A/B 的干净 checkout 可跑性核验~~ **已核验（2026-11-14）**：层 0 `compose_probe.py --self-check` 零构建零模型实跑 `SELFCHECK PASS`（stub，证伪臂有效）；层 1 需构建 contract CLI（无模型），装置就绪未实跑；层 2 重前置、非 30 分钟演示。零构建全链演示不存在，打包为 P2 未竟工作。
+1. ~~最小链候选 A/B 的干净 checkout 可跑性核验~~ **已核验（2026-11-14）**：层 0 `compose_probe.py --self-check` 零构建零模型实跑 `SELFCHECK PASS`（stub，证伪臂有效）；**2026-12-21 复验**：层 0 复跑一致，层 1 在适配两处 API 改名后实跑，读数 `E1=epsilon / EDGES=2 / POS=BLIND / E2=void`（合同已按 R-42 改动，见 §2 层 1 说明），层 2 重前置、非 30 分钟演示。零构建全链演示不存在，打包为 P2 未竟工作。
 2. 对外英文终审稿。
 3. ~~是否从 README「研究与工程文档」节链接本入口~~ **已链接（2026-11-14，owner 授权）**；主动外发仍逐次单独授权。
 4. 相关工作六问核查（P3）完成前，§3 对照表保持 hypothesis 标注，不升格为断言。
