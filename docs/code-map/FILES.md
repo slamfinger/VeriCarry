@@ -2,9 +2,9 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `d4bbda5e`（2026-12-20 现树）。
+**快照**：`main` @ `e8fe4509`（2026-12-20 现树）。
 
-**口径**：产品源码 325 个 Swift 文件 / 111,115 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 326 个 Swift 文件 / 111,116 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
@@ -369,14 +369,15 @@
 - **PortableHost.swift**（469）— 非 Apple 宿主：socket 监听＋可选平台 TLS＋可选 llama.cpp 子进程＋云端模型；读取 config.json 的便携键，无路由或无引擎即拒绝。
 - **PortableLocalEngine.swift**（72）— 无头宿主的 llama.cpp 子进程：loopback、单模型单槽；不做孤进程清扫与健康重启（归 App 壳）。
 
-## VeriCarry/System（14 文件 / 4,662 行）— 系统集成、进程与端口共用层
+## VeriCarry/System（15 文件 / 4,663 行）— 系统集成、进程与端口共用层
 
 - **BackendConfig+Llama.swift**（115）— llama.cpp 启动参数构建：chat template/jinja、投机采样、flash-attn、mmproj、采样参数与 shell 查找链。
 - **BackendConfig.swift**（60）— 本地引擎启动配置（可移植）：可执行文件四级解析（custom/shell/managed bin）＋解析来源，供 `ProcessRuntime` 与引擎身份账本使用。
 - **Detector.swift**（340）— 探测器。
 - **EngineIdentityLedger.swift**（295）— 引擎身份账本（只记不判；probeVersion 单探测；append 无 O_APPEND 为已知 P3）。
 - **EngineOrphanSweep.swift**（111）— 引擎孤进程清扫（llama-server 是普通子进程，不随 App 退出）。
-- **EnvManager.swift**（1,901）— 环境管理（runProcess 单流式核/bootstrap/安装校验/probeLlamaServerVersion 单探测）。
+- **BinaryDownloader.swift**（254）— 外部二进制下载器：staging 下载、取消、大小上限、URLSession delegate 单次结算与 `installAtomically` 原子安装（含 `BinaryDownloaderError`）。
+- **EnvManager.swift**（1,648）— 环境管理（runProcess 单流式核/bootstrap/安装校验/probeLlamaServerVersion 单探测）；下载器在 `BinaryDownloader.swift`。
 - **EnvPathHelpers.swift**（30）— HTTP 层从 `EnvManager` 取用的两件路径 helper：稳定 root id（FNV-1a）与已安装工具定位。
 - **FileSHA256.swift**（30）— 流式 SHA-256 文件摘要 helper。
 - **PlatformSockets.swift**（315）— Windows Winsock / POSIX 的 socket 共用层：listen/accept/connect/read/write/close、启动与错误映射。

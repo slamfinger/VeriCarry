@@ -1,7 +1,7 @@
 # VeriCarry 代码骨架入口（CODE_MAP）
 
-**快照**：`main` @ `d4bbda5e`，2026-12-20 现树。
-**范围**：产品源码 325 个 Swift 文件 / 111,115 行（排除测试、`tools/` 与 `Package.swift`）。
+**快照**：`main` @ `e8fe4509`，2026-12-20 现树。
+**范围**：产品源码 326 个 Swift 文件 / 111,116 行（排除测试、`tools/` 与 `Package.swift`）。
 **用法**：先读本页建立模块与入口地图，再按任务进入 [逐文件字典](FILES.md)。
 **边界**：本页是导航，不替代源码与测试；行为以当前源码为准。
 **移植**：Windows / Linux 的目标与缺口见 [PORTABILITY.md](PORTABILITY.md)。
@@ -32,11 +32,11 @@
 | VeriCarry/Inference/Observe | 3 | 845 | 执行状态投影与进度观测 |
 | VeriCarry/App | 21 | 7,591 | macOS UI 壳 |
 | VeriCarry/Headless | 7 | 1,888 | 无头宿主与安装/采集入口（产品引导、便携宿主与 LOCALB 管理） |
-| VeriCarry/System | 14 | 4,662 | 系统集成、进程与端口共用层 |
+| VeriCarry/System | 15 | 4,663 | 系统集成、进程与端口共用层 |
 | VeriCarry/Model | 11 | 3,502 | 模型身份、目录发现、配置与类型 |
 | VeriCarry/Lifecycle | 2 | 1,276 | 运行时生命周期 |
 | VeriCarry/Observability | 3 | 484 | 运行状态与 trace |
-| **合计** | **325** | **111,115** | |
+| **合计** | **326** | **111,116** | |
 
 ## 2. 模块依赖
 
@@ -111,6 +111,6 @@ ES/IS 核心文件公共前缀：`Packages/VeriCarryRuntime/Sources/VeriCarryRun
 
 ## 6. 更新
 
-本页与 [逐文件字典](FILES.md) 随 `main` @ `d4bbda5e`（2026-12-20）现树重算（325 文件 / 111,115 行；`handleResponsesStreaming` 拆为 `prepareResponsesStream` / `executeResponsesStream` / `finishResponsesStreamFailure` 三阶段助手，外层 defer 顺序与事件序列不变）。
+本页与 [逐文件字典](FILES.md) 随 `main` @ `e8fe4509`（2026-12-20）现树重算（326 文件 / 111,116 行；`BinaryDownloader` 与 `BinaryDownloaderError` 从 `EnvManager` 原样搬到 `BinaryDownloader.swift`）。
 计数口径：`git ls-files` 中 `VeriCarry/` 与 `Packages/*/Sources/` 下的产品 Swift 文件，排除 `*Tests*`、`tools/` 与所有 `Package.swift`；
 行数按 `wc -l`；`VeriCarryTests/` 不计入。代码变动后同步重算模块计数并重新生成 FILES.md，不要只改单条数字。
