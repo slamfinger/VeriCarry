@@ -131,6 +131,47 @@ public struct EngineRecipe: Codable, Equatable, Sendable {
         ]
     }
 
+    /// A full 40-hex commit SHA is an exact revision that can be rebuilt byte for
+    /// byte. Tags and branch names are rejected: "Rebuild Exact Revision" must
+    /// land on the recorded commit, not on whatever a moving ref says.
+    public static func isExactRevision(_ revision: String?) -> Bool {
+        guard let rev = revision?.trimmingCharacters(in: .whitespaces), rev.count == 40 else {
+            return false
+        }
+        return rev.allSatisfy { $0.isHexDigit }
+    }
+
+    /// Git commands to obtain an EXACT recorded commit (clone, fetch the SHA,
+    /// detach). Companion to `upstreamLatestCloneCommands`: latest follows the
+    /// upstream tip, exact revision reproduces the recorded build.
+    public func exactRevisionCloneCommands(
+        git: String, targetDir: String, revision: String
+    ) -> [[String]] {
+        guard let url = upstreamURL?.trimmingCharacters(in: .whitespaces), !url.isEmpty,
+              Self.isExactRevision(revision) else { return [] }
+        let rev = revision.trimmingCharacters(in: .whitespaces)
+        return [
+            [git, "clone", "--depth", "1", url, targetDir],
+            [git, "-C", targetDir, "fetch", "--depth", "1", "origin", rev],
+            [git, "-C", targetDir, "checkout", "--detach", rev],
+        ]
+    }
+
+    /// Git commands to move an existing checkout onto an EXACT recorded commit
+    /// (fetch the SHA, detach). Never `git pull`: the target is the recorded
+    /// commit, not a floating ref.
+    public func exactRevisionCheckoutCommands(
+        git: String, targetDir: String, revision: String
+    ) -> [[String]] {
+        guard let url = upstreamURL?.trimmingCharacters(in: .whitespaces), !url.isEmpty,
+              Self.isExactRevision(revision) else { return [] }
+        let rev = revision.trimmingCharacters(in: .whitespaces)
+        return [
+            [git, "-C", targetDir, "fetch", "--depth", "1", "origin", rev],
+            [git, "-C", targetDir, "checkout", "--detach", rev],
+        ]
+    }
+
     /// Relative paths to REMOVE after a successful build, keeping only the
     /// installed binary.
     public var cachePathsToRemoveAfterBuild: [String] { ["sources", "build", "staging"] }

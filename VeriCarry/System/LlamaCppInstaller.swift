@@ -11,7 +11,7 @@ extension EnvManager {
     /// - Parameter force: Force a rebuild (settings Upgrade, menu Update Binary).
     ///   Default false: an installed `bin/llama-server` satisfies the dependency,
     ///   so first-run setup and offline reruns skip a pointless upstream clone.
-    public func setupEnvironment(force: Bool = false) async {
+    public func setupEnvironment(force: Bool = false, exactRevision: String? = nil) async {
         // Dispatch by the selected engine's KIND. Native MLX needs no external
         // binary; external servers (ollama / LM Studio / slang) are ADOPTED, not
         // built here. Only source-build recipes fall through to the compile path.
@@ -27,11 +27,19 @@ extension EnvManager {
         // after a successful build, so without this check every re-run (or any
         // offline re-run) would force a fresh clone of upstream.
         let installedLlama = "\(Self.binDir)/llama-server"
-        if installedLlamaServerSatisfiesDependency(installedLlama, force: force, fm: fm) {
+        // An exact-revision rebuild is explicit: it never short-circuits on an
+        // installed binary (the whole point is to rebuild the recorded commit).
+        if exactRevision == nil,
+           installedLlamaServerSatisfiesDependency(installedLlama, force: force, fm: fm) {
             return
         }
 
         do {
+            let revision = exactRevision?.trimmingCharacters(in: .whitespaces)
+            if let revision, !EngineRecipe.isExactRevision(revision) {
+                throw NSError(domain: "EnvManager", code: 400, userInfo: [NSLocalizedDescriptionKey:
+                    "精确重建需要 40 位 commit SHA，收到：\(revision)"])
+            }
             try fm.createDirectory(atPath: Self.vericarryDir, withIntermediateDirectories: true)
             try fm.createDirectory(atPath: Self.binDir, withIntermediateDirectories: true)
             // No `.vericarry/models`: models are never copied into the managed root.
@@ -50,7 +58,8 @@ extension EnvManager {
             let build = target.build
 
             let resolvedCommit = try await syncLlamaCppSource(
-                recipe: target.recipe, source: source, git: git, fm: fm)
+                recipe: target.recipe, source: source, git: git, fm: fm,
+                exactRevision: revision)
 
             let builtBinary = try await buildLlamaCppServer(
                 source: source, build: build, cmake: cmake, fm: fm)
@@ -168,14 +177,41 @@ extension EnvManager {
         ])
     }
 
-    /// Source preparation stage: clone upstream HEAD for a fresh tree, or
-    /// fetch+reset an existing checkout to upstream HEAD. Returns the resolved
-    /// upstream commit when git can report it (logged and used by the ledger).
+    /// Source preparation stage. Default: clone upstream HEAD for a fresh tree,
+    /// or fetch+reset an existing checkout to upstream HEAD (Latest mode). With
+    /// an exact committed revision: clone/fetch and detach at that 40-hex SHA
+    /// (Rebuild Exact Revision mode), failing closed on anything else. Returns
+    /// the resolved upstream commit when git can report it (logged and used by
+    /// the ledger).
     private func syncLlamaCppSource(
-        recipe: EngineRecipe, source: String, git: String, fm: FileManager
+        recipe: EngineRecipe, source: String, git: String, fm: FileManager,
+        exactRevision: String? = nil
     ) async throws -> String? {
         let upstream = recipe.upstreamURL?.trimmingCharacters(in: .whitespaces) ?? ""
-        if !fm.fileExists(atPath: "\(source)/.git") {
+        let revision = exactRevision?.trimmingCharacters(in: .whitespaces)
+        if let revision, !revision.isEmpty {
+            guard EngineRecipe.isExactRevision(revision) else {
+                throw NSError(domain: "EnvManager", code: 400, userInfo: [NSLocalizedDescriptionKey:
+                    "精确重建需要 40 位 commit SHA，收到：\(revision)"])
+            }
+            if !fm.fileExists(atPath: "\(source)/.git") {
+                appendCommandLog("📥 克隆 llama.cpp 并检出已记录的上游提交 \(revision)…")
+                try await networkCommandStep("克隆上游") {
+                    for args in recipe.exactRevisionCloneCommands(
+                        git: git, targetDir: source, revision: revision) {
+                        try await runCommand(args[0], args: Array(args.dropFirst()))
+                    }
+                }
+            } else {
+                appendCommandLog("🔄 精确重建：检出已记录的上游提交 \(revision)…")
+                try await networkCommandStep("检出上游提交") {
+                    for args in recipe.exactRevisionCheckoutCommands(
+                        git: git, targetDir: source, revision: revision) {
+                        try await runCommand(args[0], args: Array(args.dropFirst()))
+                    }
+                }
+            }
+        } else if !fm.fileExists(atPath: "\(source)/.git") {
             appendCommandLog("📥 克隆 llama.cpp 上游最新源码（\(upstream)）…")
             try await networkCommandStep("克隆上游") {
                 for args in recipe.upstreamLatestCloneCommands(git: git, targetDir: source) {

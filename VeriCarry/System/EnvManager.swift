@@ -608,6 +608,27 @@ public final class EnvManager: ObservableObject {
         selectedEngineID = previous
     }
 
+    /// Rebuild llama.cpp from the exact upstream commit recorded in the engine
+    /// identity ledger (the newest 40-hex `pinned_ref`), instead of tracking the
+    /// upstream tip. Explicit: never short-circuits on an installed binary.
+    /// Fails closed (returns false, no build started) when no exact commit was
+    /// ever recorded, so "exact" can never silently fall back to latest.
+    @discardableResult
+    public func rebuildLlamaCppExactRevision() async -> Bool {
+        guard let revision = EngineIdentityLedger.latestExactRevision() else {
+            appendCommandLog("⚠️ 无法精确重建 llama.cpp：引擎身份账本中没有已记录的 40 位 commit。")
+            commandStatus = "构建失败"
+            statusMessage = "没有可用的已记录 commit"
+            return false
+        }
+        appendCommandLog("🎯 精确重建 llama.cpp 到已记录提交：\(revision)")
+        let previous = selectedEngineID
+        selectedEngineID = "llama.cpp"
+        await setupEnvironment(force: true, exactRevision: revision)
+        selectedEngineID = previous
+        return commandStatus == "构建完成"
+    }
+
     /// Update every installable binary in the managed bin (menu entry):
     /// llama.cpp rebuilds from upstream latest (caches pruned to the binary),
     /// hf upgrades through brew when brew manages it. Returns a per-tool report.

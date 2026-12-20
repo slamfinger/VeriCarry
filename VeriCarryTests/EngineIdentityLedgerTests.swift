@@ -206,6 +206,28 @@ final class EngineIdentityLedgerTests: XCTestCase {
             (latest["entry"] as? [String: Any])?["sha256"] as? String, row.entry?.sha256)
     }
 
+    /// Exact-revision rebuild reads the newest recorded 40-hex pinned_ref,
+    /// skipping later pin-less rows (adopt/probe) and non-exact refs.
+    func testLatestExactRevisionSkipsPinlessRows() throws {
+        XCTAssertNil(EngineIdentityLedger.latestExactRevision(),
+                     "an empty ledger records no exact revision")
+        let bin = try makeFakeEngine(
+            name: "exact", versionLine: "version: 2.0.0-dev (build 7, commit bbb2222)",
+            payload: "exact")
+        let older = String(repeating: "a", count: 40)
+        EngineIdentityLedger.record(
+            reason: EngineIdentityLedger.Reason.installVerify,
+            executablePath: bin, pinnedRef: older)
+        // A later adopt/probe row without a pin must not hide the recorded commit.
+        EngineIdentityLedger.record(
+            reason: EngineIdentityLedger.Reason.launch, executablePath: bin)
+        // A non-exact pin (tag) is not an exact revision.
+        EngineIdentityLedger.record(
+            reason: EngineIdentityLedger.Reason.installVerify,
+            executablePath: bin, pinnedRef: "b4540")
+        XCTAssertEqual(EngineIdentityLedger.latestExactRevision(), older)
+    }
+
     /// Absence is recorded as absence. A binary that does not answer `--version`
     /// yields no self-report and no parsed triple — never a value guessed from a
     /// path or a filename. A missing file still produces a row (the ledger must

@@ -142,6 +142,26 @@ nonisolated enum EngineIdentityLedger {
         return nil
     }
 
+    /// The newest recorded exact commit revision: the most recent row whose
+    /// `pinned_ref` is a full 40-hex SHA. Rows without a pin (adopt/probe) and
+    /// torn trailing lines are skipped; nil when nothing exact was recorded.
+    static func latestExactRevision() -> String? {
+        guard let text = try? String(contentsOf: ledgerURL, encoding: .utf8) else {
+            return nil
+        }
+        for line in text.split(separator: "\n").reversed() where !line.isEmpty {
+            if let object =
+                (try? JSONSerialization.jsonObject(with: Data(line.utf8)))
+                    as? [String: Any],
+               let ref = object["pinned_ref"] as? String,
+               EngineRecipe.isExactRevision(ref)
+            {
+                return ref.trimmingCharacters(in: .whitespaces)
+            }
+        }
+        return nil
+    }
+
     // MARK: - Measurement
 
     /// Run `<binary> --version` and return its combined output verbatim. `nil`

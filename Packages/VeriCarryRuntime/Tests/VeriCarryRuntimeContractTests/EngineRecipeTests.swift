@@ -77,6 +77,46 @@ final class EngineRecipeTests: XCTestCase {
         XCTAssertTrue(noURL.upstreamLatestUpdateCommands(git: "git", targetDir: "t").isEmpty)
     }
 
+    /// Exact-revision rebuild: clone/checkout target the recorded 40-hex commit
+    /// with no floating ref; short SHAs, tags and branches yield no commands.
+    func testExactRevisionCommandsTargetRecordedCommit() {
+        let commit = String(repeating: "a", count: 40)
+        let r = EngineRecipe(id: "llama.cpp", displayName: "llama", kind: .sourceBuild,
+                             upstreamURL: "https://github.com/ggml-org/llama.cpp.git")
+        let clone = r.exactRevisionCloneCommands(
+            git: "/usr/bin/git", targetDir: "/tmp/src", revision: commit)
+        XCTAssertEqual(clone.count, 3)
+        XCTAssertEqual(clone[0], ["/usr/bin/git", "clone", "--depth", "1",
+                                  "https://github.com/ggml-org/llama.cpp.git", "/tmp/src"])
+        XCTAssertEqual(clone[1], ["/usr/bin/git", "-C", "/tmp/src", "fetch",
+                                  "--depth", "1", "origin", commit])
+        XCTAssertEqual(clone[2], ["/usr/bin/git", "-C", "/tmp/src", "checkout",
+                                  "--detach", commit])
+        XCTAssertTrue(clone.allSatisfy { !$0.contains("pull") }, "no floating git pull")
+        let checkout = r.exactRevisionCheckoutCommands(
+            git: "/usr/bin/git", targetDir: "/tmp/src", revision: commit)
+        XCTAssertEqual(checkout.count, 2)
+        XCTAssertEqual(checkout[0], ["/usr/bin/git", "-C", "/tmp/src", "fetch",
+                                     "--depth", "1", "origin", commit])
+        XCTAssertEqual(checkout[1], ["/usr/bin/git", "-C", "/tmp/src", "checkout",
+                                     "--detach", commit])
+
+        XCTAssertTrue(EngineRecipe.isExactRevision(commit))
+        for bad in ["b4540", "v1.2.3", "main", String(repeating: "z", count: 40), ""] {
+            XCTAssertFalse(EngineRecipe.isExactRevision(bad), "\(bad) is not an exact commit")
+            XCTAssertTrue(r.exactRevisionCloneCommands(
+                git: "git", targetDir: "t", revision: bad).isEmpty)
+            XCTAssertTrue(r.exactRevisionCheckoutCommands(
+                git: "git", targetDir: "t", revision: bad).isEmpty)
+        }
+        // No upstream URL => no commands (fail-closed instead of a broken clone).
+        let noURL = EngineRecipe(id: "x", displayName: "x", kind: .sourceBuild)
+        XCTAssertTrue(noURL.exactRevisionCloneCommands(
+            git: "git", targetDir: "t", revision: commit).isEmpty)
+        XCTAssertTrue(noURL.exactRevisionCheckoutCommands(
+            git: "git", targetDir: "t", revision: commit).isEmpty)
+    }
+
     func testThreeDistinctStagesNeverCollapse() {
         let r = EngineRecipe(id: "llama.cpp", displayName: "llama", kind: .sourceBuild, pinnedRef: "b4540")
         // downloaded (source present, no binary)
