@@ -75,7 +75,10 @@
   - 启动后有一行 `❌ [time] 启动补时间失败 … database is locked`（03:25:08，装机重启瞬间），
     之后 6 次请求无 ERROR；该行属启动补时间，与本版改动无关，未再复现。
 - **构建与测试**：`swift test`（`Packages/VeriCarryRuntime` 全套）0 failures，`MechanicalDigestTests` 23/23；
-  `xcodebuild build-for-testing` PASS；`ruling_landings.py` PASS。
+  `xcodebuild build-for-testing` PASS；`ruling_landings.py` PASS；`release_manifest.py check` PASS。
+- **CI**：run `50682795960`（head `2546621f`）全部实跑 job success（12 success + `Attach portable packages`
+  按设计 skipped）；其中 `macOS P0/P1 HTTP and MCP tests` 跑过修正后的
+  `ElementDigestSubstitutionTests`。此前 run `50669158585` 在该套件失败，根因是旧夹具在 v4 下不再折叠。
 
 ## 未证 / 边界
 
