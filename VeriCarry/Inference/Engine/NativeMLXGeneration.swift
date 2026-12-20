@@ -334,138 +334,46 @@ extension NativeMLX {
             }
         }
 
-        // function_call_output ingestion: only new tool messages from the
-        // current turn are observed. Historical results were already observed
-        // on first arrival; replaying them would flood the trace with
-        // unknown_tc noise. New messages matching a dispatched invocation
-        // become TOOL_RESULT (observed external execution result); misses,
-        // duplicates, or invalid states become anomaly (never fake success).
-        let newMessageStart = reusedSession
-            ? managed.historyJSON.count
-            : max(messages.count - 1, 0)
-
-        let cacheTokensBefore = await managed.session.cacheProgress()?.main
-
-        // GenerateParameters is a value type: stepSize must be set before the
-        // session takes it. For warm sessions the cache prefix length is the
-        // engine-measured token count; for cold sessions it is estimated from
-        // the full message body.
-        let incomingDeltaMessages = Array(messages.dropFirst(newMessageStart))
-        let usesMeasuredCachedPrefix =
-            reusedSession
-            && cacheTokensBefore != nil
-            && managed.toolSchemaFingerprint == currentToolSchemaFingerprint
-        let estimateMessages = usesMeasuredCachedPrefix ? incomingDeltaMessages : messages
-        let estimateTools = usesMeasuredCachedPrefix ? nil : tools
-        let incomingBytes = Self.contentByteDemand(
-            messages: estimateMessages, tools: estimateTools)
-        let cachedPrefixTokens = usesMeasuredCachedPrefix
-            ? max(0, cacheTokensBefore ?? 0) : 0
-        // A warm session already holds `cachedPrefixTokens` in KV; only the
-        // remainder is prefilled, so the step follows that work (see
-        // RuntimeTuning) rather than the session's depth.
-        let roughPrefillTokens = RuntimeTuning.TokenRatio.estimate(bytes: incomingBytes)
-        var prefillTokens = roughPrefillTokens
-        if Self.shouldTokenizePrefillWork(
-            roughPrefillTokens: roughPrefillTokens,
-            maximumPrefillTokens: incomingBytes
-        ) {
-            prefillTokens = await Self.contentTokenDemand(
-                messages: estimateMessages, tools: estimateTools, container: container)
-        }
-        let contextEstimate = cachedPrefixTokens + prefillTokens
-        params.prefill.stepSize = RuntimeTuning.prefillStepSize(prefillTokens: prefillTokens)
-        traceLogger.trace(
-            "[MLX] prefillStep=\(params.prefill.stepSize.map(String.init) ?? "default")"
-                + " work=\(prefillTokens) est=\(contextEstimate)"
-                + " reuse=\(reusedSession)"
-        )
-        Self.tracePromptComposition(messages: messages, tools: tools, requestId: requestId)
-        if MessageSignatureDiagnostics.enabled,
-           MessageSignatureDiagnostics.isCurrentChatRequest(requestId) {
-            diagnosticReachedB5 = true
-            let route = adoptedForeignShard ? "session_adopt"
-                : reusedSession ? "prefix_extend" : "cold_rebuild"
-            let mismatchIndex = existing.flatMap {
-                Self.firstPrefixMismatch($0.history, of: incoming)
-            }
-            let sourceMessages = diagnosticSourceMessages ?? messages
-            let normalized = Self.diagnosticNormalizedMessages(
-                sourceMessages: sourceMessages, incoming: incoming)
-            var fields: [String: Any] = [
-                "route": route,
-                "reused_session": reusedSession,
-                "history_message_count": existing?.history.count as Any? ?? NSNull(),
-                "input_message_count": sourceMessages.count,
-                "normalization_dropped_count": sourceMessages.count - incoming.count,
-                "prefix_mismatch_index": mismatchIndex as Any? ?? NSNull(),
-                "tool_schema_sha256": currentToolSchemaFingerprint,
-                "tool_count": tools?.count ?? 0,
-                "cache_tokens_before": cacheTokensBefore as Any? ?? NSNull(),
-            ]
-            if let existing {
-                fields["kv_fingerprint_match"] = existing.kvFingerprint == kvFingerprint
-            } else {
-                fields["kv_fingerprint_match"] = NSNull()
-            }
-            MessageSignatureDiagnostics.recordNormalized(
-                requestID: requestId,
-                sessionID: executionKey.sessionId,
-                messages: normalized,
-                previousMessages: sourceMessages,
-                fields: fields)
-        }
-        // The probe may skip recording during suspend/resume windows
-        // (early return on model_not_loaded). The generate side backfills
-        // the recording so that orphan displacement has a comparison basis.
-        // Only recorded when missing; normal turns (probe already recorded)
-        // skip. Without this, warm‑orphan digest is always nil, and same‑
-        // question retries are killed immediately by the fail‑safe. The
-        // fingerprint matches the probe exactly: same render function +
-        // same model identity → identical retry digest.
-        if RequestBudgetController.shared.promptDigest(requestID: requestId) == nil,
-           let identity = budgetIdentity(thinkingDisabled: thinkingDisabled),
-           let renderedTokens = await Self.budgetRenderedTokens(
-                chat: incoming, tools: toolSpecs,
-                additionalContext: additionalContext, container: container) {
-            RequestBudgetController.shared.rememberPromptDigest(
-                requestID: requestId,
-                digest: RequestBudgetDigest.of(
-                    tokens: renderedTokens.map { Int32(truncatingIfNeeded: $0) },
-                    model: identity.model))
-        }
+        // Stage: Prefill Preparation. Cache/prefill measurement, prefill trace,
+        // B5 diagnostics and prompt-digest backfill touch no session state; they
+        // yield the parameters and measurements the rest of the turn consumes.
+        let prefill = await prepareGenerationPrefill(
+            GenerationPrefillInput(
+                container: container,
+                requestId: requestId,
+                executionKey: executionKey,
+                messages: messages,
+                tools: tools,
+                incoming: incoming,
+                params: params,
+                managed: managed,
+                reusedSession: reusedSession,
+                adoptedForeignShard: adoptedForeignShard,
+                thinkingDisabled: thinkingDisabled,
+                existing: existing,
+                kvFingerprint: kvFingerprint,
+                toolSpecs: toolSpecs,
+                currentToolSchemaFingerprint: currentToolSchemaFingerprint,
+                additionalContext: additionalContext,
+                diagnosticSourceMessages: diagnosticSourceMessages))
+        params = prefill.params
+        let newMessageStart = prefill.newMessageStart
+        let cacheTokensBefore = prefill.cacheTokensBefore
+        let incomingBytes = prefill.incomingBytes
+        diagnosticReachedB5 = prefill.reachedB5
 
         managed.session.generateParameters = params
         managed.session.tools = toolSpecs
         managed.session.additionalContext = additionalContext
 
-        for value in messages.dropFirst(newMessageStart) {
-            guard case .object(let obj) = value,
-                  (obj["role"]?.string ?? "").lowercased() == "tool",
-                  let toolCallId = obj["tool_call_id"]?.string else { continue }
-            let size = obj["content"]?.messageText.utf8.count
-            toolGovernance.resultObserved(
-                requestId: requestId,
-                generationId: requestId,
-                toolCallId: toolCallId,
-                sizeBytes: size
-            )
-        }
+        observeGenerationToolResults(
+            messages: messages, newMessageStart: newMessageStart, requestId: requestId)
 
-        let streamStart = Date()
-        // ES continuation identity for the memory prefix representation adopted
-        // this turn. The entry is adopted only when the ES identity matches exactly.
-        PrefixMemoryPool.shared.setAdoptionContext(executionKey.storageKey)
-
-        // The stream can mutate the vendor KV before it completes. Invalidate
-        // the prior schema proof before entering it; cancellation/error paths may
-        // retain a proven prefix, but must never leave the old schema identity on it.
-        state.withLock {
-            if let current = $0.sessions[mapKey], current === managed {
-                current.toolSchemaFingerprint = Self.toolSchemaFPAfterGenAttempt(
-                    currentFingerprint: currentToolSchemaFingerprint, completed: false)
-            }
-        }
+        let streamStart = beginGenerationStreamAttempt(
+            mapKey: mapKey,
+            managed: managed,
+            executionKey: executionKey,
+            currentToolSchemaFingerprint: currentToolSchemaFingerprint)
 
         let outcome = try await consumeGenerationStream(
             session: managed.session,
@@ -528,6 +436,228 @@ extension NativeMLX {
                 outcome: outcome))
         diagnosticRecordedB6 = finalized.diagnosticRecordedB6
         return finalized.result
+    }
+
+    // MARK: - Stage: Prefill Preparation
+
+    /// Inputs for the prefill estimation/diagnostics stage. Values snapshot the
+    /// state already resolved by admission, acquisition and claim; the helper
+    /// neither commits nor mutates the live session.
+    struct GenerationPrefillInput {
+        let container: ModelContainer
+        let requestId: String
+        let executionKey: AgentExecutionKey
+        let messages: [JSONValue]
+        let tools: [JSONValue]?
+        let incoming: [Chat.Message]
+        let params: GenerateParameters
+        let managed: ManagedSession
+        let reusedSession: Bool
+        let adoptedForeignShard: Bool
+        let thinkingDisabled: Bool
+        let existing: ExistingSessionSnapshot?
+        let kvFingerprint: String?
+        let toolSpecs: [ToolSpec]?
+        let currentToolSchemaFingerprint: String
+        let additionalContext: [String: any Sendable]?
+        let diagnosticSourceMessages: [JSONValue]?
+    }
+
+    struct GenerationPrefillPreparation {
+        /// GenerateParameters is a value type; the prefill step size set here
+        /// must reach the session with the rest of the admitted parameters.
+        let params: GenerateParameters
+        let newMessageStart: Int
+        let cacheTokensBefore: Int?
+        let incomingBytes: Int
+        /// Whether the B5 normalized-diagnostics stage ran for this request.
+        let reachedB5: Bool
+    }
+
+    /// Stage: Prefill Preparation.
+    ///
+    /// Computes the delta start and cache-token reading, estimates incoming and
+    /// prefill token demand, sets the prefill step size, emits the prefill and
+    /// prompt-composition traces, records B5 normalized diagnostics when enabled
+    /// and backfills the request prompt digest when the probe did not. Statement
+    /// order and trace emission match the former inline block exactly.
+    func prepareGenerationPrefill(
+        _ input: GenerationPrefillInput
+    ) async -> GenerationPrefillPreparation {
+        let container = input.container
+        let requestId = input.requestId
+        let executionKey = input.executionKey
+        let messages = input.messages
+        let tools = input.tools
+        let incoming = input.incoming
+        let managed = input.managed
+        let reusedSession = input.reusedSession
+        let adoptedForeignShard = input.adoptedForeignShard
+        let thinkingDisabled = input.thinkingDisabled
+        let existing = input.existing
+        let kvFingerprint = input.kvFingerprint
+        let toolSpecs = input.toolSpecs
+        let currentToolSchemaFingerprint = input.currentToolSchemaFingerprint
+        let additionalContext = input.additionalContext
+        let diagnosticSourceMessages = input.diagnosticSourceMessages
+        var params = input.params
+
+        let newMessageStart = reusedSession
+            ? managed.historyJSON.count
+            : max(messages.count - 1, 0)
+
+        let cacheTokensBefore = await managed.session.cacheProgress()?.main
+
+        // GenerateParameters is a value type: stepSize must be set before the
+        // session takes it. For warm sessions the cache prefix length is the
+        // engine-measured token count; for cold sessions it is estimated from
+        // the full message body.
+        let incomingDeltaMessages = Array(messages.dropFirst(newMessageStart))
+        let usesMeasuredCachedPrefix =
+            reusedSession
+            && cacheTokensBefore != nil
+            && managed.toolSchemaFingerprint == currentToolSchemaFingerprint
+        let estimateMessages = usesMeasuredCachedPrefix ? incomingDeltaMessages : messages
+        let estimateTools = usesMeasuredCachedPrefix ? nil : tools
+        let incomingBytes = Self.contentByteDemand(
+            messages: estimateMessages, tools: estimateTools)
+        let cachedPrefixTokens = usesMeasuredCachedPrefix
+            ? max(0, cacheTokensBefore ?? 0) : 0
+        // A warm session already holds `cachedPrefixTokens` in KV; only the
+        // remainder is prefilled, so the step follows that work (see
+        // RuntimeTuning) rather than the session's depth.
+        let roughPrefillTokens = RuntimeTuning.TokenRatio.estimate(bytes: incomingBytes)
+        var prefillTokens = roughPrefillTokens
+        if Self.shouldTokenizePrefillWork(
+            roughPrefillTokens: roughPrefillTokens,
+            maximumPrefillTokens: incomingBytes
+        ) {
+            prefillTokens = await Self.contentTokenDemand(
+                messages: estimateMessages, tools: estimateTools, container: container)
+        }
+        let contextEstimate = cachedPrefixTokens + prefillTokens
+        params.prefill.stepSize = RuntimeTuning.prefillStepSize(prefillTokens: prefillTokens)
+        traceLogger.trace(
+            "[MLX] prefillStep=\(params.prefill.stepSize.map(String.init) ?? "default")"
+                + " work=\(prefillTokens) est=\(contextEstimate)"
+                + " reuse=\(reusedSession)"
+        )
+        Self.tracePromptComposition(messages: messages, tools: tools, requestId: requestId)
+        var reachedB5 = false
+        if MessageSignatureDiagnostics.enabled,
+           MessageSignatureDiagnostics.isCurrentChatRequest(requestId) {
+            reachedB5 = true
+            let route = adoptedForeignShard ? "session_adopt"
+                : reusedSession ? "prefix_extend" : "cold_rebuild"
+            let mismatchIndex = existing.flatMap {
+                Self.firstPrefixMismatch($0.history, of: incoming)
+            }
+            let sourceMessages = diagnosticSourceMessages ?? messages
+            let normalized = Self.diagnosticNormalizedMessages(
+                sourceMessages: sourceMessages, incoming: incoming)
+            var fields: [String: Any] = [
+                "route": route,
+                "reused_session": reusedSession,
+                "history_message_count": existing?.history.count as Any? ?? NSNull(),
+                "input_message_count": sourceMessages.count,
+                "normalization_dropped_count": sourceMessages.count - incoming.count,
+                "prefix_mismatch_index": mismatchIndex as Any? ?? NSNull(),
+                "tool_schema_sha256": currentToolSchemaFingerprint,
+                "tool_count": tools?.count ?? 0,
+                "cache_tokens_before": cacheTokensBefore as Any? ?? NSNull(),
+            ]
+            if let existing {
+                fields["kv_fingerprint_match"] = existing.kvFingerprint == kvFingerprint
+            } else {
+                fields["kv_fingerprint_match"] = NSNull()
+            }
+            MessageSignatureDiagnostics.recordNormalized(
+                requestID: requestId,
+                sessionID: executionKey.sessionId,
+                messages: normalized,
+                previousMessages: sourceMessages,
+                fields: fields)
+        }
+        // The probe may skip recording during suspend/resume windows
+        // (early return on model_not_loaded). The generate side backfills
+        // the recording so that orphan displacement has a comparison basis.
+        // Only recorded when missing; normal turns (probe already recorded)
+        // skip. Without this, warm‑orphan digest is always nil, and same‑
+        // question retries are killed immediately by the fail‑safe. The
+        // fingerprint matches the probe exactly: same render function +
+        // same model identity → identical retry digest.
+        if RequestBudgetController.shared.promptDigest(requestID: requestId) == nil,
+           let identity = budgetIdentity(thinkingDisabled: thinkingDisabled),
+           let renderedTokens = await Self.budgetRenderedTokens(
+                chat: incoming, tools: toolSpecs,
+                additionalContext: additionalContext, container: container) {
+            RequestBudgetController.shared.rememberPromptDigest(
+                requestID: requestId,
+                digest: RequestBudgetDigest.of(
+                    tokens: renderedTokens.map { Int32(truncatingIfNeeded: $0) },
+                    model: identity.model))
+        }
+
+        return GenerationPrefillPreparation(
+            params: params,
+            newMessageStart: newMessageStart,
+            cacheTokensBefore: cacheTokensBefore,
+            incomingBytes: incomingBytes,
+            reachedB5: reachedB5)
+    }
+
+    /// function_call_output ingestion for the new messages of this turn.
+    ///
+    /// Only new tool messages from the current turn are observed. Historical
+    /// results were already observed on first arrival; replaying them would
+    /// flood the trace with unknown_tc noise. New messages matching a dispatched
+    /// invocation become TOOL_RESULT (observed external execution result);
+    /// misses, duplicates, or invalid states become anomaly (never fake success).
+    func observeGenerationToolResults(
+        messages: [JSONValue], newMessageStart: Int, requestId: String
+    ) {
+        for value in messages.dropFirst(newMessageStart) {
+            guard case .object(let obj) = value,
+                  (obj["role"]?.string ?? "").lowercased() == "tool",
+                  let toolCallId = obj["tool_call_id"]?.string else { continue }
+            let size = obj["content"]?.messageText.utf8.count
+            toolGovernance.resultObserved(
+                requestId: requestId,
+                generationId: requestId,
+                toolCallId: toolCallId,
+                sizeBytes: size
+            )
+        }
+    }
+
+    /// Stage: Stream Entry.
+    ///
+    /// Captures the stream start timestamp, hands the adopted memory-prefix
+    /// identity to the prefix pool, then invalidates the prior tool-schema proof
+    /// on the claimed live session before the stream can mutate the vendor KV.
+    /// Cancellation/error paths may retain a proven prefix, but must never leave
+    /// the old schema identity on it.
+    func beginGenerationStreamAttempt(
+        mapKey: String,
+        managed: ManagedSession,
+        executionKey: AgentExecutionKey,
+        currentToolSchemaFingerprint: String
+    ) -> Date {
+        let streamStart = Date()
+        // ES continuation identity for the memory prefix representation adopted
+        // this turn. The entry is adopted only when the ES identity matches exactly.
+        PrefixMemoryPool.shared.setAdoptionContext(executionKey.storageKey)
+
+        // The stream can mutate the vendor KV before it completes. Invalidate
+        // the prior schema proof before entering it; cancellation/error paths may
+        // retain a proven prefix, but must never leave the old schema identity on it.
+        state.withLock {
+            if let current = $0.sessions[mapKey], current === managed {
+                current.toolSchemaFingerprint = Self.toolSchemaFPAfterGenAttempt(
+                    currentFingerprint: currentToolSchemaFingerprint, completed: false)
+            }
+        }
+        return streamStart
     }
 
     /// When memory is tight, return idle memory this process holds; when not, do nothing,
