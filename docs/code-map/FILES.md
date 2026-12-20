@@ -2,9 +2,9 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `b7c0ce28`（2026-12-20 现树）。
+**快照**：`main` @ `711bc34e`（2026-12-20 现树）。
 
-**口径**：产品源码 330 个 Swift 文件 / 111,195 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 330 个 Swift 文件 / 111,545 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
@@ -215,7 +215,7 @@
 - **SocketTransport.swift**（281）— 无 Network 的 socket 传输：`SocketWireListener` / `SocketWireConnection`，loopback 明文或非 Apple 平台 OpenSSL TLS。
 - **WireTransport.swift**（59）— `WireConnection` / `WireListener` 协议与状态枚举：传输层对 `HTTPServer` 暴露的唯一接缝。
 
-## VeriCarry/Protocol/Wire（44 文件 / 16,884 行）— 四个 wire 面＋管理面
+## VeriCarry/Protocol/Wire（44 文件 / 16,979 行）— 四个 wire 面＋管理面
 
 - **AnthropicMessagesStream.swift**（190）— 把本地答案写成 Anthropic Messages SSE 词表。
 - **ChatInfoRules.swift**（198）— 纯 Chat 信息规则：助手回显、主问题提取、会话转写/结算声明分类、工具续接判断与 owner 根的 `root_id(s)` 校验；无 HTTP/DB 依赖。
@@ -249,7 +249,7 @@
 - **HTTPServerResponsesParams.swift**（324）— Responses 参数解析包装：委托 `ResponsesRequestContract` 并记录浅层 trace。
 - **HTTPServerResponsesState.swift**（507）— Responses 流式状态机：事件序列、工具调用/URL 引用、取消与完成。
 - **HTTPServerResponsesStreaming.swift**（528）— Responses 流式端点入口：预处理与 SSE 头、defer 编排与三阶段调用；阶段助手在 `HTTPServerResponsesStreamingPhases.swift`。
-- **HTTPServerResponsesStreamingPhases.swift**（554）— Responses 流式三阶段：`prepareResponsesStream`（准入/身份/续接门/IS 上下文与预算）、`executeResponsesStream`（排队/复用/生成/结算/终止事件）、`finishResponsesStreamFailure`（审计＋关轮＋`response.failed` 公共尾部）。
+- **HTTPServerResponsesStreamingPhases.swift**（649）— Responses 流式三阶段：`prepareResponsesStream`（准入/身份/续接门/IS 上下文与预算）、`executeResponsesStream`（排队/复用/生成/结算/终止事件；助手 `resolveResponsesStreamInformation` / `serveResponsesStreamReuse` / `generateResponsesStream` / `finishResponsesStreamSuccess`）、`finishResponsesStreamFailure`（审计＋关轮＋`response.failed` 公共尾部）。
 - **HTTPServerSettleRoutes.swift**（148）— 结算/复用写路由：es settle/consume 工具桥、declare-reuse、reconcile。
 - **HTTPServerToolArguments.swift**（296）— IS/ES 工具分件：传输参数解析与严格工具参数校验。
 - **HTTPServerTools.swift**（267）— IS/ES 工具层的公共件：客户端凭据/身份、runInfoTool 路由、复用声明与库打开；按域分件见上（MCP 门 2026-12-12 关闭后不再含 JSON-RPC）。
@@ -283,7 +283,7 @@
 - **SettleEntry.swift**（319）— 结算消费入口（handler 与值类型；生产接线在 `SettlementEntryAdapter`；allow_recompute 严格 CFBoolean）。
 - **SettleEntryAdapter.swift**（19）— 结算消费的生产适配器：唯一原生消费事务（`ProducerIdentity.consumeSettle`），载体中立。
 
-## VeriCarry/Inference/Engine（21 文件 / 6,912 行）— 推理载体（MLX / llama.cpp / 云端）
+## VeriCarry/Inference/Engine（21 文件 / 7,107 行）— 推理载体（MLX / llama.cpp / 云端）
 
 - **CloudAPIRuntime.swift**（519）— 云端 /models 目录与云路由运行时；缺失即未知，不补默认上下文长度。
 - **GGUFEngineClient.swift**（292）— GGUF 引擎客户端（llama-server 交互）。
@@ -296,13 +296,13 @@
 - **NativeMLXCompletion.swift**（137）— 完成判定与完成行纯逻辑：fail-closed 停因表 `completion(for:)`、诊断路由标签 `completionDiagnosticRoute` 与每轮完成 trace 行 `completionTraceLine`（位置顺序只追加）。
 - **NativeMLXContinuity.swift**（105）— 会话续接签名纯逻辑：`isPrefix`、`firstPrefixMismatch`、`messagesMatchForReuse`、`continuityText`、`prefixDiffLine`（角色＋去尾空白文本＋工具存在性）。
 - **NativeMLXFinalization.swift**（415）— 生成收尾：`finalizeCancelledGeneration`（取消时预算观测、前缀保留与中断驱逐）与 `finalizeCompletedGeneration`（完成行、session 落账与驱逐触发），含 `GenerationFinalizationInput`/`GenerationFinalizationResult`。
-- **NativeMLXGeneration.swift**（911）— 生成编排：`generate`、`generateUsingChatSession`、`admitGenerationRequest`、`consumeGenerationStream`、`releaseIdleMemoryIfTight` 与 `AdmittedGenerationRequest`/`GenerationStreamOutcome`。
+- **NativeMLXGeneration.swift**（1,041）— 生成编排：`generate`、`generateUsingChatSession`、`admitGenerationRequest`、`prepareGenerationPrefill`（`GenerationPrefillInput`/`GenerationPrefillPreparation`）、`observeGenerationToolResults`、`beginGenerationStreamAttempt`、`consumeGenerationStream`、`releaseIdleMemoryIfTight` 与 `AdmittedGenerationRequest`/`GenerationStreamOutcome`。
 - **NativeMLXKVCacheConfig.swift**（60）— KV 缓存设置映射：`KVCacheSettings` → 官方 `KVCacheConfiguration`（策略预设/容量，非法值 fail-fast）。
 - **NativeMLXLifecycle.swift**（629）— 生命周期：`start` / `startWithLOCALB` 启动与 LOCALB 装配、`stop`、`checkHealth`、`ensureLoaded`、`suspendIfIdle`、空闲计时器与释放内存回收。
 - **NativeMLXMessageProjection.swift**（67）— 消息形态投影：`diagnosticNormalizedMessages`（消息签名诊断投影）与 `assistantToJSON`（助手回显 JSON 形，`makeChatMessages` 的逆）。
 - **NativeMLXResidency.swift**（311）— MLX 驻留（驻留后端实现）。
 - **NativeMLXSessionSelection.swift**（87）— 会话选择纯逻辑：LRU 可驱逐选取与在飞保护、准入前缀比较门、换页/驻留压力原因码、操作租约。
-- **NativeMLXSessionPool.swift**（738）— 会话池：`acquireGenerationSession` / `adoptLiveSession` 获取与收养、`cancelledPrefixRetention`、`evictInterruptedExecution`、`evictSessionsIfNeeded` LRU 驱逐、`sessionTokens` 与 `logMemory`。
+- **NativeMLXSessionPool.swift**（803）— 会话池：`acquireGenerationSession` / `adoptLiveSession` 获取与收养、`cancelledPrefixRetention`、`evictInterruptedExecution`、`evictSessionsIfNeeded` LRU 驱逐（`planSessionEviction` 决策 / `removeEvictedSessions` 原子回收，`SessionEvictionPlan`/`SessionEvictionRemoval`）、`sessionTokens` 与 `logMemory`。
 - **NativeMLXToolEchoNorm.swift**（143）— 入站转写工具回显归一化：同位置/拆分的 `tool_calls` 对齐到账本规范形（`ToolEchoNormalization`、`normalizeToolEcho`）。
 - **NativeMLXToolSpecs.swift**（66）— 工具 schema 成形：`toolsForChoice`（仅具名 function 选择收窄声明）、`makeToolSpecs` 与 `toSendable`（JSON 工具转官方 `ToolSpec`）。
 - **OversizedRuntime.swift**（399）— 超大上下文运行时（stopGeneration 单调意图＋双 stall 重检）。
@@ -369,7 +369,7 @@
 - **PortableHost.swift**（469）— 非 Apple 宿主：socket 监听＋可选平台 TLS＋可选 llama.cpp 子进程＋云端模型；读取 config.json 的便携键，无路由或无引擎即拒绝。
 - **PortableLocalEngine.swift**（72）— 无头宿主的 llama.cpp 子进程：loopback、单模型单槽；不做孤进程清扫与健康重启（归 App 壳）。
 
-## VeriCarry/System（19 文件 / 4,722 行）— 系统集成、进程与端口共用层
+## VeriCarry/System（19 文件 / 4,782 行）— 系统集成、进程与端口共用层
 
 - **BackendConfig+Llama.swift**（115）— llama.cpp 启动参数构建：chat template/jinja、投机采样、flash-attn、mmproj、采样参数与 shell 查找链。
 - **BackendConfig.swift**（60）— 本地引擎启动配置（可移植）：可执行文件四级解析（custom/shell/managed bin）＋解析来源，供 `ProcessRuntime` 与引擎身份账本使用。
@@ -380,7 +380,7 @@
 - **EnvManager.swift**（753）— 环境管理（bootstrap/安装校验/工作目录/trace）；下载器在 `BinaryDownloader.swift`，进程执行在 `EnvironmentProcessRunner.swift`，HF 自举在 `HuggingFaceBootstrapper.swift`，llama.cpp 构建/安装与探测在 `LlamaCppInstaller.swift`，模型下载命令在 `ModelDownloadCommand.swift`。
 - **EnvironmentProcessRunner.swift**（121）— EnvManager 进程执行与输出采集：`captureCommand` 取 stdout、`runProcess` 单流式核、`runCommand` 日志回灌、`runCommandWithEnv` 环境内 shell 执行。
 - **HuggingFaceBootstrapper.swift**（272）— HF CLI 自举：受管 `hf` 检测、钉版本 uv 下载/校验/解包、Homebrew 与 python3 venv 回退安装。
-- **LlamaCppInstaller.swift**（412）— llama.cpp 构建/安装/校验：跟随上游最新检出（无版本锁定）、Metal 构建、二进制与动态库落地、`--version` 单探测与安装后清理；含 `probeLlamaServerVersion`、`llamaServerRuns`、`findSystemLlamaServer`。
+- **LlamaCppInstaller.swift**（472）— llama.cpp 构建/安装/校验：`setupEnvironment` 编排 `syncLlamaCppSource`（跟随上游最新检出，无版本锁定）/ `buildLlamaCppServer`（Metal 构建）/ `installLlamaServer`（二进制与动态库落地）/ `verifyAndRecordLlamaInstall`（`--version` 单探测）/ `finishLlamaCppInstall`（安装后清理与收尾）；含 `probeLlamaServerVersion`、`llamaServerRuns`、`findSystemLlamaServer`。
 - **ModelDownloadCommand.swift**（149）— HF 下载命令：`formatDownloadCommand` 归一化（仓库/子路径/URL/hf:// → `hf download`）、`buildHfDownload` 子路径与 include 规则、`downloadModel` 下载执行与进度/日志状态。
 - **EnvPathHelpers.swift**（30）— HTTP 层从 `EnvManager` 取用的两件路径 helper：稳定 root id（FNV-1a）与已安装工具定位。
 - **FileSHA256.swift**（30）— 流式 SHA-256 文件摘要 helper。
