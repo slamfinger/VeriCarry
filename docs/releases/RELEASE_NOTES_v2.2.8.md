@@ -4,20 +4,20 @@
 
 | 项 | 值 |
 | --- | --- |
-| 版本 / 构建号 | 2.2.8 / 41 |
-| 版本性质 | 正式发布（VeriCarry 首包；本地模型思考开关与内存回收修复） |
+| 版本 / 构建号 | 2.2.8 / 48 |
+| 版本性质 | 正式发布（构建 41 之后的累计修复与有界重构） |
 | 分支 / 提交 | `main`；发布时以 tag 指向的提交为准 |
 | 平台 | Apple Silicon macOS 26.4+ |
-| 产物 | `VeriCarry-v2.2.8-41-c7578aee.dmg` |
-| 大小 | 23,654,707 bytes |
-| DMG SHA-256 | `eed86e3b4a18c712d415d04a0ea79ce6f818fb1006edd4fc998234ae1cc4f64d` |
-| 可执行文件 SHA-256 前八位 | `c7578aee` |
+| 产物 | `VeriCarry-v2.2.8-48-3b535b99.dmg` |
+| 大小 | 23,736,389 bytes |
+| DMG SHA-256 | `e9b97b7f3447dd89a4e2e0ae48a8ea7a896027f9d0119574f923faac78de306d` |
+| 可执行文件 SHA-256 前八位 | `3b535b99` |
 | 签名 | ad-hoc，未公证；首次打开需在「系统设置 → 隐私与安全性」放行 |
 
 DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 产品是什么、安装形态与能力面，见 [v2.2.7 说明](RELEASE_NOTES_v2.2.7.md)。第一至九节保留
-构建 33 的说明与证据；第十二节写构建 41 相对 33 的变化。
+构建 33 的说明与证据；第十二节写构建 41 相对 33 的变化；第十三节写构建 48 相对 41 的变化。
 
 ## 二、一处配置
 
@@ -161,3 +161,49 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 - `hdiutil verify` VALID；挂载后 `codesign --verify --deep --strict` 通过；Info.plist 为
   2.2.8 / 41、显示名 VeriCarry；包内 24 个文件，无 sqlite / jsonl / log；可执行文件路径
   字面量已擦除。
+
+## 十三、本构建（48）相对（41）
+
+### 本地模型与响应路径修复
+
+- **元素折叠形态入账，消除第二次冷 prefill**：助手回复在流式完成后按下一轮渲染会产生的
+  折叠形态写入 `managed.history`；渲染与引擎入账共用 `TurnDigestRendering.foldedElementText`。
+  实机读数为 `[ELEMENT_PREFIX] elements=1 replaced=1` 后接 `reuse=true ... mode=prefix`。
+- **丢弃模型自发的开头 `...` 占位符**：无正文只发工具调用的回合，流层过滤独立的开头省略号行，
+  客户端与对话账本不再看到该 stub；行内省略号保留。
+- **409 `information_demand_conflict` 修复**：被后续评估取代（`SUPERSEDED`）的 demand 在依据回来、
+  且存储结果按当前评估逐字段复核一致时复位为 `RESOLVED`；relay 路径包上降级转发，IS 读失败
+  不再让本轮失败。
+- **云端模型探针三态化**：`listed / notListed / unavailable` 分开；只对已完成列表里确实没有该 id
+  做负缓存，临时失败以可重试 503 暴露，不再折叠成 404。
+
+### 协议、摘要与重构（行为不变）
+
+- 协议层 / 推理层 / 信息空间层按领域拆出大文件：`HTTPServerChat`、`HTTPServerResponses`、
+  `HTTPServer` 传输与管理面、`TranscriptTailer`、`ESISDatabase`、`NativeMLX` 生成阶段、
+  `Service` / `Settings` / 工具层；公开 API、wire 名称、HTTP 路由、JSON 字段与 trace 标签保持。
+- `responses` 结算消费合同按 R-42 对齐；Digest 前缀门的失败原因 `ledger_gap` 与
+  `l3_source_budget` 有测试固定；退役 MCP IR 适配面。
+- 协议请求解析、响应写入、SSE 与 `ConnectionContext` 拆分；NativeMLX 完成规则与 trace 行抽出并
+  由 `NativeMLXCompletionRulesTests` 固定。
+
+### 平台与发行
+
+- Windows 每用户安装器（NSIS，免管理员）与 Linux deb / rpm 包随跨平台车道出包；
+  发布触发的 CI 把 zip / tar.gz / exe / deb / rpm 与校验和附到同一 Release。
+- 便携宿主支持本地 GGUF 引擎、多上游表与设置窗；Linux 托盘接入 StatusNotifierItem / DBusMenu。
+
+### 本包验证
+
+- Xcode Release 构建（`ENABLE_CODE_COVERAGE=NO CLANG_COVERAGE_MAPPING=NO`）通过；
+  `hdiutil verify` VALID；`codesign --verify --deep --strict` 通过（adhoc）；
+  Info.plist 为 2.2.8 / 48；包内 24 个文件，无 sqlite / jsonl / log；可执行文件路径字面量已擦除。
+- `xcodebuild build-for-testing` 通过；app-hosted 隔离套件 989 tests / 19 skipped / 0 failures
+  （测试执行成功；因本机安装版同时运行，隔离脚本的 noninterference 检查为 false）。
+- 安装版真实请求：`GET /v1/models` 200（26 项）；`POST /v1/vericarry/search` 200 `settled`、
+  `fts5-trigram`、items 2；`GET /v1/vericarry/is/status` 200、`object_count=82865`、
+  `index_entries=105886`、`turns_without_digest=0`、`preflight.ok=true`；
+  `POST /v1/vericarry/es/consume` 新探针 `miss`；`POST /v1/responses`（云端）
+  200 `completed`；未知模型探针 404；build 48 trace 窗口 `reuseMiss 0`、`ERROR 0`。
+- 更完整的打包、装机与请求读数见
+  [`PACK_v2.2.8-build48_20261220.md`](PACK_v2.2.8-build48_20261220.md)。

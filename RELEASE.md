@@ -12,20 +12,20 @@
 
 本表只记录**已发布**的那一颗产物。主线源码的构建号会继续前进，它与本记录不是同一件事：
 主分支版本号不等于正式发布，发行状态一律以本表为准。构建号在发布之间不连续，是因为中间的
-构建只在本机用于验证、从未发布；本包是 VeriCarry 名称下的首包。
+构建（42–47）只在本机用于验证、从未发布。
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (41)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-41)（Latest） |
-| tag | `v2.2.8-41` |
-| 文件 | `VeriCarry-v2.2.8-41-c7578aee.dmg` |
-| 大小 | 23,654,707 bytes |
-| DMG SHA-256 | `eed86e3b4a18c712d415d04a0ea79ce6f818fb1006edd4fc998234ae1cc4f64d` |
-| 可执行文件 SHA-256 | `c7578aeeb6a27fd2584411874fa1850636e4129bf5510d6fc93ddae953342279` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 41` |
+| Release | [VeriCarry v2.2.8 (48)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-48)（Latest） |
+| tag | `v2.2.8-48` |
+| 文件 | `VeriCarry-v2.2.8-48-3b535b99.dmg` |
+| 大小 | 23,736,389 bytes |
+| DMG SHA-256 | `e9b97b7f3447dd89a4e2e0ae48a8ea7a896027f9d0119574f923faac78de306d` |
+| 可执行文件 SHA-256 | `3b535b99bb66b2910e9e904a083a6059e34682732da6ee1396d8c02d6e84640d` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 48` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-41-win-x64.zip`、`VeriCarry-v2.2.8-41-linux-x64.tar.gz`、`vericarry_2.2.8-41_x64-setup.exe`、`vericarry_2.2.8-41_amd64.deb`、`vericarry-2.2.8-41.x86_64.rpm` 与 `VeriCarry-v2.2.8-41-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-41.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-48-win-x64.zip`、`VeriCarry-v2.2.8-48-linux-x64.tar.gz`、`vericarry_2.2.8-48_x64-setup.exe`、`vericarry_2.2.8-48_amd64.deb`、`vericarry-2.2.8-48.x86_64.rpm` 与 `VeriCarry-v2.2.8-48-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-48.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,10 +37,11 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-VeriCarry 名称下的第一颗对外发布包（构建 41）。在构建 33 之后补齐了 Windows / Linux 便携托盘与
-设置窗口、模型下载与目录采集、跨平台 TLS 与 SwiftPM 资源打包，并修复本地模型思考开关与卸载后的
-内存回收；首页不再保留暂定名称说明。细节与**未证明的边界**在
-[发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里，不在本文复述。
+构建 48 是构建 41 之后的第一颗对外发布包：在构建 41 之上完成了协议层 / 推理层 / 信息空间层的
+有界重构（行为不变），修复本地 MLX 元素折叠入账导致第二次冷 prefill、工具调用回合的开头 `...`
+占位符、响应路径 409 `information_demand_conflict` 与云端模型探针的临时故障折叠，补齐 Digest
+前缀门的失败原因测试，并让 Windows 每用户安装器与 Linux deb / rpm 随跨平台车道一起出包。
+细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里，不在本文复述。
 
 ## 本版未包含
 
