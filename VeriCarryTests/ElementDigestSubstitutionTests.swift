@@ -348,9 +348,21 @@ final class ElementDigestSubstitutionTests: XCTestCase {
 
     /// Long single-line text: over the head/tail budget, under the line-count floor.
     private func longReading(_ seed: String) -> String {
-        // Over the head/tail floor (900 + 240 + 120 bytes): under it the tool
-        // rule is identity by contract, and the fixture would test nothing.
+        // Used for assistant text and tool-call arguments (both take a cut);
+        // a tool *reading* of this shape is below the line-count floor and is
+        // kept verbatim by rule v4, so it cannot be the fold fixture.
         String(repeating: seed, count: 700) + "\n" + String(repeating: seed, count: 80)
+    }
+
+    /// A log-shaped tool leg: 40 repeated build lines plus a conclusion, well
+    /// over the line-count floor, so the digest folds it on first sight.
+    private func foldableLeg() -> String {
+        var lines = (1...40).map {
+            "[\($0)/40] Compiling VeriCarryRuntimeContract File\($0).swift"
+        }
+        lines.append("error: build stopped")
+        lines.append("BUILD FAILED in 12.4s")
+        return lines.joined(separator: "\n")
     }
 
     /// The fold is a function of the array, not of what arrived before it: an
@@ -361,7 +373,7 @@ final class ElementDigestSubstitutionTests: XCTestCase {
         let original: [JSONValue] = [
             message(role: "system", text: "sys"),
             message(role: "user", text: "问1"),
-            message(role: "tool", text: longReading("读数")),
+            message(role: "tool", text: foldableLeg()),
             message(role: "user", text: "问2"),
         ]
 
