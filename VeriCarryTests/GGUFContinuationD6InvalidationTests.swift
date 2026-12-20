@@ -206,8 +206,9 @@ final class GGUFContinuationD6InvalidationTests: XCTestCase {
         XCTAssertFalse(portAcceptsConnection(oldPublicPort))
 
         // `GGUFRestFixture.freePort` proves a port is bindable and then releases
-        // it, and it samples 42000...58000 — inside the macOS ephemeral range. On
-        // restart the gap between reservation and listen is a whole model load,
+        // it (it now draws below the macOS ephemeral range, 42000...49151, but
+        // the bind-then-release window remains). On restart the gap between
+        // reservation and listen is a whole model load,
         // and that gap was measured being filled by another process (NWListener:
         // "Address already in use", no listener, engine fine). Re-reserving is the
         // harness's job; the product's restart contract is what is under test.
