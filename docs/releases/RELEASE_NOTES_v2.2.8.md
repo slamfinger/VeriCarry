@@ -249,3 +249,33 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 - build 50 trace 窗口（`READY` 00:03:30.392 起 178 行）：`ERROR` 0，`REJECT` 1（本轮未知模型探针）。
 - 更完整的打包、装机与请求读数见
   [`PACK_v2.2.8-build50_20261221.md`](PACK_v2.2.8-build50_20261221.md)。
+
+## 十五、本构建（51）相对（50）
+
+### 未识别的工具腿完整回退原文（规则版本 v4）
+
+- `MechanicalDigest` 删除 `headTailDigest`：无提取器匹配的形态、提取为空的形态
+  （命名检索零坐标、代码无结构行、文档标题不足 4 个）与行数不足以分段（`minLines`）
+  一律原样返回源字节。`commandDigest` 的命令行头/尾切分不是兜底，保留。
+- `MechanicalDigest.version` 3 → 4；trace `[ELEMENT_PREFIX]` 的 `rule=` 读作 `v4`。
+- 与裁定的关系：R-43 写的是 head/tail 兜底并加 `[leg 未识别 …]` 标注，旧实现是遵守 R-43；
+  「不能可靠处理就保留原文」是更严的失败策略，v4 是产品侧收紧，研究仓裁定未改。
+- 文档：不变量第 4 条与当前性复核、`ADR_TOKEN_PREFIX_REUSE` §0 更正行、
+  `ACCEPTANCE_EVIDENCE` §5、`Open Problems` 第 15 条、`docs/code-map` 快照刷新。
+- 测试：`MechanicalDigestTests` 23/23（含 `testProseIsKeptVerbatim`、
+  `testEmptyExtractionKeepsSourceVerbatim`）；`ElementDigestSubstitutionTests` 的
+  first-sight 夹具换成 42 行构建日志。
+
+### 本包验证
+
+- Xcode Release 构建（`ENABLE_CODE_COVERAGE=NO CLANG_COVERAGE_MAPPING=NO`）通过；
+  `hdiutil verify` VALID；`codesign` 读回 adhoc、TeamIdentifier 未设置；
+  Info.plist 为 2.2.8 / 51；包内 24 个文件；可执行文件路径字面量已擦除。
+- 安装版真实请求：`GET /v1/models` 200（26 项）；`GET /v1/vericarry/env` 200（schema 69）；
+  `GET /v1/vericarry/is/status` 200（`preflight.ok=true`、`corrupt_objects=0`、
+  `dangling_references=0`）；`POST /v1/vericarry/search` 200；未知模型探针 404。
+- build 51 trace 窗口（`READY` 03:24:55.820 起 178 行）：`[ELEMENT_PREFIX]` 6/6 `rule=v4`、
+  `legs_replaced` 4–5、`[RENDER_SHAPE] action=append` 5 次；`ERROR` 0，
+  `REJECT` 1（未知模型探针）。
+- 更完整的打包、装机与请求读数见
+  [`PACK_v2.2.8-build51_20261221.md`](PACK_v2.2.8-build51_20261221.md)。

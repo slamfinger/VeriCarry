@@ -12,7 +12,7 @@
 |---|---|---|
 | 源码 / 单测 | `swift test` 与 Xcode 测试 | `VeriCarryTests/`、`Packages/*/Tests/` |
 | CI | `Open Source CI` 与跨平台车道 | `.github/workflows/`、GitHub Actions 运行记录 |
-| 本机安装版 | 装进 `/Applications` 后跑真实请求 | [build 50 打包记录](releases/PACK_v2.2.8-build50_20261221.md)；[build 49 记录](releases/PACK_v2.2.8-build49_20261220.md)；[build 47 记录](releases/PACK_v2.2.8-build47_20261220.md)；[build 45 记录](releases/PACK_v2.2.8-build45_20261219.md)；[build 42 记录](releases/PACK_v2.2.8-build42_20261218.md) |
+| 本机安装版 | 装进 `/Applications` 后跑真实请求 | [build 51 打包记录](releases/PACK_v2.2.8-build51_20261221.md)；[build 50 记录](releases/PACK_v2.2.8-build50_20261221.md)；[build 49 记录](releases/PACK_v2.2.8-build49_20261220.md)；[build 47 记录](releases/PACK_v2.2.8-build47_20261220.md)；[build 45 记录](releases/PACK_v2.2.8-build45_20261219.md)；[build 42 记录](releases/PACK_v2.2.8-build42_20261218.md) |
 | 本机多 Agent 客户端 | Codex / ZCode / Qoder 在同一安装版窗口内 | [IS 外部轮次合同](architecture/IS_EXTERNAL_TURN_CONTRACT_20261030.md) §11 |
 | 本机大模型操作 | 本机 MLX 模型经受管入口作答 | 本机 `~/.vericarry/logs/native_mlx_trace.log*`；`RealModel*` 测试类 |
 | 跨平台发行 | Windows / Linux 包与安装实跑 | [Portable shell ADR](decisions/ADR_PORTABLE_SHELL_20261215.md)「取证」；[RELEASE.md](../RELEASE.md) |
@@ -21,6 +21,7 @@
 
 - **CI**：`Open Source CI` run [`50656590420`](https://github.com/slamfinger/VeriCarry/actions/runs/50656590420)，head `d308a545`，全部实跑 job success：macOS P0/P1 HTTP and MCP、macOS targeted tests、macOS answer-reuse regressions（isolated）、VeriCarryRuntime contract tests（isolated source target）、LOCALB core package tests、VeriCarryCore cross-platform（ubuntu-24.04 / windows-latest）、Transcript collection package（macOS / Ubuntu / Windows）、Release audit；`Attach portable packages to the release` 按设计 skipped。
 - **当前发布**：`v2.2.8-50`（tag `v2.2.8-50`，published 2026-12-20T16:46:17Z），7 个资产齐全：macOS DMG、Windows zip 与每用户安装器、Linux tar.gz / deb / rpm 与 `SHA256SUMS.txt`；身份见 [RELEASE.md](../RELEASE.md)。
+- **本机安装版 build 51（未上传 Release）**：DMG `VeriCarry-v2.2.8-51-8c09db59.dmg`（23,693,570 bytes）已校验并装入 `/Applications/VeriCarry.app`；实机 6 次 `/v1/responses` 请求的 `[ELEMENT_PREFIX]` 全为 `rule=v4`、`legs_replaced` 4–5、`[RENDER_SHAPE] action=append`；真实请求、trace 与边界见 [PACK_v2.2.8-build51_20261221.md](releases/PACK_v2.2.8-build51_20261221.md)「已验证（本机）」。
 - **本机安装版 build 50**：DMG `VeriCarry-v2.2.8-50-ae3ecc5e.dmg`（23,684,337 bytes）已校验并装入 `/Applications/VeriCarry.app`，真实请求与 trace 见 [PACK_v2.2.8-build50_20261221.md](releases/PACK_v2.2.8-build50_20261221.md)「已验证（本机）」。
 - **本机大模型与连续性链路**：build 47 实机（本机 MLX + Codex CLI）记录元素折叠后前缀复用 `reuse=true cacheHitTokens=11488 cacheEff=0.98`，窗口 `reuseMiss=0`；build 49 实机 trace 记录前缀追加、Digest 替换与工具腿折叠；build 42 安装版记录已结算问句 `answer_reuse=true model_calls=0 settlement_id`。
 
