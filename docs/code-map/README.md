@@ -1,7 +1,7 @@
 # VeriCarry 代码骨架入口（CODE_MAP）
 
-**快照**：`main` @ `5635ba32`，2026-12-20 现树。
-**范围**：产品源码 314 个 Swift 文件 / 110,904 行（排除测试、`tools/` 与 `Package.swift`）。
+**快照**：`main` @ `b6ba7c7f`，2026-12-20 现树。
+**范围**：产品源码 315 个 Swift 文件 / 110,923 行（排除测试、`tools/` 与 `Package.swift`）。
 **用法**：先读本页建立模块与入口地图，再按任务进入 [逐文件字典](FILES.md)。
 **边界**：本页是导航，不替代源码与测试；行为以当前源码为准。
 **移植**：Windows / Linux 的目标与缺口见 [PORTABILITY.md](PORTABILITY.md)。
@@ -10,7 +10,7 @@
 
 | 模块 | 文件 | 行数 | 角色 |
 |---|---:|---:|---|
-| VeriCarryRuntimeContract | 70 | 30,580 | ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`） |
+| VeriCarryRuntimeContract | 71 | 30,599 | ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`） |
 | VeriCarry2Experimental | 17 | 2,704 | MLX 载体（执行状态、分段引擎、内存前缀身份） |
 | ExternalBrain | 2 | 278 | 网关后的可选外部网页来源 |
 | VeriCarryCollection | 26 | 8,759 | 会话采集与独立导出 target |
@@ -36,7 +36,7 @@
 | VeriCarry/Model | 11 | 3,502 | 模型身份、目录发现、配置与类型 |
 | VeriCarry/Lifecycle | 2 | 1,276 | 运行时生命周期 |
 | VeriCarry/Observability | 3 | 484 | 运行状态与 trace |
-| **合计** | **314** | **110,904** | |
+| **合计** | **315** | **110,923** | |
 
 ## 2. 模块依赖
 
@@ -78,7 +78,7 @@ ES/IS 核心文件公共前缀：`Packages/VeriCarryRuntime/Sources/VeriCarryRun
 | 无头中继 | `Packages/VeriCarryHeadless/Sources/VeriCarryHeadless/HeadlessRunner.swift`（20） | `LoopbackHTTPServer.swift`（188）→ `OpenAIRelay.swift`（131） |
 | ES/IS 启动 | `Bootstrap.swift`（205） | `ESISDatabase.swift`（1,406）＋ `ESISDatabaseMigrationsV1ThroughV23.swift`（369）＋ `ESISDatabaseMigrationsV24ThroughV46.swift`（706）＋ `ESISDatabaseMigrationsV47ThroughV69.swift`（850）＋ `ESISDatabaseAnswerReuse.swift`（1,140）＋ `ESISDatabaseCarrier.swift`（238）＋ `ESISDatabaseChatSession.swift`（351）＋ `ESISDatabaseCoreHelpers.swift`（259）＋ `ESISDatabaseDemandSettle.swift`（255）＋ `ESISDatabaseDependencies.swift`（1,143）＋ `ESISDatabaseExternalFiles.swift`（288）＋ `ESISDatabaseFailureAudit.swift`（506）＋ `ESISDatabaseGraphAuthority.swift`（364）＋ `ESISDatabaseLegacyGraph.swift`（234）＋ `ESISDatabaseManagedCont.swift`（328）＋ `ESISDatabaseRoomCloseout.swift`（602）＋ `ESISDatabaseRoots.swift`（277）＋ `ESISDatabaseSettleConsume.swift`（386）＋ `ESISDatabaseSettleSummary.swift`（560）＋ `ESISDatabaseSettleWrite.swift`（645）＋ `ESISDatabaseSourceIdentity.swift`（388）＋ `ESISDatabaseSourceTimeBackfill.swift`（313）＋ `ESISDatabaseSpaceAssignment.swift`（611）＋ `ESISDatabaseSpaces.swift`（323）＋ `ESISChatTurns.swift`（452）＋ `ESISTurnDigests.swift`（937）＋ `ESISExternalTurns.swift`（917）＋ `ESISMcpTurnLedger.swift`（466）＋ `ESISProjectNotes.swift`（1,240）＋ `ESISRenderingSnapshots.swift`（102）＋ `ESISRootContentSettlement.swift`（679）＋ `ESISDemandRetrieval.swift`（810）＋ `ESISRootSourceAccess.swift`（692） |
 | 结算 / 消费 | `SettleConsume.swift`（483） | `DeclarativeResult.swift`（770）/ `SnapshotContract.swift`（920）/ `ManagedCont.swift`（576）/ `ISAdmission.swift`（259） |
-| 检索 | `InfoLoop.swift`（1,419，解析状态在 `InfoLoopResolutionContext.swift`，提交在 `InfoLoopResolutionCommit.swift`，文本匹配在 `InfoLoopTextMatcher.swift`） | `ESISDemandRetrieval.swift`（810）/ `ESISRootContentSettlement.swift`（679）/ `ESISRootSourceAccess.swift`（692）/ `SegmentationTables.swift`（45） |
+| 检索 | `InfoLoop.swift`（1,355，文件来源扫描在 `InfoLoopFileScanner.swift`，解析状态在 `InfoLoopResolutionContext.swift`，提交在 `InfoLoopResolutionCommit.swift`，文本匹配在 `InfoLoopTextMatcher.swift`） | `ESISDemandRetrieval.swift`（810）/ `ESISRootContentSettlement.swift`（679）/ `ESISRootSourceAccess.swift`（692）/ `SegmentationTables.swift`（45） |
 | 摘要前缀替换 / 压实 | `VeriCarry/Protocol/Context/DigestPrefixCompaction.swift`（334） | `ISContextLedger.swift`（314，内存摘要链＋进程内冻结渲染块）/ `HTTPServerDigestRendering.swift`（1,089，替换门）/ `VeriCarry/App/TurnDigestScheduler.swift`（1,431，话题队列 `TurnDigestTopicQueue.swift` 113） |
 | 推理 | `VeriCarry/Inference/Engine/NativeMLX.swift`（3,637，生成主流程分阶段：`admitGenerationRequest` / `acquireGenerationSession` / `consumeGenerationStream` / `finalizeCancelledGeneration` / `finalizeCompletedGeneration`） | 纯逻辑子件 `NativeMLXSessionSelection.swift`（87）/ `NativeMLXToolEchoNorm.swift`（143）/ `NativeMLXContinuity.swift`（105）/ `NativeMLXToolSpecs.swift`（66）/ `NativeMLXKVCacheConfig.swift`（60）/ `NativeMLXMessageProjection.swift`（67）/ `NativeMLXCompletion.swift`（137，完成判定表＋完成行）/ `MLXSessionOps.swift`（459）/ `NativeMLXPrefixPool.swift`（124）/ `PrefixMemoryPool.swift`（329）/ `LifecycleGates.swift`（676） |
 | GGUF | `ManagedGGUFRuntime.swift`（315） | `GGUFEngineClient.swift`（292） |
@@ -111,6 +111,6 @@ ES/IS 核心文件公共前缀：`Packages/VeriCarryRuntime/Sources/VeriCarryRun
 
 ## 6. 更新
 
-本页与 [逐文件字典](FILES.md) 随 `main` @ `5635ba32`（2026-12-20）现树重算（314 文件 / 110,904 行；`InfoLoop.resolveOnce` 的 post-ranking 生成路径（basis JSON、缓存校验、payload 编码、source bindings、cited settlements、单事务 `recordInformationRetrieval` 与重试/复位分支）搬到 `InfoLoopResolutionCommit`，搬移体除跨文件引用外逐字一致；跨文件成员仅从 `private` 放宽到 `internal`）。
+本页与 [逐文件字典](FILES.md) 随 `main` @ `b6ba7c7f`（2026-12-20）现树重算（315 文件 / 110,923 行；`InfoLoop.resolveOnce` 的物理文件来源扫描（keyword 范围身份、occurrence 序号、file input/change/unavailable 记录、候选评分与 `SourceItemScopeObservation` 收集）搬到 `InfoLoopFileScanner`，搬移体除 context 引用外逐字一致）。
 计数口径：`git ls-files` 中 `VeriCarry/` 与 `Packages/*/Sources/` 下的产品 Swift 文件，排除 `*Tests*`、`tools/` 与所有 `Package.swift`；
 行数按 `wc -l`；`VeriCarryTests/` 不计入。代码变动后同步重算模块计数并重新生成 FILES.md，不要只改单条数字。
