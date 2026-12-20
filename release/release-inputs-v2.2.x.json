@@ -1053,8 +1053,24 @@
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationCitationEdgeTests.swift"
     },
     {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopCommitConcurrencyTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopCommitConcurrencyTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopDependencyTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopDependencyTests.swift"
+    },
+    {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopHitLinesTests.swift",
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopHitLinesTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopQueryTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopQueryTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopSettlementTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopSettlementTests.swift"
     },
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopTests.swift",
