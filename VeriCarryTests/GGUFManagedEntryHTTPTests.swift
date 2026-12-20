@@ -54,8 +54,13 @@ final class GGUFEngineStub: @unchecked Sendable {
         self.behavior = behavior
     }
 
-    static func start(port: UInt16, _ behavior: Behavior) throws -> GGUFEngineStub {
-        let listener = try NWListener(using: .tcp, on: NWEndpoint.Port(rawValue: port)!)
+    /// Binds the kernel-assigned loopback port instead of a picked one. Asking
+    /// for a port and closing the probe socket leaves a window in which the
+    /// kernel can hand that same port to an outgoing connection; a listener
+    /// created without an explicit port is bound by the kernel itself, so
+    /// there is nothing to race. `listener.port` reports the port it holds.
+    static func start(_ behavior: Behavior) throws -> GGUFEngineStub {
+        let listener = try NWListener(using: .tcp)
         let stub = GGUFEngineStub(listener: listener, behavior: behavior)
         let ready = DispatchSemaphore(value: 0)
         listener.stateUpdateHandler = { state in
@@ -70,14 +75,15 @@ final class GGUFEngineStub: @unchecked Sendable {
         }
         listener.start(queue: .global())
         guard ready.wait(timeout: .now() + 5) == .success,
-            case .ready = listener.state
+            case .ready = listener.state,
+            let assigned = listener.port
         else {
             listener.cancel()
             throw NSError(
                 domain: "GGUFEngineStub", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "stub engine did not become ready"])
         }
-        stub.port = port
+        stub.port = assigned.rawValue
         return stub
     }
 
@@ -180,9 +186,16 @@ final class GGUFEngineStub: @unchecked Sendable {
 enum GGUFRestFixture {
     /// Matches the production `ManagedGGUFRuntime.freeLoopbackPort()` contract:
     /// the kernel confirms the port is bindable before the listener takes it.
+    ///
+    /// The draw stays below the macOS ephemeral range (49152+), matching
+    /// `LOCALBTestSupport.randomPort`: an outgoing connection cannot be handed
+    /// a candidate as its source port between this probe and the listener's
+    /// own bind (CI run 50647503257 lost exactly that race on 51835). The
+    /// window is narrowed, not closed — callers still wait for listener
+    /// readiness and redraw on a bind failure.
     static func freePort() throws -> UInt16 {
         for _ in 0..<20 {
-            let candidate = UInt16.random(in: 42000...58000)
+            let candidate = UInt16.random(in: 42000...49151)
             let fd = socket(AF_INET, SOCK_STREAM, 0)
             guard fd >= 0 else { break }
             var addr = sockaddr_in()
@@ -282,7 +295,6 @@ final class GGUFEngineClientTests: XCTestCase {
 
     func testClientAssemblesSSEUsageAndCompletion() async throws {
         let stub = try GGUFEngineStub.start(
-            port: try GGUFRestFixture.freePort(),
             .sse([
                 #"{"choices":[{"delta":{"content":"节点"},"finish_reason":null}]}"#,
                 #"{"choices":[{"delta":{"content":"工期 42 天"},"finish_reason":"stop"}]}"#,
@@ -333,7 +345,6 @@ final class GGUFEngineClientTests: XCTestCase {
 
     func testClientKeepsReasoningOffTheAnswerChannel() async throws {
         let stub = try GGUFEngineStub.start(
-            port: try GGUFRestFixture.freePort(),
             .sse([
                 #"{"choices":[{"delta":{"reasoning_content":"先核对约束。"},"finish_reason":null}]}"#,
                 #"{"choices":[{"delta":{"reasoning_content":"再给出结论。"},"finish_reason":null}]}"#,
@@ -377,7 +388,6 @@ final class GGUFEngineClientTests: XCTestCase {
 
     func testClientAccumulatesFragmentedToolCalls() async throws {
         let stub = try GGUFEngineStub.start(
-            port: try GGUFRestFixture.freePort(),
             .sse([
                 #"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_abc","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null}]}"#,
                 #"{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"city\":"}}]},"finish_reason":null}]}"#,
@@ -425,7 +435,6 @@ final class GGUFEngineClientTests: XCTestCase {
 
     func testClientMapsLengthToCapped() async throws {
         let stub = try GGUFEngineStub.start(
-            port: try GGUFRestFixture.freePort(),
             .sse([
                 #"{"choices":[{"delta":{"content":"TRUNC"},"finish_reason":"length"}]}"#,
                 #"{"choices":[],"usage":{"prompt_tokens":3,"completion_tokens":1}}"#,
@@ -446,7 +455,6 @@ final class GGUFEngineClientTests: XCTestCase {
 
     func testClientSurfacesEngineHTTPErrorAsTypedFailure() async throws {
         let stub = try GGUFEngineStub.start(
-            port: try GGUFRestFixture.freePort(),
             .status(503, #"{"error":"model loading"}"#))
         defer { stub.stop() }
         let client = makeClient(port: stub.port)
@@ -472,7 +480,6 @@ final class GGUFEngineClientTests: XCTestCase {
 
     func testClientCancellationStopsTheStream() async throws {
         let stub = try GGUFEngineStub.start(
-            port: try GGUFRestFixture.freePort(),
             .sseStall(first: #"{"choices":[{"delta":{"content":"partial"},"finish_reason":null}]}"#))
         defer { stub.stop() }
         let client = makeClient(port: stub.port)
@@ -643,59 +650,80 @@ final class GGUFManagedEntryHTTPTests: XCTestCase {
         // Default: fixture dir with only tokenizer.adapter.json; identity shape matches existing
         // cases verbatim; only the consumption arm needs a selectable identity, via override.
         let effectiveModelPath: String = modelPathOverride ?? modelPath
-        let stub = try GGUFEngineStub.start(
-            port: try GGUFRestFixture.freePort(), behavior)
+        let stub = try GGUFEngineStub.start(behavior)
         let client = GGUFEngineClient(
             endpoint: .init(
                 baseURL: URL(string: "http://127.0.0.1:\(stub.port)")!,
                 model: "stub-gguf-model"))
         let identity = ProducerIdentity.identity(fromPath: effectiveModelPath)
-        let port = Int(try GGUFRestFixture.freePort())
-        let server = HTTPServer(
-            port: port,
-            modelId: "gguf-managed-entry-test",
-            bonjourEnabled: false,
-            generateHandler: { requestId, _, _, _, messages, tools, config, onChunk, onToolCall, onReasoning in
-                try await client.generate(
-                    requestId: requestId,
-                    messages: messages,
-                    tools: tools,
-                    config: config,
-                    onChunk: onChunk,
-                    onToolCall: onToolCall,
-                    onReasoning: onReasoning)
-            },
-            forkBranchHandler: { _, _, _, _ in
-                throw RuntError.generationFailed("GGUF 后端不提供分支快照")
-            },
-            deleteBranchHandler: { _, _, _, _ in
-                BranchDeletionOutcome(
-                    deletedBranch: "", hadLiveSession: false,
-                    remainingLiveBranches: [])
-            },
-            listBranchesHandler: { _, _ in [] },
-            checkHealthHandler: { true },
-            cancelGenerationHandler: { requestId in
-                client.cancel(requestId: requestId)
-            },
-            // Wiring identical to `ManagedGGUFRuntime.start`: the carrier-neutral single
-            // consumption authority. With nil here, the same opt-in is answered
-            // `.consumptionAuthorityUnavailable`, which from outside looks like a llama.cpp
-            // backend property — exactly the shape visible in CI before R-16.
-            settlementConsumption: makeSettleConsumeHandler(),
-            informationTurnProducer: {
-                InformationTurnProducer(modelIdentity: identity.model, identity: identity)
-            },
-            requestAdmission: RequestAdmissionScheduler(limit: 4)
-        )
-        server.configureLOCALBSecurityMode(.legacyPlaintextCompat)
-        try server.start()
+        // `freePort()` confirms a port is bindable and releases it; the listener
+        // binds later, so another socket can claim the port in that window
+        // (CI run 50647503257: NWError 48 Address already in use on
+        // 127.0.0.1:51835, then the 15 s readiness wait expired). Waiting for
+        // the listener state surfaces a bind failure immediately, so a lost
+        // race redraws a port instead of failing the case.
+        var started: (server: HTTPServer, port: Int)?
+        var lastStartupError: Error?
+        for _ in 0..<4 {
+            let port = Int(try GGUFRestFixture.freePort())
+            let server = HTTPServer(
+                port: port,
+                modelId: "gguf-managed-entry-test",
+                bonjourEnabled: false,
+                generateHandler: { requestId, _, _, _, messages, tools, config, onChunk, onToolCall, onReasoning in
+                    try await client.generate(
+                        requestId: requestId,
+                        messages: messages,
+                        tools: tools,
+                        config: config,
+                        onChunk: onChunk,
+                        onToolCall: onToolCall,
+                        onReasoning: onReasoning)
+                },
+                forkBranchHandler: { _, _, _, _ in
+                    throw RuntError.generationFailed("GGUF 后端不提供分支快照")
+                },
+                deleteBranchHandler: { _, _, _, _ in
+                    BranchDeletionOutcome(
+                        deletedBranch: "", hadLiveSession: false,
+                        remainingLiveBranches: [])
+                },
+                listBranchesHandler: { _, _ in [] },
+                checkHealthHandler: { true },
+                cancelGenerationHandler: { requestId in
+                    client.cancel(requestId: requestId)
+                },
+                // Wiring identical to `ManagedGGUFRuntime.start`: the carrier-neutral single
+                // consumption authority. With nil here, the same opt-in is answered
+                // `.consumptionAuthorityUnavailable`, which from outside looks like a llama.cpp
+                // backend property — exactly the shape visible in CI before R-16.
+                settlementConsumption: makeSettleConsumeHandler(),
+                informationTurnProducer: {
+                    InformationTurnProducer(modelIdentity: identity.model, identity: identity)
+                },
+                requestAdmission: RequestAdmissionScheduler(limit: 4)
+            )
+            server.configureLOCALBSecurityMode(.legacyPlaintextCompat)
+            do {
+                try await server.startAndWaitUntilReady(timeout: .seconds(5))
+                started = (server, port)
+                break
+            } catch {
+                lastStartupError = error
+                server.stop()
+            }
+        }
+        guard let started else {
+            stub.stop()
+            throw lastStartupError ?? NSError(
+                domain: "GGUFRestFixture", code: 3,
+                userInfo: [NSLocalizedDescriptionKey: "HTTPServer never became ready after 4 port draws"])
+        }
         defer {
-            server.stop()
+            started.server.stop()
             stub.stop()
         }
-        try GGUFRestFixture.waitUntilListening(port: port)
-        try await run(port, stub, client)
+        try await run(started.port, stub, client)
     }
 
     private func sendChatRaw(
