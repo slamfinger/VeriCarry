@@ -4,20 +4,21 @@
 
 | 项 | 值 |
 | --- | --- |
-| 版本 / 构建号 | 2.2.8 / 48 |
-| 版本性质 | 正式发布（构建 41 之后的累计修复与有界重构） |
+| 版本 / 构建号 | 2.2.8 / 50 |
+| 版本性质 | 正式发布（构建 48 之后的累计更新与有界重构） |
 | 分支 / 提交 | `main`；发布时以 tag 指向的提交为准 |
 | 平台 | Apple Silicon macOS 26.4+ |
-| 产物 | `VeriCarry-v2.2.8-48-3b535b99.dmg` |
-| 大小 | 23,736,389 bytes |
-| DMG SHA-256 | `e9b97b7f3447dd89a4e2e0ae48a8ea7a896027f9d0119574f923faac78de306d` |
-| 可执行文件 SHA-256 前八位 | `3b535b99` |
+| 产物 | `VeriCarry-v2.2.8-50-ae3ecc5e.dmg` |
+| 大小 | 23,684,337 bytes |
+| DMG SHA-256 | `58a3a89ccf937bda478f39569cbc82684ba4bd2c02415072fa3c300fe77a0933` |
+| 可执行文件 SHA-256 前八位 | `ae3ecc5e` |
 | 签名 | ad-hoc，未公证；首次打开需在「系统设置 → 隐私与安全性」放行 |
 
 DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 产品是什么、安装形态与能力面，见 [v2.2.7 说明](RELEASE_NOTES_v2.2.7.md)。第一至九节保留
-构建 33 的说明与证据；第十二节写构建 41 相对 33 的变化；第十三节写构建 48 相对 41 的变化。
+构建 33 的说明与证据；第十二节写构建 41 相对 33 的变化；第十三节写构建 48 相对 41 的变化；
+第十四节写构建 50 相对 48 的变化。
 
 ## 二、一处配置
 
@@ -207,3 +208,44 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
   200 `completed`；未知模型探针 404；build 48 trace 窗口 `reuseMiss 0`、`ERROR 0`。
 - 更完整的打包、装机与请求读数见
   [`PACK_v2.2.8-build48_20261220.md`](PACK_v2.2.8-build48_20261220.md)。
+
+## 十四、本构建（50）相对（48）
+
+### llama.cpp：跟随上游最新，并保留精确重建
+
+- **默认改为跟随上游最新**：`LlamaCppInstaller` 不再要求 `pinnedRef`；新装 `clone --depth 1`
+  上游默认分支 HEAD，已有检出 `fetch --depth 1 origin HEAD` + `reset --hard FETCH_HEAD`；
+  解析到的 commit 写入日志与引擎身份账本。旧默认 pin 自动迁移为 `pinnedRef = nil`。
+- **Rebuild Exact Revision**：`EngineRecipe.isExactRevision` 只接受 40 位 commit SHA；
+  `exactRevisionCloneCommands` / `exactRevisionCheckoutCommands` 用 `fetch <sha>` +
+  `checkout --detach`（无 `git pull`）；`EngineIdentityLedger.latestExactRevision` 取最新记录的
+  精确 commit；`EnvManager.rebuildLlamaCppExactRevision()` 与
+  `LlamaCppInstaller.setupEnvironment(force:exactRevision:)` 按该提交重建，不短路已安装二进制，
+  账本无记录时 fail-closed（不静默退回 Latest）。
+
+### 有界重构（行为不变）
+
+- ESISDatabase 迁移拆分、InfoLoop 检索流程拆分、NativeMLX 职责拆分并继续抽出 prefill 准备 /
+  流入口 / 会话淘汰决策与回收阶段；Responses 流式拆成 prepare/execute/finish 再拆 execute
+  四阶段；EnvManager 拆出下载 / 进程 / HF 自举 / llama.cpp 安装 / 模型下载后，再拆
+  llama.cpp 安装为源码准备 / 编译 / 安装 / 验证阶段；测试套件按行为拆分（ESISDatabase 6 套、
+  InformationLoop 5 套、DigestPrefixSubstitution 4 套）。
+- 本轮新增的 21 个阶段助手按引用审计收紧为 `private`，不扩大跨文件可见性。
+
+### 文档
+
+- README 证据边界「增量重建」口径改为「在 digest 替换和增量重建下，物理前缀命中属于架构必然结果。」
+
+### 本包验证
+
+- Xcode Release 构建（`ENABLE_CODE_COVERAGE=NO CLANG_COVERAGE_MAPPING=NO`）通过；
+  `hdiutil verify` VALID；`codesign --verify --deep --strict` 通过（adhoc）；
+  Info.plist 为 2.2.8 / 50；包内 24 个文件，无 sqlite / jsonl / log；可执行文件路径字面量已擦除。
+- `xcodebuild build-for-testing` 通过；`swift test --filter EngineRecipeTests` 16 / 0；
+  `release_manifest.py check` 与 `ruling_landings.py` PASS。
+- 安装版真实请求：`GET /v1/models` 200（26 项）；`GET /v1/vericarry/env` 200（schema 69）；
+  `GET /v1/vericarry/is/status` 200（`preflight.ok=true`、`corrupt_objects=0`、
+  `dangling_references=0`）；`POST /v1/vericarry/search` 200；未知模型探针 404。
+- build 50 trace 窗口（`READY` 00:03:30.392 起 178 行）：`ERROR` 0，`REJECT` 1（本轮未知模型探针）。
+- 更完整的打包、装机与请求读数见
+  [`PACK_v2.2.8-build50_20261221.md`](PACK_v2.2.8-build50_20261221.md)。
