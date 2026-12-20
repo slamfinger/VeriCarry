@@ -2,9 +2,9 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `ea197c9f`（2026-12-20 现树）。
+**快照**：`main` @ `d4bbda5e`（2026-12-20 现树）。
 
-**口径**：产品源码 324 个 Swift 文件 / 111,078 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 325 个 Swift 文件 / 111,115 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
@@ -215,7 +215,7 @@
 - **SocketTransport.swift**（281）— 无 Network 的 socket 传输：`SocketWireListener` / `SocketWireConnection`，loopback 明文或非 Apple 平台 OpenSSL TLS。
 - **WireTransport.swift**（59）— `WireConnection` / `WireListener` 协议与状态枚举：传输层对 `HTTPServer` 暴露的唯一接缝。
 
-## VeriCarry/Protocol/Wire（43 文件 / 16,847 行）— 四个 wire 面＋管理面
+## VeriCarry/Protocol/Wire（44 文件 / 16,884 行）— 四个 wire 面＋管理面
 
 - **AnthropicMessagesStream.swift**（190）— 把本地答案写成 Anthropic Messages SSE 词表。
 - **ChatInfoRules.swift**（198）— 纯 Chat 信息规则：助手回显、主问题提取、会话转写/结算声明分类、工具续接判断与 owner 根的 `root_id(s)` 校验；无 HTTP/DB 依赖。
@@ -248,7 +248,8 @@
 - **HTTPServerResponsesNonStreaming.swift**（607）— Responses 非流式端点：解析、复用/消费、生成、结算与错误。
 - **HTTPServerResponsesParams.swift**（324）— Responses 参数解析包装：委托 `ResponsesRequestContract` 并记录浅层 trace。
 - **HTTPServerResponsesState.swift**（507）— Responses 流式状态机：事件序列、工具调用/URL 引用、取消与完成。
-- **HTTPServerResponsesStreaming.swift**（1,045）— Responses 流式端点：SSE 事件顺序、passthrough、compaction 回答与失败终止；200 头之前的拒绝门在 `streamingResponsesGate`。
+- **HTTPServerResponsesStreaming.swift**（528）— Responses 流式端点入口：预处理与 SSE 头、defer 编排与三阶段调用；阶段助手在 `HTTPServerResponsesStreamingPhases.swift`。
+- **HTTPServerResponsesStreamingPhases.swift**（554）— Responses 流式三阶段：`prepareResponsesStream`（准入/身份/续接门/IS 上下文与预算）、`executeResponsesStream`（排队/复用/生成/结算/终止事件）、`finishResponsesStreamFailure`（审计＋关轮＋`response.failed` 公共尾部）。
 - **HTTPServerSettleRoutes.swift**（148）— 结算/复用写路由：es settle/consume 工具桥、declare-reuse、reconcile。
 - **HTTPServerToolArguments.swift**（296）— IS/ES 工具分件：传输参数解析与严格工具参数校验。
 - **HTTPServerTools.swift**（267）— IS/ES 工具层的公共件：客户端凭据/身份、runInfoTool 路由、复用声明与库打开；按域分件见上（MCP 门 2026-12-12 关闭后不再含 JSON-RPC）。
