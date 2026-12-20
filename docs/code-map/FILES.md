@@ -2,14 +2,14 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `05e9ea70`（2026-12-21 现树）。
+**快照**：`main` @ `ab1cb253`（2026-12-21 现树）。
 
-**口径**：产品源码 330 个 Swift 文件 / 111,749 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 330 个 Swift 文件 / 111,741 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift` 单独成节。
 
 
-## VeriCarryRuntimeContract（75 文件 / 30,751 行）— ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`）
+## VeriCarryRuntimeContract（75 文件 / 30,743 行）— ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`）
 
 - **AsyncLock.swift**（52）— 异步锁：FIFO 交接，允许跨 await 持有。
 - **Bootstrap.swift**（205）— 启动预检：fail-closed 报告＋launchedAt 贯通。
@@ -69,7 +69,7 @@
 - **ManagedCont.swift**（576）— 受管续接：pinAnchor 依赖闭包校验（TOCTOU 收口）＋sourceDependencies 声明。
 - **ManagedPaths.swift**（128）— 受管路径（databaseURL 等）。
 - **ManagedRefusal.swift**（301）— 失败记录：身份双前缀拒绝分类。
-- **MechanicalDigest.swift**（701）— 工具腿的机械摘要（version 3）：工具名决定类别（leg 是操作不是文本），切段/选句/引用坐标渲染；未识别才 head/tail 并显式标注。
+- **MechanicalDigest.swift**（692）— 工具腿的机械摘要（version 4）：工具名决定类别（leg 是操作不是文本），切段/选句/引用坐标渲染；未识别或提取为空完整回退原文（无 head/tail 兜底）。
 - **ModelDiscovery.swift**（206）— 模型目录发现（无缓存，逐次扫）。
 - **ModelRouteID.swift**（46）— 模型 id 的路由判据（协议解析、设置面板、引擎选择、IS 归属同读一处）
 - **ProjectNoteEpoch.swift**（73）— project_notes.recorded_at 的 epoch 归一（与 ESISDatabase.stamp 同口径）
@@ -84,7 +84,7 @@
 - **TopicSemanticGenesis.swift**（161）— 主题范围的 append-only 澄清：身份在 topic_chains，按 genesis 段内容寻址。
 - **TopicSemanticRouter.swift**（165）— 显式主题引用解析；未命中/多命中保持 ambiguous，不臆造相似度。
 - **TopicSemanticWire.swift**（133）— 主题语义的模型线格式：prompt 组装＋严格 JSON 解析（malformed / unknown topic 拒绝）
-- **TurnDigest.swift**（934）— 轮摘要：prompt/parse/sourceSHA256/staleSource 分类。
+- **TurnDigest.swift**（935）— 轮摘要：prompt/parse/sourceSHA256/staleSource 分类。
 - **WindowsFileSystem.swift**（309）— Windows 上的 fd→HANDLE 映射与 POSIX 形状的文件调用（`LibC` 门的非 Apple 实现）。
 
 ## VeriCarry2Experimental（17 文件 / 2,704 行）— MLX 载体（执行状态、分段引擎、内存前缀身份）
