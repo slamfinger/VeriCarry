@@ -13,7 +13,7 @@
 R-14	docs/MIGRATION_2026-12-06_RESEARCH_SPLIT.md	R-14	两仓归仓分工：研究件进研究仓，产品代码与工具进产品仓
 R-16	VeriCarryTests/GGUFManagedEntryHTTPTests.swift	R-16	GGUF 载体的结算消费入口与载体中立 handler
 R-25	docs/decisions/ADR_TOKEN_PREFIX_REUSE_20261122.md	该门的证据基础已失效	L3 九格线闭合为不可用：27/29 门提法随之失效
-R-25	docs/knowledge/open-problems/README.md	Digest 的来源充分性无自动检查	充分性无自动检查，扩样预注册作废
+R-25	docs/knowledge/open-problems/README.md	L3 来源载体已自动门控	L3 载体保真 / 解析 / 预算自动门已落地；自由文本摘要的通用语义充分性仍未自动判定，扩样预注册作废
 R-33	docs/knowledge/invariants/INVARIANT_RENDER_IS_A_PURE_FUNCTION.md	易失层不落表	易失表退役：工具腿不落表，渲染是纯函数，IS 只落问答全文
 R-34	docs/AGENT-ACCESS.md	冻结块的刷新边界	冻结块只在提问边界刷新，工具循环中途不刷新
 R-34	VeriCarry/Protocol/Wire/HTTPServerChatInfo.swift	held != nil, retained == nil	实现锚点：中途唯一刷新理由

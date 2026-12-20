@@ -10,7 +10,7 @@
 - [身份锚定替换门与活跃会话驱逐保护（2026-11-23）](ADR_ANCHORED_SUBSTITUTION_GATE_20261123.md)：已实施。替换门按问题正文 SHA-256 锚定到真实用户消息；未结算头轮与未锚定轮保持原文；每次门判定打 reason 日志，终结静默失败。
 - [暖摘要：结算即落库与即时替换（2026-11-23）](ADR_WARM_DIGEST_SETTLE_TIME_20261123.md)：已实施。摘要不再等空窗异步排空——答案送达后、admission permit 释放前在暖阶段产出并落库，下一轮替换门立即放行，无 raw 尾滞后。
 - [折叠复用轮摘要零调用复制与结算 demand 新鲜度改绑（2026-11-23）](ADR_FOLDED_DIGEST_COPY_SETTLE_REBIND_20261123.md)：已实施。复用轮按 `question|answer` 键零调用复制源摘要；结算腿按 `resultSHA256` 一致性改绑到当前 candidate，否则 fail-closed。
-- [Ingress Canonical IR：语义适配层（2026-11-28）](ADR_INGRESS_CANONICAL_IR_20261128.md)：Accepted，**实现层待接入**。L1 wire 走事实标准、L2 语义结构自建 IR、L3 chat_template 不碰。
+- [Ingress Canonical IR：语义适配层（2026-11-28）](ADR_INGRESS_CANONICAL_IR_20261128.md)：Accepted；**已接入**——Chat / Responses / Anthropic 入口的 IR 观测与规范化已落在 `IRAdapters.swift` / `IRNorm.swift`，trace 打 `[INGRESS_IR]`；MCP adapter 已随 MCP 退役移除。L1 wire 走事实标准、L2 语义结构自建 IR、L3 chat_template 不碰。
 - [消费契约的归属与技能条款（2026-12-12）](ADR_CONTRACT_OWNERSHIP_20261212.md)：生效。全局消费契约的唯一副本是 IS 的 `contract@owner` note，产品侧只读、不硬编码、**不按客户端适配**；技能条款随契约进系统块，对所有 Agent 同一份。旧 V0 实验路径已删除（2026-12-15），本仓不含技能实现。
 
 - [Digest 读数的来源与宣称口径（2026-12-14）](ADR_DIGEST_METRICS_20261214.md)：已执行。读数取自 `[ELEMENT_PREFIX]` trace（真实请求字节），`tools/digest_metrics.py` 复现；只宣称渲染层字节，不宣称 KV 命中、速度或成本。`element_digests` 已于 v69 退役，外部核查「建表未接写」不成立。

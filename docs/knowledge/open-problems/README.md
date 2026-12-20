@@ -11,11 +11,10 @@
 | # | 问题 | 状态 | 证据 / 边界 |
 |---|---|---|---|
 | 1 | 自动答案复用的条件与冻结刷新成本 | **部分修复 · 残余只剩成本读数** | R-35（2026-12-12）撤销了「本轮 resolve 的 demandID 必须等于历史答案绑定的 demandID」：IS 结果复用不再以 demand identity 为门，`reusableAnswer` 只硬拒记录缺失与内容为空；上游失效、来源变化、内容改写按 R-42 随带风险提示（`settlementFreshnessGate` + `riskNotices`）复用，不再默认拒绝。2026-11-08 的冻结缺口（`ISContextLedger.stabilize` 与当前候选分叉时复用门读冻结快照）已由分叉时整轮刷新修复（`frozenRefresh=1`），同批留 Chat/Responses 隔离回归。**残余**：冻结刷新频率与前缀成本的时间读数仍无；字节读数已有（`tools/digest_metrics.py`，见 README「已测量的读数」），不替代时间读数。 |
-| 2 | 已结算答案在后续同 scope 请求中的消费资格与安装版 replay 证据 | 未关闭（部分观察已有） | [IS 外部轮次合同](../../architecture/IS_EXTERNAL_TURN_CONTRACT_20261030.md) §10：该窗口未观测同 scope 后续消费。§11.1 的 `replay=1` 是检索上下文复用标记，不是答案结算消费；§11.3 的 `model_calls=0` 后台标题/建议复用是跨日、跨 scope 的历史观察，不能代替同 scope 受控验收。Qoder 的 24408-token `memPoolHit` 是物理前缀/KV 加速，也不是 IS 语义答案复用。**更正（2026-12-14 外部审核；2026-12-15 复核）**：本机账本这 82 条 `information_reuse_events` 的 76 个 `session_id` 中，带标签的来自测试与探针——`info-…` 出自 `ImportedTurnLedgerTests`，`t1-complete-…` / `t1-capped-…` 出自 `GenerationCompletionRealModelE2ETests`，其余为 `ab-on/off-…`、`lh-/h50-on/off-…`、`probe-shape-…`、`anchor-probe-…`、`pe-e1-…`、`qoder-e1-…`、`mcp-…` 等一次性探针；裸 UUID 不全是测试：17 个裸 UUID 中 14 个有聊天记录（其余 3 个 0 行），其中至少 10 条的来源结算是真实答复（如 `01a1f809` 2026-11-20 的“PR #295 的 CI 队列里，让我确认是否卡住。”），其余为探针/压力测试输出或上下文注记，因此这 82 条不能整体读作测试，也不能一概否认真实流量下的复用。**没有一条属于 2026-12-13/14 实际服务 Codex 的会话**（最晚复用事件 2026-12-12 23:35）；同一本机账本里该会话有 6,710 条 `chat_messages` 与 383 条轮摘要（2026-12-15 读取），却在复用表 **0 行**。同库 `settlement_consumptions` 仅 **7 行**，全部落在 2026-10-26 19:46–20:19 的同一段 A/B 实验里（`demand_class=exact-repeat`，`canonical_text` 为字面量 `b7 exact repeat…` / `c0 exact repeat…`）——该表为空不等于复用表没有真实事件。真实流量里确有零模型调用路径，但机制不同：`[COMPACT_ANSWER] … model_calls=0`（截至 2026-12-15 保留日志 40 次，全部来自主会话；12-13/14 两天 16 次）是 VeriCarry 用 IS 直接回答客户端的**压缩请求**，按实现「本地合成的答复不是模型回复，不进响应历史」，与答案复用短路（响应体 `vericarry.answer_reuse`）不是同一机制，不得合并计为同一证据。尚缺的是同 scope 的受控安装版 replay 验收；不得把不同层次的 replay / reuse 合并为同一证据。 |
 | 4 | 本地路径缺少 `request_id` / `source_provider` | 未关闭 / 待裁定 | 同合同 §10；字段当前仅由历史外部数据合同路径使用 |
 | 5 | Agent 类别（后台 rollout、内部记账等）的 `thread_source` 取证与检索资格 | 未关闭 | 同合同 §9；类别值及资格规则尚未完整取证 |
 | 6 | W4 校准样本污染 | 独立问题未关闭 | prefill 时间门控路线已撤销；撤销不是修复，样本污染仍需独立处理 |
-| 15 | Digest 的来源充分性无自动检查 | 未关闭 | 研究仓 R-25（2026-12-10）：L3 九格线闭合为**不可用**——digest 臂的 L3 source carrier 逐字回灌了被评分字段（`source_id / version / status / supersedes / value`），主判据由构造保证；判据脚本哈希锁在自身 9 个 case 上；`runs/` 无一份 `execution_valid=true`。因此「9/9」不得读作 digest 充分性的证据，扩样预注册作废、不执行。充分性目前**无自动检查**，也不再以该线为唯一实测路径。本仓读数只宣称渲染层字节（`tools/digest_metrics.py`），不宣称充分性。 |
+| 15 | Digest 自由文本摘要的通用语义充分性 | **部分闭合 · L3 来源载体已自动门控；通用语义判定未关闭** | 产品侧 L3 source carrier 已有自动门：`TurnDigestText.sourceCarrier` 逐字渲染，解析 / 预算失败回退原文（`HTTPServerDigestRendering` 的 `l3_source_parse` / `l3_source_budget`、`DigestPrefixCompaction.briefPreservingSources`），并由 `TurnDigestReceiptTests`、`DigestPrefixSubstitutionTests`（`testL3SourceCarrierRendersVerbatimBesideDigest`、`testMalformedL3SourceFallsBackToRawHistory`、`testL3SourceBudgetFailureKeepsRawHistory`）与 `DigestPrefixCompactionPureTests` 固定。研究仓 R-25（2026-12-10）判的是旧 L3 九格线夹具逐字回灌被评字段、不能作为证据；它不代表产品 Digest 失败，扩样预注册作废。**仍未关闭的是自由文本摘要超出 carrier 的通用语义充分性自动判定**；本仓只宣称 L3 载体保真与渲染层字符读数（`tools/digest_metrics.py`），不宣称通用语义充分性。 |
 | 7 | 断连→重试的前缀保留 / 冷 prefill 不匹配 | 未关闭，待安装版验收 | [取消与 prefill ADR](../../decisions/ADR_LOCAL_OFFLINE_PREFILL_AND_CANCEL_20261030.md)：build 31 detach / bounded orphan 实现已落地；真机前缀保留路径未成立 |
 
 ## 使用规则
@@ -27,6 +26,19 @@
 ## 已关闭（保留证据）
 
 本表只登记尚未关闭的问题。下面保留已关闭条目的证据原文，不再随表维护；编号不复用。
+
+### 第 2 条 · 已结算答案在后续同 scope 请求中的消费资格与安装版 replay 证据
+
+**已关闭（2026-12-21）**。
+
+关闭读数：
+
+- **安装版真实请求（build 42，`PACK_v2.2.8-build42_20261218.md`）**：对已结算问句再次 `POST /v1/chat/completions`（`model=local`）→ `answer_reuse=true`、`model_calls=0`、带 `settlement_id`。
+- **本地真实流量 trace**：`~/.vericarry/logs/native_mlx_trace.log.2/.3` 在 2026-12-17 02:49–02:50 与 2026-12-18 14:23–14:25 记录 `[IS_REUSE] settlement=... demand=... model_calls=0 candidate_demand=...`；12-18 窗口对应安装版 build 42。
+- **自动化回归**：`ChatAnswerReuseHTTPTests`（含流式 `testStreamingExactRepeatIsServedWithoutModelCall`、`testChangedCurrentDemandStillServesTheSettledAnswer`）、`ResponsesAnswerReuseHTTPTests`（含 `testExactRepeatIsServedWithoutModelCall`、`testStreamingRepeatIsServedWithoutModelCall`、`testDifferentProducerIdentityStillReusesSettledText`）与 `GenerationCompletionRealModelE2ETests.testNaturallyCompletedTurnSettlesAndReusesWithoutModelCall`（真实 MLX 模型，`answer_reuse=true` / `model_calls=0` / `settlement_id` 对齐）。
+- **边界**：这些读数证明同 scope 已结算答案在后续请求中可复用且零模型调用；仍不把 `[COMPACT_ANSWER]`、后台标题复用或 Qoder 的 `memPoolHit` 混入这一结论。
+
+**2026-12-15 原未关闭分析（保留）**：[IS 外部轮次合同](../../architecture/IS_EXTERNAL_TURN_CONTRACT_20261030.md) §10：该窗口未观测同 scope 后续消费。§11.1 的 `replay=1` 是检索上下文复用标记，不是答案结算消费；§11.3 的 `model_calls=0` 后台标题/建议复用是跨日、跨 scope 的历史观察，不能代替同 scope 受控验收。Qoder 的 24408-token `memPoolHit` 是物理前缀/KV 加速，也不是 IS 语义答案复用。**更正（2026-12-14 外部审核；2026-12-15 复核）**：本机账本这 82 条 `information_reuse_events` 的 76 个 `session_id` 中，带标签的来自测试与探针——`info-…` 出自 `ImportedTurnLedgerTests`，`t1-complete-…` / `t1-capped-…` 出自 `GenerationCompletionRealModelE2ETests`，其余为 `ab-on/off-…`、`lh-/h50-on/off-…`、`probe-shape-…`、`anchor-probe-…`、`pe-e1-…`、`qoder-e1-…`、`mcp-…` 等一次性探针；裸 UUID 不全是测试：17 个裸 UUID 中 14 个有聊天记录（其余 3 个 0 行），其中至少 10 条的来源结算是真实答复（如 `01a1f809` 2026-11-20 的“PR #295 的 CI 队列里，让我确认是否卡住。”），其余为探针/压力测试输出或上下文注记，因此这 82 条不能整体读作测试，也不能一概否认真实流量下的复用。**没有一条属于 2026-12-13/14 实际服务 Codex 的会话**（最晚复用事件 2026-12-12 23:35）；同一本机账本里该会话有 6,710 条 `chat_messages` 与 383 条轮摘要（2026-12-15 读取），却在复用表 **0 行**。同库 `settlement_consumptions` 仅 **7 行**，全部落在 2026-10-26 19:46–20:19 的同一段 A/B 实验里（`demand_class=exact-repeat`，`canonical_text` 为字面量 `b7 exact repeat…` / `c0 exact repeat…`）——该表为空不等于复用表没有真实事件。真实流量里确有零模型调用路径，但机制不同：`[COMPACT_ANSWER] … model_calls=0`（截至 2026-12-15 保留日志 40 次，全部来自主会话；12-13/14 两天 16 次）是 VeriCarry 用 IS 直接回答客户端的**压缩请求**，按实现「本地合成的答复不是模型回复，不进响应历史」，与答案复用短路（响应体 `vericarry.answer_reuse`）不是同一机制，不得合并计为同一证据。尚缺的是同 scope 的受控安装版 replay 验收；不得把不同层次的 replay / reuse 合并为同一证据。
 
 ### 第 3 条 · 客户端断连后本地轮仍停留在 `pending`，存储状态未表达请求已结束
 

@@ -1,6 +1,8 @@
-# 验收证据索引（2026-12-18）
+# 验收证据索引（2026-12-21）
 
-**性质**：当前状态的证据导航，不是研究记录，也不替代源码与测试。每条只写已经存在、可复核的读数，并标明层级与边界；不复述研究仓的实验过程，不把测试层通过扩大为安装版、第三方 Agent 或跨平台验收。
+**基线**：`main @ d308a545`；当前发布 `v2.2.8-50`；最近一次全绿 `Open Source CI` 为 run `50656590420`（12 项实跑成功，release 附件回填按设计 skipped）。
+
+**性质**：当前状态的证据导航，不是研究记录，也不替代源码与测试。每条只写已经存在、可复核的读数，并标明层级与边界；已取得的安装版、客户端与跨平台读数直接列入对应节，不把单一层读数外推到未测层。
 
 **用法**：先看本节层级口径，再按条目进入原始记录；引用数字必须带日期与口径。
 
@@ -10,10 +12,19 @@
 |---|---|---|
 | 源码 / 单测 | `swift test` 与 Xcode 测试 | `VeriCarryTests/`、`Packages/*/Tests/` |
 | CI | `Open Source CI` 与跨平台车道 | `.github/workflows/`、GitHub Actions 运行记录 |
-| 本机安装版 | 装进 `/Applications` 后跑真实请求 | [build 45 打包记录](releases/PACK_v2.2.8-build45_20261219.md)「已验证（本机）」；[build 44 记录](releases/PACK_v2.2.8-build44_20261219.md)；[build 43 记录](releases/PACK_v2.2.8-build43_20261218.md)；[build 42 记录](releases/PACK_v2.2.8-build42_20261218.md)；[v2.2.8 发布说明](releases/RELEASE_NOTES_v2.2.8.md) §九（构建 41） |
+| 本机安装版 | 装进 `/Applications` 后跑真实请求 | [build 50 打包记录](releases/PACK_v2.2.8-build50_20261221.md)；[build 49 记录](releases/PACK_v2.2.8-build49_20261220.md)；[build 47 记录](releases/PACK_v2.2.8-build47_20261220.md)；[build 45 记录](releases/PACK_v2.2.8-build45_20261219.md)；[build 42 记录](releases/PACK_v2.2.8-build42_20261218.md) |
 | 本机多 Agent 客户端 | Codex / ZCode / Qoder 在同一安装版窗口内 | [IS 外部轮次合同](architecture/IS_EXTERNAL_TURN_CONTRACT_20261030.md) §11 |
 | 本机大模型操作 | 本机 MLX 模型经受管入口作答 | 本机 `~/.vericarry/logs/native_mlx_trace.log*`；`RealModel*` 测试类 |
 | 跨平台发行 | Windows / Linux 包与安装实跑 | [Portable shell ADR](decisions/ADR_PORTABLE_SHELL_20261215.md)「取证」；[RELEASE.md](../RELEASE.md) |
+
+### 当前基线（2026-12-21）
+
+- **CI**：`Open Source CI` run [`50656590420`](https://github.com/slamfinger/VeriCarry/actions/runs/50656590420)，head `d308a545`，全部实跑 job success：macOS P0/P1 HTTP and MCP、macOS targeted tests、macOS answer-reuse regressions（isolated）、VeriCarryRuntime contract tests（isolated source target）、LOCALB core package tests、VeriCarryCore cross-platform（ubuntu-24.04 / windows-latest）、Transcript collection package（macOS / Ubuntu / Windows）、Release audit；`Attach portable packages to the release` 按设计 skipped。
+- **当前发布**：`v2.2.8-50`（tag `v2.2.8-50`，published 2026-12-20T16:46:17Z），7 个资产齐全：macOS DMG、Windows zip 与每用户安装器、Linux tar.gz / deb / rpm 与 `SHA256SUMS.txt`；身份见 [RELEASE.md](../RELEASE.md)。
+- **本机安装版 build 50**：DMG `VeriCarry-v2.2.8-50-ae3ecc5e.dmg`（23,684,337 bytes）已校验并装入 `/Applications/VeriCarry.app`，真实请求与 trace 见 [PACK_v2.2.8-build50_20261221.md](releases/PACK_v2.2.8-build50_20261221.md)「已验证（本机）」。
+- **本机大模型与连续性链路**：build 47 实机（本机 MLX + Codex CLI）记录元素折叠后前缀复用 `reuse=true cacheHitTokens=11488 cacheEff=0.98`，窗口 `reuseMiss=0`；build 49 实机 trace 记录前缀追加、Digest 替换与工具腿折叠；build 42 安装版记录已结算问句 `answer_reuse=true model_calls=0 settlement_id`。
+
+### 重构期间复验（2026-12-18）
 
 - **本机测试基线**（2026-12-18，提交 `cc634dc4` 的验证记录）：`build-for-testing` PASS；`ResponsesSettlementConsumptionHTTPTests` 12/12、`SettlementConsumptionEntryParsingTests` 1/1；14 组 app-hosted 套件 168 tests / 0 failures（此前 P0 基线的 4 failures 已按 R-42 合同对齐修正并纳入 macOS CI）。
 - **重构后复验**（2026-12-18，提交 `203ad99b`，IS/ES 工具层按域拆分后）：`swift test --filter 'MechanicalDigestTests|ISContextLedgerTests'` 41 tests / 0 failures；14 组 app-hosted 套件 168 tests / 0 failures（隔离跑）；`release_manifest.py check` 与 `ruling_landings.py` PASS。
@@ -56,6 +67,7 @@
 
 ## 2. 本机多 Agent 客户端
 
+- **安装版答案复用（build 42）**：[build 42 打包记录](releases/PACK_v2.2.8-build42_20261218.md) 记录 `/Applications/VeriCarry.app` 上对已结算问句再次 `POST /v1/chat/completions`（`model=local`）返回 `answer_reuse=true`、`model_calls=0`、带 `settlement_id`；本机 trace 在 2026-12-18 14:23–14:25（build 42 窗口）另有 `[IS_REUSE] ... model_calls=0` 行。同 scope 的 Chat / Responses 流式与非流式回归见 `ChatAnswerReuseHTTPTests`、`ResponsesAnswerReuseHTTPTests`，真实 MLX 复验见 `GenerationCompletionRealModelE2ETests.testNaturallyCompletedTurnSettlesAndReusesWithoutModelCall`。
 - **证据**：[IS 外部轮次合同](architecture/IS_EXTERNAL_TURN_CONTRACT_20261030.md) §11「三方真实客户端窗口：Codex / ZCode / Qoder（2026-10-30 13:45–14:01）」。安装版 PID 63514、`:8000`；三家客户端各发一条「你好」并走受管入口。
 - **读数**：Codex 用户轮 261→264（`committed`，结算 `D2450577-…` valid/VALID）与 rollout 分析 262→265（`committed`，结算 `0831BE71-…` valid/VALID）；ZCode 263→`53A24744-…` `committed` / valid / VALID；Qoder 258→269 `committed`，答案结算 `27A4CD73-C5BB-4055-8F4C-6802F13DE42D` valid/VALID（14:01:01，墙钟 15 分 03 秒，靠内存前缀池命中完成）。同窗口三条「你好」共享同一 IS 检索块（`replay=1`）。
 - **边界**：这是 2026-10-30 的窗口快照，不是对所有客户端 / wire 的长期保证；ZCode / Qoder 的 scope 归因为推断（需 `VERICARRY_TRACE_CLIENT_HEADERS=1` 才能确认）；证据原件路径 `build/a32/three-agent-live-20261030/` 与 `build/a33/qoder-settled-20261030/` 不在仓内（`build/` 未入库）。
@@ -63,21 +75,23 @@
 ## 3. 本机大模型操作
 
 - **本机 trace**：`~/.vericarry/logs/native_mlx_trace.log.1` 中 `route=ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit` 共 82 行 `[PROTOCOL]` 记录（日志时间 2026-12-17 02:46 – 2026-12-18 01:11），经 Responses 受管入口；2026-12-17 03:09–03:10 的一条本机模型请求（`r=206f3e41`，`toolCalls=1`）产出 Codex app 工具调用，随后记录 `mcp__codex_app_read_thread_terminal` 的工具结果。本机库 `chat_messages` 中该模型累计 1,960 行（最后一条 2026-12-17 17:11 UTC）。
+- **build 47 本机 MLX + Codex CLI**：[build 47 打包记录](releases/PACK_v2.2.8-build47_20261220.md) 记录直接 `/v1/responses` 两轮与 Codex CLI 实跑：元素折叠后第 2 轮 `reuse=true`，Codex CLI 会话 `cacheHitTokens=11488 cacheEff=0.98 mode=prefix promptTokens=199`；build 47 `[READY]` 之后窗口 `reuseMiss=0`、`ERROR=0`，`[REJECT]` 3 条均为主动探针。
 - **测试**：`VeriCarryTests/` 的 7 个 `RealModel*` 测试类（`GenerationCompletionRealModelE2ETests`、`ResponsesContinuationRealModelE2ETests`、`ToolEchoContinuationRealModelE2ETests`、`RealModelStreamingCancelRetryE2ETests`、`LiveSessionCeilingEvictionRealModelTests`、`MemoryReliefRealModelTests`、`GGUFManagedEntryRealModelE2ETests`），缺本机权重时 `XCTSkip`，不拿 stub 顶替。
 - **边界**：trace 是请求发生时的诊断读数（Release 默认需开诊断日志才有）；样本只代表本机已加载模型与当次配置，不外推到其他模型 / 架构族。
 
 ## 4. 跨平台发行
 
-- **GitHub Release**：`v2.2.8-41`（published 2026-12-17T01:24:57Z，target `main`，非 draft / prerelease）共 7 个资产：`VeriCarry-v2.2.8-41-c7578aee.dmg`、`VeriCarry-v2.2.8-41-win-x64.zip`、`vericarry_2.2.8-41_x64-setup.exe`、`VeriCarry-v2.2.8-41-linux-x64.tar.gz`、`vericarry_2.2.8-41_amd64.deb`、`vericarry-2.2.8-41.x86_64.rpm`、`VeriCarry-v2.2.8-41-SHA256SUMS.txt`（覆盖 5 个便携包）。DMG 大小 `23,654,707` bytes、SHA-256 `eed86e3b…f64d` 与 [RELEASE.md](../RELEASE.md) 一致。
-- **2026-12-18 复核**：GitHub Releases API 返回的资产 `digest`（sha256）与 [RELEASE.md](../RELEASE.md) 的 DMG 值及 `SHA256SUMS.txt` 的 5 条便携包值逐条一致（DMG `eed86e3b…f64d`、win-x64 `b0be3afa…2cb2`、linux-x64 `420f2d3b…8bb1`、setup.exe `8979bc4d…2a65`、deb `1a3e3bf5…e7c3`、rpm `9ea17c62…e1f6`）。
+- **当前 GitHub Release**：`v2.2.8-50`（published 2026-12-20T16:46:17Z，target `main`）共 7 个资产：`VeriCarry-v2.2.8-50-ae3ecc5e.dmg`（23,684,337 B）、`VeriCarry-v2.2.8-50-win-x64.zip`（54,459,221 B）、`vericarry_2.2.8-50_x64-setup.exe`（54,301,983 B）、`VeriCarry-v2.2.8-50-linux-x64.tar.gz`（58,985,500 B）、`vericarry_2.2.8-50_amd64.deb`（41,202,452 B）、`vericarry-2.2.8-50.x86_64.rpm`（38,792,829 B）与 `VeriCarry-v2.2.8-50-SHA256SUMS.txt`；身份见 [RELEASE.md](../RELEASE.md)，本机安装与真实请求见 [PACK_v2.2.8-build50_20261221.md](releases/PACK_v2.2.8-build50_20261221.md)。
+- **上一版 Release（历史）**：`v2.2.8-41`（published 2026-12-17T01:24:57Z）的 7 个资产与 `2026-12-18` digest 复核保留为历史记录：DMG `eed86e3b…f64d`、win-x64 `b0be3afa…2cb2`、linux-x64 `420f2d3b…8bb1`、setup.exe `8979bc4d…2a65`、deb `1a3e3bf5…e7c3`、rpm `9ea17c62…e1f6`。
 - **实跑取证**：[Portable shell ADR](decisions/ADR_PORTABLE_SHELL_20261215.md)「取证」记录了 Parallels Windows 11（托盘、设置窗、局域网 TLS）、Ubuntu 24.04 GNOME（托盘、GTK 设置窗）、Fedora 45 / Fedora 43 / CentOS Stream 10 容器根文件系统（`dnf install` → `rpm -V` → host 冒烟 PASS → 托盘无会话总线退出 0 → `dnf remove` 清空），以及 CI 的 NSIS 安装 / 卸载与 deb / rpm 打包断言。
 - **跨平台 CI 复核（2026-12-19，head `35974db2`，run `50341327328`）**：`VeriCarryCore cross-platform tests` 的 ubuntu-24.04（16:44:11 → 16:59:21Z）与 windows-latest（16:44:11 → 17:24:53Z）两行均 success，0 failures。ubuntu：LOCALBCore 52 tests；切片 process support 13 / platform socket 3 / socket transport 6 / portable server 41（1 skipped）/ tray 51 / headless relay 6 / external brain 8 / inference host 7 / model identity 4；Contract tests 60 类 762 tests。windows：LOCALBCore 48 tests；切片 15 / 3 / 6 / 42（1 skipped）/ 40 / 6 / 8 / 7 / 4；Contract tests 60 类 755 tests；WinSDK 探针 `tray PASS`、`tcpip PASS`、`sspi FAIL`（已知，SChannel 走 `CSChannel` C 垫片）。两行均：portable host 冒烟 `SMOKE|verdict|PASS`；打包 linux-x64（`14 libs copied`）/ win-x64（19 files，168.2 MB）与 NSIS 安装器 `vericarry_2.2.8-44_x64-setup.exe`（51.7 MB）；静默安装 `INSTALL|VeriCarry|2.2.8-44` 后安装目录冒烟 PASS、静默卸载 `UNINSTALL|clean`；`--install-engine` 得 `bin/llama-server`（30,840 bytes）与 `bin/llama-server.exe`（10,240 bytes），SmolLM2-135M Q2_K 经 `/v1/chat/completions` 出字 PASS。`Transcript collection package` 三行（windows-latest / ubuntu-24.04 / macos-26）各 **227 tests，0 failures**。该 run 总状态为 `failure`：唯一红项是 macOS 的 `VeriCarryRuntime contract tests (isolated source target)`，`cancelled` 且 steps=0，check-run 注释 = `The job was not acquired by Runner of type hosted even after multiple attempts`（hosted `xcode-27` 排队 15 分钟后被取消，rerun 一次同因取消），与 run `50289144871` 的 macos-26 取消同签名，属 runner 供给而非代码或移植问题。
-- **本机 build 42 安装版（未上传 Release）**：[build 42 打包记录](releases/PACK_v2.2.8-build42_20261218.md)记录 DMG `VeriCarry-v2.2.8-42-c2297455.dmg`（23,687,114 bytes，SHA-256 `2fca8ee1…3f9c`）装进 `/Applications` 后的真实请求与 MLX 模型输出；GitHub Release 最新发布仍为 `v2.2.8-41`。
-- **本机 build 43 安装版（未上传 Release）**：[build 43 打包记录](releases/PACK_v2.2.8-build43_20261218.md)记录 DMG `VeriCarry-v2.2.8-43-7ae3e422.dmg`（23,649,785 bytes，SHA-256 `13ffd0ce…56d8`）装进 `/Applications` 后的真实请求（含 409 修复的实机读数：同会话同路由 5 轮 `completed`、0 次 `REJECT`）；GitHub Release 最新发布仍为 `v2.2.8-41`。
-- **本机 build 44 安装版（未上传 Release）**：[build 44 打包记录](releases/PACK_v2.2.8-build44_20261219.md)记录 DMG `VeriCarry-v2.2.8-44-1bbe87a7.dmg`（23,652,335 bytes，SHA-256 `b93d13e6…4f6c`）装进 `/Applications` 后的真实请求（search/object/consume/is-status/env 与 `/v1/responses` 200 completed，共享结算门 trace 正常）；GitHub Release 最新发布仍为 `v2.2.8-41`。
-- **本机 build 45 安装版（未上传 Release）**：[build 45 打包记录](releases/PACK_v2.2.8-build45_20261219.md)记录 DMG `VeriCarry-v2.2.8-45-7c38530e.dmg`（23,657,014 bytes，SHA-256 `3ab9e65f…b0f2c`）装进 `/Applications` 后的真实请求（search/object/consume/is-status/env 与 `/v1/responses` 200 completed；未知模型探针 404 走 `notListed` 而非 `unavailable`）；GitHub Release 最新发布仍为 `v2.2.8-41`。
+- **本机 build 42 安装版（未上传 Release）**：[build 42 打包记录](releases/PACK_v2.2.8-build42_20261218.md)记录 DMG `VeriCarry-v2.2.8-42-c2297455.dmg`（23,687,114 bytes，SHA-256 `2fca8ee1…3f9c`）装进 `/Applications` 后的真实请求与 MLX 模型输出；本轮未上传 Release（当前 Release 见上）。
+- **本机 build 43 安装版（未上传 Release）**：[build 43 打包记录](releases/PACK_v2.2.8-build43_20261218.md)记录 DMG `VeriCarry-v2.2.8-43-7ae3e422.dmg`（23,649,785 bytes，SHA-256 `13ffd0ce…56d8`）装进 `/Applications` 后的真实请求（含 409 修复的实机读数：同会话同路由 5 轮 `completed`、0 次 `REJECT`）；本轮未上传 Release（当前 Release 见上）。
+- **本机 build 44 安装版（未上传 Release）**：[build 44 打包记录](releases/PACK_v2.2.8-build44_20261219.md)记录 DMG `VeriCarry-v2.2.8-44-1bbe87a7.dmg`（23,652,335 bytes，SHA-256 `b93d13e6…4f6c`）装进 `/Applications` 后的真实请求（search/object/consume/is-status/env 与 `/v1/responses` 200 completed，共享结算门 trace 正常）；本轮未上传 Release（当前 Release 见上）。
+- **本机 build 45 安装版（未上传 Release）**：[build 45 打包记录](releases/PACK_v2.2.8-build45_20261219.md)记录 DMG `VeriCarry-v2.2.8-45-7c38530e.dmg`（23,657,014 bytes，SHA-256 `3ab9e65f…b0f2c`）装进 `/Applications` 后的真实请求（search/object/consume/is-status/env 与 `/v1/responses` 200 completed；未知模型探针 404 走 `notListed` 而非 `unavailable`）；本轮未上传 Release（当前 Release 见上）。
 - **跨平台 CI 全绿（2026-12-19，head `6e795777`，run `50419335001`）**：`Open Source CI` 全部 job success（仅 push 上按设计 skipped 的 `Attach portable packages to the release`）。`VeriCarryRuntime contract tests (isolated source target)` 在 macOS 上 **753 tests / 0 failures**（00:36:58 → 00:38:35Z，39s）——补上了 run `50341327328` 因 runner 供给被取消的那一行（即当前重构快照的 macOS Runtime Contract 验收）；`macOS targeted tests (supported toolchain)`（00:36:57 → 00:45:37Z）、`macOS P0/P1 HTTP and MCP tests`（→ 00:48:37Z）、`macOS answer-reuse regressions (isolated)`（→ 00:50:23Z）全部 success；`VeriCarryCore cross-platform tests` 的 ubuntu-24.04（00:36:57 → 00:46:59Z）与 windows-latest（00:36:56 → 01:12:22Z）两行 success；`Transcript collection package` 三平台、`LOCALB core package tests` 与 `Release audit` 均 success。
-- **CI**：最近一次全绿 `Open Source CI` 运行为 run `50521278535`（head `ee325b90`，2026-12-20，全部 job success，见上一行）；此前 2026-12-19 的全绿为 run `50419335001`（head `6e795777`，全部 job success；此前 run `50353799160`（head `5b568500`）除 `macOS targeted tests` 被 runner 供给取消外全部 success，其中 `VeriCarryRuntime contract tests (isolated source target)` 已 PASS）；再之前一次全绿为 run `50270979963`（head `6bf73076`，2026-12-18），覆盖工具层拆分、code-map 快照、打包记录修正、LOCALB 就绪探测竞态修正与验收证据更新；最新一次运行为 run `50341327328`（head `35974db2`，2026-12-19），Windows / Linux 跨平台两行与 `Transcript collection package` 三行均 success，唯 macOS 的 `VeriCarryRuntime contract tests (isolated source target)` 被 runner 供给取消（见上）。此前同主线的一次运行 `50257010359`（head `90dbf499`）仅因 `LOCALBRequestAuthWiringTests.testConnectionCapRefusesExcessAndReleasesIncompleteRequestSlots` 的就绪探测竞态失败（4 条断言，与 run 44562670568 同签名）；测试侧修正见 `2917448a`（探测等待服务端关闭后再返回），本地 secure lane 28/28 × 3 轮通过。2026-12-18 晚在该修正之上用当前树的隔离测试宿主复跑 5 轮：`LOCALBRequestAuthWiringTests` **28/28 × 5（140 用例，0 失败）**，每轮约 24s。
+- **当前全绿 CI（2026-12-21，head `d308a545`，run `50656590420`）**：全部实跑 job success（`Attach portable packages to the release` 按设计 skipped）：`macOS P0/P1 HTTP and MCP tests`、`macOS targeted tests (supported toolchain)`、`macOS answer-reuse regressions (isolated)`、`VeriCarryRuntime contract tests (isolated source target)`、`LOCALB core package tests`、`VeriCarryCore cross-platform tests`（ubuntu-24.04 / windows-latest）、`Transcript collection package`（macos-26 / ubuntu-24.04 / windows-latest）与 `Release audit`。该 run 的源码基线同时覆盖 build 50 之后的账本身份过滤、精确重建检出清理与 GGUF 端口重抽修复。
+- **CI 历史**：此前最近一次全绿为 run `50521278535`（head `ee325b90`，2026-12-20，全部 job success，见上一行）；此前 2026-12-19 的全绿为 run `50419335001`（head `6e795777`，全部 job success；此前 run `50353799160`（head `5b568500`）除 `macOS targeted tests` 被 runner 供给取消外全部 success，其中 `VeriCarryRuntime contract tests (isolated source target)` 已 PASS）；再之前一次全绿为 run `50270979963`（head `6bf73076`，2026-12-18），覆盖工具层拆分、code-map 快照、打包记录修正、LOCALB 就绪探测竞态修正与验收证据更新；同日另一次运行 run `50341327328`（head `35974db2`，2026-12-19），Windows / Linux 跨平台两行与 `Transcript collection package` 三行均 success，唯 macOS 的 `VeriCarryRuntime contract tests (isolated source target)` 被 runner 供给取消（见上）。此前同主线的一次运行 `50257010359`（head `90dbf499`）仅因 `LOCALBRequestAuthWiringTests.testConnectionCapRefusesExcessAndReleasesIncompleteRequestSlots` 的就绪探测竞态失败（4 条断言，与 run 44562670568 同签名）；测试侧修正见 `2917448a`（探测等待服务端关闭后再返回），本地 secure lane 28/28 × 3 轮通过。2026-12-18 晚在该修正之上用当前树的隔离测试宿主复跑 5 轮：`LOCALBRequestAuthWiringTests` **28/28 × 5（140 用例，0 失败）**，每轮约 24s。
 - **跨平台 CI（2026-12-20，head `ee325b90`，run `50521278535`）**：`Open Source CI` 全部 job success（`Attach portable packages to the release` 按设计 skipped）；`VeriCarryRuntime contract tests (isolated source target)`、`macOS targeted tests`、`macOS P0/P1 HTTP and MCP tests`、`macOS answer-reuse regressions (isolated)` 均 success（补齐 run `50341327328` 因 runner 供给被取消的 macOS Runtime Contract 行）。产物已产出并下载到本机`build/ci-artifacts/50521278535/`：`VeriCarry-win-x64`（`vericarry-tray.exe` 59,967,488 B / `vericarry-server.exe` 58,786,816 B，共 22 个文件）、`VeriCarry-win-installer`（`vericarry_2.2.8-47_x64-setup.exe` 54,293,886 B）、`VeriCarry-linux-x64`（`VeriCarry-linux-x64.tar.gz` 58,967,230 B）、`VeriCarry-linux-deb`（`vericarry_2.2.8-47_amd64.deb` 41,192,016 B）、`VeriCarry-linux-rpm`（`vericarry-2.2.8-47.x86_64.rpm` 38,797,467 B）。
 - **边界**：[RELEASE.md](../RELEASE.md)「本版未包含」列出的项仍按原件（Developer ID 签名 / 公证、全新机器零配置首启、x86_64 Fedora / RHEL 实跑、人工鼠标点击与面板图标视觉外观等）。
 
@@ -85,12 +99,13 @@
 
 - **渲染层读数**：[README](../README.md)「证据边界」表格（2026-12-14 23:58 复算：历史 −49.4% / 被替换元素 −64.3%；22:11 快照为 −49.5% / −64.4%；均为字符口径）。只宣称渲染层的量，不宣称 KV 命中、TTFT、速度或成本；口径见 [Digest 读数 ADR](decisions/ADR_DIGEST_METRICS_20261214.md)。
 - **机制与测试**：机械摘要 + L3 source carrier（`TurnDigestText.sourceCarrier` / `digestWithSourceCarrier`，carrier 字段为 `source_id / version / status / supersedes / value`），源码在 `Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/TurnDigest.swift`；测试见 `TurnDigestSearchTests`、`TurnDigestReceiptTests`、`DigestPrefixSubstitutionTests`、`DigestPrefixCompactionPureTests`。
-- **充分性边界**：[Open Problems](knowledge/open-problems/README.md) 第 15 条未关闭：研究仓 R-25（2026-12-10）已把 L3 九格线的「9/9」判为不可用证据；**充分性目前无自动检查**，本仓不宣称充分性。
+- **L3 来源载体自动门**：`HTTPServerDigestRendering` 对 L3 source carrier 有 `l3_source_parse` / `l3_source_budget` 自动门，解析或预算失败时回退原文；`DigestPrefixCompaction.briefPreservingSources` 只保留可携带的载体块。测试：`testL3SourceCarrierRendersVerbatimBesideDigest`、`testMalformedL3SourceFallsBackToRawHistory`、`testL3SourceBudgetFailureKeepsRawHistory`、`testCompactionCarrierBriefSurvivesATightBudget`、`testCompactionCarrierBriefRefusesOnlyWithoutCarryableBlock`。
+- **充分性边界**：[Open Problems](knowledge/open-problems/README.md) 第 15 条：研究仓 R-25（2026-12-10）判的是旧 L3 九格线夹具逐字回灌被评字段、不能作为证据，**不代表产品 Digest 路径失败**；扩样预注册作废。L3 载体保真已由上面的自动门固定；**自由文本摘要超出 carrier 的通用语义充分性仍无自动判定**，本仓不宣称该项。
 - **研究仓 2026-12-12 的 100 轮实验**（`ES-IS-research:docs/research/prefix/DIGEST_SUFFICIENCY_100TURN_20261212.md`，未裁定）：100/100 轮落摘要，渲染 23,430 字符，上游实收 96,061 tokens；字面键覆盖 27/29；needle 召回 29/29（按键的 nth-match 裁定后）。仍开着的缺口：答案体 / 工具腿独有且不可推导的事实、token 墙、生产 normal 路径的 IS 块、模型准入。这些是研究 / 产品策略问题，**本仓尚无对应裁定，不据此改产品代码**。
 
-## 6. 不宣称
+## 6. 边界与不宣称
 
-- 不把测试层通过扩大为安装版、第三方 Agent 或跨平台验收。
-- 不宣称 Digest 的语义充分性；只引用带口径的渲染层读数。
-- 不把 2026-10-30 的三客户端窗口外推为所有客户端 / wire / 版本的长期结论。
-- 不把历史研究读数（含已判不可用的 9/9 线）当作当前产品证据。
+- 各层证据分开引用；不把单测层读数外推到未测的安装版或跨平台环境。
+- L3 source carrier 的保真由自动门与测试固定；自由文本摘要的通用语义充分性不作超出证据的声明。
+- 2026-10-30 的三客户端窗口是历史快照；2026-12-17/18 的安装版 `answer_reuse` 与 `[IS_REUSE]` 读数单独列在 §2。
+- 历史研究读数（含 R-25 判为不可用的 9/9 夹具读数）不作为当前产品证据；该裁定不代表产品 Digest 失败。

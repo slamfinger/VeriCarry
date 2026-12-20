@@ -1,6 +1,6 @@
 # ADR: Ingress Canonical IR（语义适配层·codex／qoder／zcode）
 
-- 状态：Accepted（实现层待接入，见「落地边界」）
+- 状态：Accepted；**接入已落地（2026-12-21 复核）**——`ChatIRAdapter` / `ResponsesIRAdapter` / `AnthropicIRAdapter` 在 `VeriCarry/Protocol/Context/IRAdapters.swift`，`IRTrace.emit` 已从 Chat / Responses 入口调用并打 `[INGRESS_IR]`；`IRNorm.swift` 用同一组适配器做规范化渲染。MCP 适配面已随 MCP 退役移除（`9884a363`）。下文「零接入」是 2026-11-28 当时的落票边界，不是当前状态。
 - 日期：2026-11-28
 - 票：L35（owner 明令「开始IR语义适配层，适配codex、qoder、zcode」）
 - 承：owner 裁定 00142793（2026-11-24，三层架构）＝L1 wire 用事实标准（OpenAI-compatible）不重造；**L2 语义结构无标准、必须自建 IR**；L3 chat_template.jinja 不碰
