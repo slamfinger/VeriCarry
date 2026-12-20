@@ -2157,12 +2157,28 @@
       "output": "VeriCarryTests/CrossPathSettlementIdentityHTTPTests.swift"
     },
     {
+      "path": "VeriCarryTests/DigestCompactionSubstitutionTests.swift",
+      "output": "VeriCarryTests/DigestCompactionSubstitutionTests.swift"
+    },
+    {
+      "path": "VeriCarryTests/DigestMessageSignatureDiagnosticsTests.swift",
+      "output": "VeriCarryTests/DigestMessageSignatureDiagnosticsTests.swift"
+    },
+    {
       "path": "VeriCarryTests/DigestPrefixCompactionPureTests.swift",
       "output": "VeriCarryTests/DigestPrefixCompactionPureTests.swift"
     },
     {
+      "path": "VeriCarryTests/DigestPrefixSubstitutionTestSupport.swift",
+      "output": "VeriCarryTests/DigestPrefixSubstitutionTestSupport.swift"
+    },
+    {
       "path": "VeriCarryTests/DigestPrefixSubstitutionTests.swift",
       "output": "VeriCarryTests/DigestPrefixSubstitutionTests.swift"
+    },
+    {
+      "path": "VeriCarryTests/DigestSubstitutionLiveSettlementTests.swift",
+      "output": "VeriCarryTests/DigestSubstitutionLiveSettlementTests.swift"
     },
     {
       "path": "VeriCarryTests/ElementDigestSubstitutionTests.swift",

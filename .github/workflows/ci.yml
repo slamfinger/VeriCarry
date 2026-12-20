@@ -347,6 +347,9 @@ jobs:
               Path("VeriCarryTests/TurnDigestReceiptTests.swift"),
               Path("VeriCarryTests/TurnDigestRetryTests.swift"),
               Path("VeriCarryTests/DigestPrefixSubstitutionTests.swift"),
+              Path("VeriCarryTests/DigestMessageSignatureDiagnosticsTests.swift"),
+              Path("VeriCarryTests/DigestCompactionSubstitutionTests.swift"),
+              Path("VeriCarryTests/DigestSubstitutionLiveSettlementTests.swift"),
               Path("VeriCarryTests/ElementDigestSubstitutionTests.swift"),
               Path("VeriCarryTests/GGUFManagedEntryHTTPTests.swift"),
               Path("VeriCarryTests/HTTPServerLOCALBRoutePolicyTests.swift"),
@@ -426,6 +429,9 @@ jobs:
             -only-testing:VeriCarryTests/TurnDigestReceiptTests \
             -only-testing:VeriCarryTests/TurnDigestRetryTests \
             -only-testing:VeriCarryTests/DigestPrefixSubstitutionTests \
+            -only-testing:VeriCarryTests/DigestMessageSignatureDiagnosticsTests \
+            -only-testing:VeriCarryTests/DigestCompactionSubstitutionTests \
+            -only-testing:VeriCarryTests/DigestSubstitutionLiveSettlementTests \
             -only-testing:VeriCarryTests/ElementDigestSubstitutionTests \
             -only-testing:VeriCarryTests/SideCallClassifierTests \
             -only-testing:VeriCarryTests/RenderedShapeTests \
@@ -489,6 +495,9 @@ jobs:
             -only-testing:VeriCarryTests/TurnDigestReceiptTests \
             -only-testing:VeriCarryTests/TurnDigestRetryTests \
             -only-testing:VeriCarryTests/DigestPrefixSubstitutionTests \
+            -only-testing:VeriCarryTests/DigestMessageSignatureDiagnosticsTests \
+            -only-testing:VeriCarryTests/DigestCompactionSubstitutionTests \
+            -only-testing:VeriCarryTests/DigestSubstitutionLiveSettlementTests \
             -only-testing:VeriCarryTests/ElementDigestSubstitutionTests \
             -only-testing:VeriCarryTests/SideCallClassifierTests \
             -only-testing:VeriCarryTests/RenderedShapeTests \
