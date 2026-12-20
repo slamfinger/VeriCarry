@@ -1985,6 +1985,10 @@
       "output": "VeriCarry/System/EnvPathHelpers.swift"
     },
     {
+      "path": "VeriCarry/System/EnvironmentProcessRunner.swift",
+      "output": "VeriCarry/System/EnvironmentProcessRunner.swift"
+    },
+    {
       "path": "VeriCarry/System/FileSHA256.swift",
       "output": "VeriCarry/System/FileSHA256.swift"
     },

@@ -44,7 +44,7 @@ let package = Package(
             path: "VeriCarry/System",
             exclude: [
                 "Detector.swift", "EngineIdentityLedger.swift", "EngineOrphanSweep.swift",
-                "EnvManager.swift", "BinaryDownloader.swift", "ProcessInspection.swift", "ProcessRunner.swift", "ProcessTermination.swift",
+                "EnvManager.swift", "BinaryDownloader.swift", "EnvironmentProcessRunner.swift", "ProcessInspection.swift", "ProcessRunner.swift", "ProcessTermination.swift",
                 "Service.swift",
             ],
             sources: ["PlatformSockets.swift"],
@@ -103,7 +103,7 @@ let package = Package(
             path: "VeriCarry/System",
             exclude: [
                 "Detector.swift", "EngineIdentityLedger.swift",
-                "EnvManager.swift", "BinaryDownloader.swift", "PlatformSockets.swift", "Service.swift",
+                "EnvManager.swift", "BinaryDownloader.swift", "EnvironmentProcessRunner.swift", "PlatformSockets.swift", "Service.swift",
             ],
             sources: [
                 "EngineOrphanSweep.swift", "ProcessInspection.swift",
