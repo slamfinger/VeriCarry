@@ -197,25 +197,13 @@ extension HTTPServer {
 
             // ES demand before generation (see the non-streaming path). The
             // ordinary path already prepared it above, before the SSE head.
-            let information: (messages: [JSONValue], turn: InformationTurn?)
-            if let hoistedInformation = preparation.hoistedInformation {
-                information = hoistedInformation
-            } else {
-                information = try Self.prepareInfoTurnDegrading(continuationMessages) {
-                    try prepareInfoTurn(
-                        json: json,
-                        headers: headers,
-                        agentId: parsed.agentId,
-                        messages: continuationMessages,
-                        sessionID: responsesInfoScope(
-                            parsed: parsed, json: json, headers: headers),
-                        queryOverride: Self.lastGenuineUserText(parsed.currentInputMessages)
-                            ?? Self.lastGenuineUserText(parsed.canonicalMessages),
-                        clientIdentityID: context.clientIdentityID ?? ESISDatabase.ownerNamespace,
-                        toolChoice: parsed.config.toolChoice, tools: parsed.tools,
-                        toolCont: Self.isToolCont(parsed))
-                }
-            }
+            let information = try await resolveResponsesStreamInformation(
+                json: json,
+                headers: headers,
+                parsed: parsed,
+                context: context,
+                continuationMessages: continuationMessages,
+                preparation: preparation)
             state.pendingInformationTurn = information.turn
             let turnMessages = information.messages
 
@@ -224,42 +212,15 @@ extension HTTPServer {
             // generated turn produces, carrying the settled text and a `vericarry`
             // block that names the source settlement (see the non-streaming path
             // for the gate's contract).
-            let reuseCandidate: ReusableAnswer?
-            if preparation.hoistedInformation != nil {
-                reuseCandidate = preparation.hoistedReuse
-            } else if !Self.isToolCont(parsed), let turn = information.turn {
-                reuseCandidate = try reusableAnswer(for: turn)
-            } else {
-                reuseCandidate = nil
-            }
-            if let turn = information.turn,
-                let reuse = reuseCandidate,
-                recordReusedAnswer(reuse, turn: turn) {
-                var events = streamState.appendAssistantText(reuse.text)
-                events.append(contentsOf: streamState.closeAssistantMessage())
-                let output = streamState.snapshotOutputItems()
-                var response = makeResponseObject(
-                    responseId: parsed.responseId,
-                    created: created,
-                    json: json,
-                    output: output,
-                    usage: nil,
-                    completion: .complete)
-                response["vericarry"] = answerReuseBlock(reuse)
-                addContAdmitMetadata(to: &response, context: context)
-                storeReusedResponsesAnswer(
-                    reuse, parsed: parsed, json: json,
-                    output: output, response: response)
-                events.append([
-                    "type": "response.completed",
-                    "sequence_number": streamState.nextSequence(),
-                    "response": response
-                ])
-                enqueueResponsesEvents(
-                    context: context,
-                    events: events,
-                    close: true
-                )
+            if try serveResponsesStreamReuse(
+                json: json,
+                parsed: parsed,
+                context: context,
+                created: created,
+                streamState: streamState,
+                information: information,
+                preparation: preparation
+            ) {
                 state.isSuccess = true
                 return
             }
@@ -271,166 +232,25 @@ extension HTTPServer {
             )
 
             state.modelCallAttempted = true
-            let result = try await generateHandler(
-                context.requestId,
-                parsed.agentId,
-                parsed.sessionId,
-                executionBranchID,
-                turnMessages,
-                parsed.tools,
-                parsed.config,
-
-                { [weak self, weak context] text in
-                    if let self, let context {
-                        self.stopDetachedOrphanIfBusy(context)
-                    }
-
-                    guard
-                        let self,
-                        let context,
-                        !text.isEmpty
-                    else {
-                        return
-                    }
-
-                    // Accumulate the full answer for settlement even after the
-                    // peer closed; only the outbound events stay blocked.
-                    let events =
-                        streamState
-                            .appendAssistantText(text)
-
-                    guard !context.closed else { return }
-
-                    self.enqueueResponsesEvents(
-                        context: context,
-                        events: events,
-                        close: false
-                    )
-                },
-                { [weak self, weak context] call in
-                    guard let self, let context else {
-                        return
-                    }
-
-                    toolCalls.mutate {
-                        $0.append(call)
-                    }
-
-                    let events =
-                        streamState
-                            .appendToolCall(call)
-
-                    guard !context.closed else { return }
-
-                    self.enqueueResponsesEvents(
-                        context: context,
-                        events: events,
-                        close: false
-                    )
-                },
-
-                { _ in }
-            )
-
-            guard !Task.isCancelled,
-                  context.claimTurnSettle() else {
-                let refusal = Task.isCancelled
-                    ? "task_cancelled" : context.settlementClaimRefusal()
-                let scope = RuntimeTraceLogger.short(information.turn?.sessionID ?? "-")
-                RuntimeTraceLogger.shared.trace(
-                    "[SETTLE_ABORT] wire=responses reason=\(refusal) "
-                        + "turn=\(information.turn != nil) session=\(scope)")
-                return
-            }
-
-            // Close the message (output_item.done + content filled) before snapshot —
-            // else response.completed output carries stale in_progress/content=[] state.
-            var completionEvents =
-                streamState.closeAssistantMessage()
-
-            let finalOutput =
-                streamState.snapshotOutputItems()
-
-            let finalContent =
-                extractAssistantText(from: finalOutput)
-
-            if let turn = information.turn {
-                warmDigestJob = try settleResponsesInfoTurn(
-                    turn,
-                    assistantText: finalContent,
-                    settlementID: nil,
-                    stateID: nil,
-                    completion: result.completion,
-                    producedToolCalls: !toolCalls.value.isEmpty)
-            } else {
-                let scope = RuntimeTraceLogger.short(
-                    responsesInfoScope(parsed: parsed, json: json, headers: headers))
-                RuntimeTraceLogger.shared.trace(
-                    "[SETTLE_ABORT] wire=responses reason=no_information_turn "
-                        + "content=\(finalContent.count)B session=\(scope)")
-            }
-
-            let finalCalls =
-                toolCalls.value
-
-            let currentHistory =
-                appendResponsesOutput(
-                    historyMessages:
-                        parsed.currentHistoryMessages,
-                    content: finalContent,
-                    calls: finalCalls
-                )
-
-            let finalHistory =
-                appendParentHistory(
-                    parent: parsed.parent,
-                    currentHistory: currentHistory
-                )
-
-            var completedResponse = makeResponseObject(
-                responseId: parsed.responseId,
-                created: created,
-                json: json,
-                output: finalOutput,
-                usage: result.usage,
-                completion: result.completion
-            )
-            addContAdmitMetadata(to: &completedResponse, context: context)
-
-            if shouldStoreResponse(json) {
-                storeResponse(
-                    responseId: parsed.responseId,
-                    agentId: parsed.agentId,
-                    sessionId: parsed.sessionId,
-                    logicalBranchId: parsed.logicalBranchId,
-                    preambleMessages:
-                        parsed.preambleMessages,
-                    historyMessages:
-                        finalHistory,
-                    output: finalOutput,
-                    response: completedResponse
-                )
-            }
-
-            // Lifecycle success is a post-persistence fact. A failed ES/IS or
-            // chat commit must continue through the failure path.
-            state.isSuccess = true
-
-            // An unfinished turn ends the event chain with the incomplete
-            // terminal, so a stream client cannot read it as a finished answer.
-            completionEvents.append([
-                "type": result.completion == .complete
-                    ? "response.completed" : "response.incomplete",
-                "sequence_number":
-                    streamState.nextSequence(),
-                "response": completedResponse
-            ])
-
-            enqueueResponsesEvents(
+            let result = try await generateResponsesStream(
+                parsed: parsed,
                 context: context,
-                events: completionEvents,
-                close: true
-            )
+                turnMessages: turnMessages,
+                streamState: streamState,
+                toolCalls: toolCalls,
+                executionBranchID: executionBranchID)
+
+            warmDigestJob = try await finishResponsesStreamSuccess(
+                json: json,
+                headers: headers,
+                parsed: parsed,
+                context: context,
+                created: created,
+                streamState: streamState,
+                information: information,
+                result: result,
+                toolCalls: toolCalls,
+                state: state)
 
             // response.completed is enqueued before warm work; the network send
             // queue remains independent while the digest lane runs.
@@ -502,6 +322,281 @@ extension HTTPServer {
         }
     }
 
+
+    /// Phase 2a: ES demand / information turn lookup before generation. Reuses
+    /// the preparation hoisted before the SSE head when present, otherwise
+    /// prepares (and degrades on failure) exactly as the inline block did.
+    func resolveResponsesStreamInformation(
+        json: [String: Any],
+        headers: [String: String],
+        parsed: ResponsesParsedRequest,
+        context: ConnectionContext,
+        continuationMessages: [JSONValue],
+        preparation: ResponsesStreamPreparation
+    ) async throws -> (messages: [JSONValue], turn: InformationTurn?) {
+        if let hoistedInformation = preparation.hoistedInformation {
+            return hoistedInformation
+        }
+        return try await Self.prepareInfoTurnDegrading(continuationMessages) {
+            try prepareInfoTurn(
+                json: json,
+                headers: headers,
+                agentId: parsed.agentId,
+                messages: continuationMessages,
+                sessionID: responsesInfoScope(
+                    parsed: parsed, json: json, headers: headers),
+                queryOverride: Self.lastGenuineUserText(parsed.currentInputMessages)
+                    ?? Self.lastGenuineUserText(parsed.canonicalMessages),
+                clientIdentityID: context.clientIdentityID ?? ESISDatabase.ownerNamespace,
+                toolChoice: parsed.config.toolChoice, tools: parsed.tools,
+                toolCont: Self.isToolCont(parsed))
+        }
+    }
+
+    /// Phase 2b: zero-call answer reuse on the streaming wire. Returns true when
+    /// the settled answer was recorded and its event sequence enqueued with
+    /// `close: true`; the caller then marks success and stops.
+    func serveResponsesStreamReuse(
+        json: [String: Any],
+        parsed: ResponsesParsedRequest,
+        context: ConnectionContext,
+        created: Int,
+        streamState: ResponsesStreamState,
+        information: (messages: [JSONValue], turn: InformationTurn?),
+        preparation: ResponsesStreamPreparation
+    ) throws -> Bool {
+        let reuseCandidate: ReusableAnswer?
+        if preparation.hoistedInformation != nil {
+            reuseCandidate = preparation.hoistedReuse
+        } else if !Self.isToolCont(parsed), let turn = information.turn {
+            reuseCandidate = try reusableAnswer(for: turn)
+        } else {
+            reuseCandidate = nil
+        }
+        guard let turn = information.turn,
+              let reuse = reuseCandidate,
+              recordReusedAnswer(reuse, turn: turn) else {
+            return false
+        }
+        var events = streamState.appendAssistantText(reuse.text)
+        events.append(contentsOf: streamState.closeAssistantMessage())
+        let output = streamState.snapshotOutputItems()
+        var response = makeResponseObject(
+            responseId: parsed.responseId,
+            created: created,
+            json: json,
+            output: output,
+            usage: nil,
+            completion: .complete)
+        response["vericarry"] = answerReuseBlock(reuse)
+        addContAdmitMetadata(to: &response, context: context)
+        storeReusedResponsesAnswer(
+            reuse, parsed: parsed, json: json,
+            output: output, response: response)
+        events.append([
+            "type": "response.completed",
+            "sequence_number": streamState.nextSequence(),
+            "response": response
+        ])
+        enqueueResponsesEvents(
+            context: context,
+            events: events,
+            close: true
+        )
+        return true
+    }
+
+    /// Phase 2c: the model execution leg. Stream chunks and tool calls still
+    /// accumulate after the peer closes; only outbound events stay blocked.
+    func generateResponsesStream(
+        parsed: ResponsesParsedRequest,
+        context: ConnectionContext,
+        turnMessages: [JSONValue],
+        streamState: ResponsesStreamState,
+        toolCalls: Locked<[ParsedToolCall]>,
+        executionBranchID: String
+    ) async throws -> GenerationResult {
+        try await generateHandler(
+            context.requestId,
+            parsed.agentId,
+            parsed.sessionId,
+            executionBranchID,
+            turnMessages,
+            parsed.tools,
+            parsed.config,
+
+            { [weak self, weak context] text in
+                if let self, let context {
+                    self.stopDetachedOrphanIfBusy(context)
+                }
+
+                guard
+                    let self,
+                    let context,
+                    !text.isEmpty
+                else {
+                    return
+                }
+
+                // Accumulate the full answer for settlement even after the
+                // peer closed; only the outbound events stay blocked.
+                let events =
+                    streamState
+                        .appendAssistantText(text)
+
+                guard !context.closed else { return }
+
+                self.enqueueResponsesEvents(
+                    context: context,
+                    events: events,
+                    close: false
+                )
+            },
+            { [weak self, weak context] call in
+                guard let self, let context else {
+                    return
+                }
+
+                toolCalls.mutate {
+                    $0.append(call)
+                }
+
+                let events =
+                    streamState
+                        .appendToolCall(call)
+
+                guard !context.closed else { return }
+
+                self.enqueueResponsesEvents(
+                    context: context,
+                    events: events,
+                    close: false
+                )
+            },
+
+            { _ in }
+        )
+    }
+
+    /// Phase 2d: settlement claim, history append, response persistence and the
+    /// completed/incomplete terminal event. Returns the warm digest job that the
+    /// caller runs after the terminal event is enqueued; nil when the turn was
+    /// cancelled or the settlement claim was refused.
+    func finishResponsesStreamSuccess(
+        json: [String: Any],
+        headers: [String: String],
+        parsed: ResponsesParsedRequest,
+        context: ConnectionContext,
+        created: Int,
+        streamState: ResponsesStreamState,
+        information: (messages: [JSONValue], turn: InformationTurn?),
+        result: GenerationResult,
+        toolCalls: Locked<[ParsedToolCall]>,
+        state: ResponsesStreamTurnState
+    ) async throws -> LiveDigestJob? {
+        guard !Task.isCancelled,
+              context.claimTurnSettle() else {
+            let refusal = Task.isCancelled
+                ? "task_cancelled" : context.settlementClaimRefusal()
+            let scope = RuntimeTraceLogger.short(information.turn?.sessionID ?? "-")
+            RuntimeTraceLogger.shared.trace(
+                "[SETTLE_ABORT] wire=responses reason=\(refusal) "
+                    + "turn=\(information.turn != nil) session=\(scope)")
+            return nil
+        }
+
+        // Close the message (output_item.done + content filled) before snapshot —
+        // else response.completed output carries stale in_progress/content=[] state.
+        var completionEvents =
+            streamState.closeAssistantMessage()
+
+        let finalOutput =
+            streamState.snapshotOutputItems()
+
+        let finalContent =
+            extractAssistantText(from: finalOutput)
+
+        var warmDigestJob: LiveDigestJob?
+        if let turn = information.turn {
+            warmDigestJob = try settleResponsesInfoTurn(
+                turn,
+                assistantText: finalContent,
+                settlementID: nil,
+                stateID: nil,
+                completion: result.completion,
+                producedToolCalls: !toolCalls.value.isEmpty)
+        } else {
+            let scope = RuntimeTraceLogger.short(
+                responsesInfoScope(parsed: parsed, json: json, headers: headers))
+            RuntimeTraceLogger.shared.trace(
+                "[SETTLE_ABORT] wire=responses reason=no_information_turn "
+                    + "content=\(finalContent.count)B session=\(scope)")
+        }
+
+        let finalCalls =
+            toolCalls.value
+
+        let currentHistory =
+            appendResponsesOutput(
+                historyMessages:
+                    parsed.currentHistoryMessages,
+                content: finalContent,
+                calls: finalCalls
+            )
+
+        let finalHistory =
+            appendParentHistory(
+                parent: parsed.parent,
+                currentHistory: currentHistory
+            )
+
+        var completedResponse = makeResponseObject(
+            responseId: parsed.responseId,
+            created: created,
+            json: json,
+            output: finalOutput,
+            usage: result.usage,
+            completion: result.completion
+        )
+        addContAdmitMetadata(to: &completedResponse, context: context)
+
+        if shouldStoreResponse(json) {
+            storeResponse(
+                responseId: parsed.responseId,
+                agentId: parsed.agentId,
+                sessionId: parsed.sessionId,
+                logicalBranchId: parsed.logicalBranchId,
+                preambleMessages:
+                    parsed.preambleMessages,
+                historyMessages:
+                    finalHistory,
+                output: finalOutput,
+                response: completedResponse
+            )
+        }
+
+        // Lifecycle success is a post-persistence fact. A failed ES/IS or
+        // chat commit must continue through the failure path.
+        state.isSuccess = true
+
+        // An unfinished turn ends the event chain with the incomplete
+        // terminal, so a stream client cannot read it as a finished answer.
+        completionEvents.append([
+            "type": result.completion == .complete
+                ? "response.completed" : "response.incomplete",
+            "sequence_number":
+                streamState.nextSequence(),
+            "response": completedResponse
+        ])
+
+        enqueueResponsesEvents(
+            context: context,
+            events: completionEvents,
+            close: true
+        )
+
+        return warmDigestJob
+    }
     /// Phase 3 of the streaming Responses path: one shared failure tail for the
     /// audit record, pending-turn close and `response.failed` terminal event.
     /// Callers keep their own terminal classification, evidence and error text.
