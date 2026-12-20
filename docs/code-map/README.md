@@ -1,7 +1,7 @@
 # VeriCarry 代码骨架入口（CODE_MAP）
 
-**快照**：`main` @ `711bc34e`，2026-12-20 现树。
-**范围**：产品源码 330 个 Swift 文件 / 111,545 行（排除测试、`tools/` 与 `Package.swift`）。
+**快照**：`main` @ `a56a699b`，2026-12-20 现树。
+**范围**：产品源码 330 个 Swift 文件 / 111,663 行（排除测试、`tools/` 与 `Package.swift`）。
 **用法**：先读本页建立模块与入口地图，再按任务进入 [逐文件字典](FILES.md)。
 **边界**：本页是导航，不替代源码与测试；行为以当前源码为准。
 **移植**：Windows / Linux 的目标与缺口见 [PORTABILITY.md](PORTABILITY.md)。
@@ -10,7 +10,7 @@
 
 | 模块 | 文件 | 行数 | 角色 |
 |---|---:|---:|---|
-| VeriCarryRuntimeContract | 75 | 30,701 | ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`） |
+| VeriCarryRuntimeContract | 75 | 30,742 | ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`） |
 | VeriCarry2Experimental | 17 | 2,704 | MLX 载体（执行状态、分段引擎、内存前缀身份） |
 | ExternalBrain | 2 | 278 | 网关后的可选外部网页来源 |
 | VeriCarryCollection | 26 | 8,759 | 会话采集与独立导出 target |
@@ -32,11 +32,11 @@
 | VeriCarry/Inference/Observe | 3 | 845 | 执行状态投影与进度观测 |
 | VeriCarry/App | 21 | 7,589 | macOS UI 壳 |
 | VeriCarry/Headless | 7 | 1,888 | 无头宿主与安装/采集入口（产品引导、便携宿主与 LOCALB 管理） |
-| VeriCarry/System | 19 | 4,782 | 系统集成、进程与端口共用层 |
+| VeriCarry/System | 19 | 4,859 | 系统集成、进程与端口共用层 |
 | VeriCarry/Model | 11 | 3,502 | 模型身份、目录发现、配置与类型 |
 | VeriCarry/Lifecycle | 2 | 1,276 | 运行时生命周期 |
 | VeriCarry/Observability | 3 | 484 | 运行状态与 trace |
-| **合计** | **330** | **111,545** | |
+| **合计** | **330** | **111,663** | |
 
 ## 2. 模块依赖
 
@@ -111,6 +111,6 @@ ES/IS 核心文件公共前缀：`Packages/VeriCarryRuntime/Sources/VeriCarryRun
 
 ## 6. 更新
 
-本页与 [逐文件字典](FILES.md) 随 `main` @ `711bc34e`（2026-12-20）现树重算（330 文件 / 111,545 行；`NativeMLXGeneration.generateUsingChatSession` 抽出 prefill 准备与流入口阶段；`HTTPServerResponsesStreamingPhases.executeResponsesStream` 拆为信息解析 / 答案复用 / 生成 / 成功收尾四阶段；`NativeMLXSessionPool.evictSessionsIfNeeded` 拆出 `planSessionEviction` 决策与 `removeEvictedSessions` 回收；`LlamaCppInstaller.setupEnvironment` 拆为源码准备 / 编译 / 安装 / 验证阶段）。
+本页与 [逐文件字典](FILES.md) 随 `main` @ `a56a699b`（2026-12-20）现树重算（330 文件 / 111,663 行；llama.cpp 在 Latest 之外新增 Rebuild Exact Revision：`EngineRecipe.isExactRevision`/`exactRevisionCloneCommands`/`exactRevisionCheckoutCommands`、`EngineIdentityLedger.latestExactRevision`、`EnvManager.rebuildLlamaCppExactRevision`、`LlamaCppInstaller.setupEnvironment(force:exactRevision:)`；本轮阶段拆分的 21 个助手收紧为 `private`）。
 计数口径：`git ls-files` 中 `VeriCarry/` 与 `Packages/*/Sources/` 下的产品 Swift 文件，排除 `*Tests*`、`tools/` 与所有 `Package.swift`；
 行数按 `wc -l`；`VeriCarryTests/` 不计入。代码变动后同步重算模块计数并重新生成 FILES.md，不要只改单条数字。
