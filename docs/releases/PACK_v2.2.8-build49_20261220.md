@@ -61,7 +61,7 @@
 - **安装版真实请求**（对 `127.0.0.1:8000`）：
   - `GET /v1/models` → 200，26 个模型。
   - `GET /v1/vericarry/env` → 200，`database.schema_version=69`、`available=true`，
-    `engine_ledger.realpath=/Users/mr.simi/.vericarry/bin/llama-server`。
+    `engine_ledger.realpath=~/.vericarry/bin/llama-server`。
   - `GET /v1/vericarry/is/status` → 200，`schema_match=true`、`declared_schema_version=69`、
     `corrupt_objects=0`、`dangling_references=0`、`turn_digests=11044`、
     `settlement_summaries=2783`、`preflight.ok=true`。
