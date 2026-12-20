@@ -1993,6 +1993,10 @@
       "output": "VeriCarry/System/FileSHA256.swift"
     },
     {
+      "path": "VeriCarry/System/HuggingFaceBootstrapper.swift",
+      "output": "VeriCarry/System/HuggingFaceBootstrapper.swift"
+    },
+    {
       "path": "VeriCarry/System/PlatformSockets.swift",
       "output": "VeriCarry/System/PlatformSockets.swift"
     },
