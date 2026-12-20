@@ -1961,6 +1961,10 @@
       "output": "VeriCarry/System/BackendConfig.swift"
     },
     {
+      "path": "VeriCarry/System/BinaryDownloader.swift",
+      "output": "VeriCarry/System/BinaryDownloader.swift"
+    },
+    {
       "path": "VeriCarry/System/Detector.swift",
       "output": "VeriCarry/System/Detector.swift"
     },
