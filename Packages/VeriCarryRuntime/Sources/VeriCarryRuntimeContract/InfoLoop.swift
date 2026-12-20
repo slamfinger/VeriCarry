@@ -293,24 +293,8 @@ public struct InformationLoop {
                 emptyReason: "no_query_terms", candidatesExamined: 0, echoExcluded: 0)
         }
 
-        var fileInputs = StreamingSHA256()
-        var chatScopeInputs = StreamingSHA256()
-        var turnInputs = StreamingSHA256()
-        var settlementInputs = StreamingSHA256()
-        var changedInputs = StreamingSHA256()
-        var unavailableSources: [String] = []
-        var changedSources: [String] = []
-        var scored: [(item: Item, score: Int)] = []
-        var candidatesExamined = 0
-        var echoExcluded = 0
-
         // The stopwatch only answers which source the seconds went to; it feeds no predicate.
         let phaseClock = DispatchTime.now().uptimeNanoseconds
-        func markPhase(_ name: String) {
-            guard let phaseObserver else { return }
-            let elapsed = DispatchTime.now().uptimeNanoseconds &- phaseClock
-            phaseObserver(name, Int(elapsed / 1_000_000))
-        }
 
         // A question can ask for rounds of a conversation rather than for a
         // fact ("read the last three rounds"). It names no content, so no term
@@ -319,47 +303,6 @@ public struct InformationLoop {
         // ordering has to know the question is not a content search.
         let asksForRecentTurns = Self.asksForRecentTurns(query)
 
-        // Retain only a bounded top-K set while still scanning every source for
-        // the complete demand/dependency basis. Sorting the whole candidate
-        // population before prefix(limit) made a single match-heavy file able
-        // to allocate millions of Item values even though at most 200 escape.
-        func outranks(
-            _ lhs: (item: Item, score: Int),
-            _ rhs: (item: Item, score: Int)
-        ) -> Bool {
-            // A round-asking question wants the turns themselves; the note tier
-            // below is a reading of "a judgment leads", which is the wrong
-            // leader when the question never asked about a subject.
-            if asksForRecentTurns {
-                let lhsTurn = lhs.item.kind == "turn"
-                let rhsTurn = rhs.item.kind == "turn"
-                if lhsTurn != rhsTurn { return lhsTurn }
-                if lhsTurn,
-                   let l = Self.stampSeconds(lhs.item.recordedAt),
-                   let r = Self.stampSeconds(rhs.item.recordedAt), l != r {
-                    return l > r
-                }
-            }
-            let lhsTier = Self.sourceTier(lhs.item)
-            let rhsTier = Self.sourceTier(rhs.item)
-            // A retrieval reader asked "what does the space say about this", so
-            // among raw sources the line's own relevance decides: tier is a
-            // reading of what the source *is*, and it used to bury every chat
-            // line below any settlement, whatever the line said. A judgment
-            // still leads — it is the space's own answer, not a candidate line.
-            if demand.rankByScore {
-                let lhsJudged = lhsTier < 0
-                let rhsJudged = rhsTier < 0
-                if lhsJudged != rhsJudged { return lhsJudged }
-                if lhs.score != rhs.score { return lhs.score > rhs.score }
-            }
-            if lhsTier != rhsTier { return lhsTier < rhsTier }
-            if lhs.score != rhs.score { return lhs.score > rhs.score }
-            if lhs.item.itemID != rhs.item.itemID {
-                return lhs.item.itemID < rhs.item.itemID
-            }
-            return lhs.item.lineNo < rhs.item.lineNo
-        }
         let keywords = InfoLoopTextMatcher.keywords(in: query)
         // One shared term is a coincidence, not evidence of relevance. A
         // twelve-term question once injected 5.6 KB of a PDF object stream
@@ -372,28 +315,12 @@ public struct InformationLoop {
         // project note is already a judgment; a line in a file, a chat body or
         // a turn digest is not, and one word in common there is a coincidence.
         let requiredCitationScore = keywords.count >= 2 ? 2 : 1
-        var belowGateCandidates = 0
-        // `structural` is a different admission than `judged`: the item is not a
-        // judgment, it is what the question structurally asked for (the newest
-        // rounds), and its score still says how much of the question it repeats.
-        func appendScored(
-            _ item: Item, score: Int, judged: Bool = false, structural: Bool = false
-        ) {
-            guard judged || structural || score >= requiredCitationScore else {
-                belowGateCandidates += 1
-                return
-            }
-            scored.append((item, score))
-            // Compact in batches to keep append overhead low. The retained
-            // population never exceeds 2 * limit + 1, and final ordering is
-            // identical to sorting the complete population.
-            if scored.count > limit * 2 {
-                scored.sort(by: outranks)
-                if scored.count > limit {
-                    scored.removeLast(scored.count - limit)
-                }
-            }
-        }
+        let context = ResolutionContext(
+            demand: demand, limit: limit,
+            asksForRecentTurns: asksForRecentTurns,
+            requiredCitationScore: requiredCitationScore,
+            phaseObserver: phaseObserver,
+            phaseClock: phaseClock)
         // Fingerprint of this question: once the same question is stored as a chat
         // row it is an echo, not injectable external fact. Injection candidates are
         // dropped by content hash and turn ledger `question_sha256`; see chat loop below.
@@ -472,14 +399,14 @@ public struct InformationLoop {
                 do {
                     text = try database.searchableFileText(row, adoptionMemo: adoptionMemo)
                 } catch ESISDatabase.DatabaseError.sourceUnavailable {
-                    unavailableSources.append(identity)
+                    context.unavailableSources.append(identity)
                     return
                 } catch ESISDatabase.DatabaseError.staleExternalSource {
-                    changedSources.append(identity)
-                    changedInputs.appendRecord(identity)
+                    context.changedSources.append(identity)
+                    context.changedInputs.appendRecord(identity)
                     return
                 }
-                fileInputs.appendRecord("\(identity)=\(row.digest)")
+                context.fileInputs.appendRecord("\(identity)=\(row.digest)")
                 var presentItemKeys: [String] = []
                 // One byte scan over the whole file decides whether any item in
                 // this keyword scope is present. A successful read with zero
@@ -499,7 +426,7 @@ public struct InformationLoop {
                         sourceItemOccurrences[occurrenceScope] = occurrence + 1
                         let itemKey = "scope-v2:\(sourceItemKeywordIdentity):\(occurrence)"
                         presentItemKeys.append(itemKey)
-                        appendScored(Item(
+                        context.appendScored(Item(
                             itemID: identity, kind: "file", locator: identity,
                             lineNo: idx + 1, lineText: snippet.text,
                             sourceSHA256: row.digest,
@@ -523,7 +450,7 @@ public struct InformationLoop {
         //
         // Judgments skip this projection: each brief generation is an object, so multi-term
         // queries evict the current one; fetch per kind, newest (`projectNotesMatchingAny`).
-        markPhase("roots")
+        context.markPhase("roots")
         try database.projectNotesMatchingAny(terms: keywords, limit: limit)
             .forEach { note in
                 try Self.checkCancellation()
@@ -550,14 +477,14 @@ public struct InformationLoop {
                     // marks where the quoted range starts.
                     let start = max(0, idx - 1)
                     let end = min(lines.count - 1, idx + 1)
-                    let context = lines[start...end]
+                    let quoteContext = lines[start...end]
                         .filter { !$0.isEmpty }
                         .map { String($0.prefix(240)) }
                         .joined(separator: "\n")
-                    appendScored(Item(
+                    context.appendScored(Item(
                         itemID: "object:\(note.objectID)", kind: "note",
                         locator: locator, lineNo: start + 1,
-                        lineText: context.isEmpty ? snippet.text : context,
+                        lineText: quoteContext.isEmpty ? snippet.text : quoteContext,
                         sourceSHA256: note.objectID,
                         recordedAt: note.recordedAt),
                                  score: snippet.score, judged: true)
@@ -567,7 +494,7 @@ public struct InformationLoop {
                 if emitted == 0 {
                     let head = note.claim.split(separator: "\n")
                         .first.map(String.init) ?? note.claim
-                    appendScored(Item(
+                    context.appendScored(Item(
                         itemID: "object:\(note.objectID)", kind: "note",
                         locator: locator, lineNo: 1,
                         lineText: String(head.prefix(240)),
@@ -575,7 +502,7 @@ public struct InformationLoop {
                         recordedAt: note.recordedAt), score: 1, judged: true)
                 }
             }
-        markPhase("notes")
+        context.markPhase("notes")
         if demand.clientIdentityID == nil
             || demand.clientIdentityID == ESISDatabase.ownerNamespace {
             try database.forEachSearchableObjectRow(matchingAny: keywords) { row in
@@ -583,7 +510,7 @@ public struct InformationLoop {
                 guard row.noteID == nil else { return }
                 guard !demand.excludeItemIDs.contains("object:\(row.objectID)")
                 else { return }
-                candidatesExamined += 1
+                context.candidatesExamined += 1
                 // Project judgments (brief / contract / status …) are in this projection. They must
                 // be cited as judgments: `kind` marks a judgment, not a plain fact; `locator`
                 // gives `note_id` for `--open` back to the source; a superseded judgment is kept
@@ -611,7 +538,7 @@ public struct InformationLoop {
                         in: line, folded: foldedKeywords,
                         byteHit: byteHit)
                     else { continue }
-                    appendScored(Item(
+                    context.appendScored(Item(
                         itemID: "object:\(row.objectID)", kind: itemKind,
                         locator: itemLocator,
                         lineNo: idx + 1, lineText: snippet.text,
@@ -629,7 +556,7 @@ public struct InformationLoop {
         // per-row edge would append thousands of revisions on every new demand
         // while chat bytes themselves never change. The watermark still makes
         // a changed scope produce a different demand instead of a silent reuse.
-        markPhase("objects")
+        context.markPhase("objects")
         var chatScopeCount = 0
         if shouldReadChat {
             // Hash the complete eligible identity/digest scope one row at a time.
@@ -640,7 +567,7 @@ public struct InformationLoop {
                 guard !demand.excludedChatSessionIDs.contains(row.sessionID) else { return }
                 guard !demand.excludeItemIDs.contains(row.itemID) else { return }
                 chatScopeCount += 1
-                chatScopeInputs.appendRecord("\(row.itemID)=\(row.contentSHA256)")
+                context.chatScopeInputs.appendRecord("\(row.itemID)=\(row.contentSHA256)")
             }
 
             // Candidate message bodies are materialized one at a time. The SQL
@@ -652,7 +579,7 @@ public struct InformationLoop {
                 try Self.checkCancellation()
                 guard !demand.excludedChatSessionIDs.contains(row.sessionID) else { return }
                 guard !demand.excludeItemIDs.contains(row.itemID) else { return }
-                candidatesExamined += 1
+                context.candidatesExamined += 1
                 // Echo exclusion: this turn's question is already stored as a chat row; copies of the
                 // same question (same content hash) and ledger rows for the same request are not facts.
                 // With a current session, only same-question rows in this session are excluded—another
@@ -662,7 +589,7 @@ public struct InformationLoop {
                     || echoMessageIDs.contains(row.messageID)
                 if isEcho,
                    demand.sessionID == nil || row.sessionID == demand.sessionID {
-                    echoExcluded += 1
+                    context.echoExcluded += 1
                     return
                 }
                 guard NativeSHA256.hexDigest(Data(row.content.utf8)) == row.contentSHA256
@@ -685,7 +612,7 @@ public struct InformationLoop {
                         in: line, folded: foldedKeywords,
                         byteHit: byteHit)
                     else { continue }
-                    appendScored(Item(
+                    context.appendScored(Item(
                         itemID: row.itemID, kind: "chat",
                         locator: "session:\(row.sessionID)#\(row.messageID)",
                         lineNo: lineNo, lineText: snippet.text,
@@ -700,7 +627,7 @@ public struct InformationLoop {
         // asked for no chat does not get chat digests either. The cited bytes
         // stay the round's own text — the digest only decides that this round
         // is worth opening.
-        markPhase("chat")
+        context.markPhase("chat")
         var turnIdentities = Set<String>()
         if shouldReadChat {
             try database.forEachTurnDigestRow(
@@ -712,14 +639,14 @@ public struct InformationLoop {
                 guard !demand.excludeItemIDs.contains(identity) else { return }
                 turnIdentities.insert(identity)
                 let digestSHA = NativeSHA256.hexDigest(Data(row.digest.utf8))
-                turnInputs.appendRecord("\(identity)=\(digestSHA)")
+                context.turnInputs.appendRecord("\(identity)=\(digestSHA)")
                 if InfoLoopTextMatcher.firstMatch(in: row.digest[...], foldedKeywords) != nil {
-                    candidatesExamined += 1
+                    context.candidatesExamined += 1
                 }
                 guard let snippet = InfoLoopTextMatcher.citationSnippet(
                     in: row.digest[...], folded: foldedKeywords)
                 else { return }
-                appendScored(Item(
+                context.appendScored(Item(
                     itemID: identity, kind: "turn",
                     locator: "session:\(row.sessionID)#t\(row.turnIndex)",
                     lineNo: 1, lineText: snippet.text,
@@ -742,8 +669,8 @@ public struct InformationLoop {
                 guard !demand.excludeItemIDs.contains(identity),
                       turnIdentities.insert(identity).inserted else { return }
                 let digestSHA = NativeSHA256.hexDigest(Data(row.digest.utf8))
-                turnInputs.appendRecord("\(identity)=\(digestSHA)")
-                appendScored(Item(
+                context.turnInputs.appendRecord("\(identity)=\(digestSHA)")
+                context.appendScored(Item(
                     itemID: identity, kind: "turn",
                     locator: "session:\(row.sessionID)#t\(row.turnIndex)",
                     lineNo: 1, lineText: row.digest,
@@ -767,7 +694,7 @@ public struct InformationLoop {
         // taken just before the stream; a source that changes while the stream
         // is read still surfaces through the demand's sourceRevisionChanged /
         // sourceChangedWhileBeingRead retries.
-        markPhase("turns")
+        context.markPhase("turns")
         let provenanceAffected = try database.provenanceMismatchSet()
         try database.forEachCitableSettleSummary(
             sessionID: demand.sessionID, clientIdentityID: demand.clientIdentityID) { row in
@@ -779,14 +706,14 @@ public struct InformationLoop {
             // demand's own commit invalidates it, so citing it would turn the
             // evaluation into a self-refusal and serve a stale line besides.
             guard !provenanceAffected.contains(row.settlementID) else { return }
-            settlementInputs.appendRecord("\(identity)=\(row.summarySHA256)")
+            context.settlementInputs.appendRecord("\(identity)=\(row.summarySHA256)")
             if InfoLoopTextMatcher.firstMatch(in: row.summary[...], foldedKeywords) != nil {
-                candidatesExamined += 1
+                context.candidatesExamined += 1
             }
             guard let snippet = InfoLoopTextMatcher.citationSnippet(
                 in: row.summary[...], folded: foldedKeywords)
             else { return }
-            appendScored(Item(
+            context.appendScored(Item(
                 itemID: identity, kind: "settlement",
                 locator: "settlement:\(row.settlementID)#summary",
                 lineNo: 1, lineText: snippet.text,
@@ -799,13 +726,13 @@ public struct InformationLoop {
 
         // Deterministic ranking: more distinct keywords first, then stable
         // identity order. The same inputs therefore always settle the same list.
-        markPhase("settlements")
-        scored.sort(by: outranks)
-        let items = Array(scored.prefix(limit).map(\.item))
+        context.markPhase("settlements")
+        context.sortScored()
+        let items = Array(context.scored.prefix(limit).map(\.item))
         let emptyReason = Self.emptyReason(
             hits: items, keywords: keywords,
-            candidates: candidatesExamined + belowGateCandidates,
-            echoExcluded: echoExcluded)
+            candidates: context.candidatesExamined + context.belowGateCandidates,
+            echoExcluded: context.echoExcluded)
 
         // Every component is represented as a JSON value, not interpolated into
         // a delimiter grammar. The stream digests below are independently
@@ -852,8 +779,8 @@ public struct InformationLoop {
                 "max_rowid": noteWatermark.maxRowID,
             ],
             "file_inputs": [
-                "count": fileInputs.count,
-                "sha256": fileInputs.finalizeHex(),
+                "count": context.fileInputs.count,
+                "sha256": context.fileInputs.finalizeHex(),
             ],
             "chat_scope": [
                 "included": demand.includeChat,
@@ -864,19 +791,19 @@ public struct InformationLoop {
                 "session_ids": demand.includeChat && !chatScopeIsIdentityWide
                     ? requestedChatSessionIDs : [],
                 "count": shouldReadChat ? chatScopeCount : 0,
-                "sha256": chatScopeInputs.finalizeHex(),
+                "sha256": context.chatScopeInputs.finalizeHex(),
             ],
             "turn_inputs": [
-                "count": turnInputs.count,
-                "sha256": turnInputs.finalizeHex(),
+                "count": context.turnInputs.count,
+                "sha256": context.turnInputs.finalizeHex(),
             ],
             "settlement_inputs": [
-                "count": settlementInputs.count,
-                "sha256": settlementInputs.finalizeHex(),
+                "count": context.settlementInputs.count,
+                "sha256": context.settlementInputs.finalizeHex(),
             ],
             "changed_inputs": [
-                "count": changedInputs.count,
-                "sha256": changedInputs.finalizeHex(),
+                "count": context.changedInputs.count,
+                "sha256": context.changedInputs.finalizeHex(),
             ],
         ]
         let canonicalData = try JSONSerialization.data(
@@ -898,11 +825,11 @@ public struct InformationLoop {
             demandID: demandID, stateID: demand.stateID, sessionID: demand.sessionID,
             continuityID: demand.continuityID, clientIdentityID: demand.clientIdentityID,
             query: query, items: items,
-            unavailableSourceIDs: unavailableSources.sorted(),
-            changedSourceIDs: changedSources.sorted(),
+            unavailableSourceIDs: context.unavailableSources.sorted(),
+            changedSourceIDs: context.changedSources.sorted(),
             includeChat: demand.includeChat, unindexedTerms: unindexedTerms,
-            emptyReason: emptyReason, candidatesExamined: candidatesExamined,
-            echoExcluded: echoExcluded) {
+            emptyReason: emptyReason, candidatesExamined: context.candidatesExamined,
+            echoExcluded: context.echoExcluded) {
             try reinstateIfSuperseded(
                 demandID: demandID, demand: demand,
                 requestIdentity: requestIdentity, query: query)
@@ -916,7 +843,7 @@ public struct InformationLoop {
             hitCount: items.count, items: items, staleItemIDs: [],
             includeChat: demand.includeChat, evaluatedAtUTC: evaluatedAt,
             unindexedTerms: unindexedTerms, emptyReason: emptyReason,
-            candidatesExamined: candidatesExamined, echoExcluded: echoExcluded))
+            candidatesExamined: context.candidatesExamined, echoExcluded: context.echoExcluded))
 
         // Only a source that can change in place gets a binding. A demand
         // resolved from chat turns or from the collection bridge has nothing to
@@ -979,7 +906,7 @@ public struct InformationLoop {
         // left a window where a source update could invalidate an empty closure
         // and the bindings would land behind it.
         let commit: ESISDatabase.InformationRetrievalCommit
-        markPhase("bindings")
+        context.markPhase("bindings")
         do {
             try Self.checkCancellation()
             commit = try database.recordInformationRetrieval(
@@ -1004,13 +931,13 @@ public struct InformationLoop {
                     sessionID: demand.sessionID, continuityID: demand.continuityID,
                     clientIdentityID: demand.clientIdentityID,
                     query: query, items: items,
-                    unavailableSourceIDs: unavailableSources.sorted(),
-                    changedSourceIDs: changedSources.sorted(),
+                    unavailableSourceIDs: context.unavailableSources.sorted(),
+                    changedSourceIDs: context.changedSources.sorted(),
                     includeChat: demand.includeChat,
                     unindexedTerms: unindexedTerms,
                     emptyReason: emptyReason,
-                    candidatesExamined: candidatesExamined,
-                    echoExcluded: echoExcluded)
+                    candidatesExamined: context.candidatesExamined,
+                    echoExcluded: context.echoExcluded)
                 else { return nil }
                 try reinstateIfSuperseded(
                     demandID: demandID, demand: demand,
@@ -1040,19 +967,19 @@ public struct InformationLoop {
             }
         }
 
-        markPhase("settle")
+        context.markPhase("settle")
         return Resolution(
             demandID: demandID, stateID: demand.stateID, reused: false,
             hits: items, inputDigest: demandID,
             resultSHA256: commit.resultSHA256,
             retrievalSettlementID: commit.retrievalSettlementID,
             itemIDs: items.map(\.itemID),
-            unavailableSourceIDs: unavailableSources.sorted(),
-            changedSourceIDs: changedSources.sorted(),
+            unavailableSourceIDs: context.unavailableSources.sorted(),
+            changedSourceIDs: context.changedSources.sorted(),
             unindexedTerms: unindexedTerms,
             emptyReason: emptyReason,
-            candidatesExamined: candidatesExamined,
-            echoExcluded: echoExcluded)
+            candidatesExamined: context.candidatesExamined,
+            echoExcluded: context.echoExcluded)
     }
 
     /// The cache is only usable while it still stands for *this* evaluation.
@@ -1507,7 +1434,7 @@ public struct InformationLoop {
     /// summaries. Negative settlements and their fact-body projections rank after
     /// positive facts but still above turn/chat: "it is indeed absent" is an
     /// authoritative conclusion, and sinking it below chat echo hides the answer.
-    private static func sourceTier(_ item: Item) -> Int {
+    static func sourceTier(_ item: Item) -> Int {
         if (item.kind == "settlement" || item.kind == "object"),
            isNegativeFinding(item.lineText) {
             return 2
@@ -1674,7 +1601,7 @@ public struct InformationLoop {
 }
 
 #if canImport(CryptoKit)
-private struct StreamingSHA256 {
+struct StreamingSHA256 {
     private var hasher = SHA256()
     private(set) var count = 0
 
@@ -1699,7 +1626,7 @@ private struct StreamingSHA256 {
 
 #if !canImport(CryptoKit)
 // shortcut: records are buffered for the portable digest; replace if Windows profiling shows excess memory.
-private struct StreamingSHA256 {
+struct StreamingSHA256 {
     private var data = Data()
     private(set) var count = 0
 
