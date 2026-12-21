@@ -16,16 +16,16 @@
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (50)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-50)（Latest） |
-| tag | `v2.2.8-50` |
-| 文件 | `VeriCarry-v2.2.8-50-ae3ecc5e.dmg` |
-| 大小 | 23,684,337 bytes |
-| DMG SHA-256 | `58a3a89ccf937bda478f39569cbc82684ba4bd2c02415072fa3c300fe77a0933` |
-| 可执行文件 SHA-256 | `ae3ecc5e862418b54de64f43c8b6fbfb5f974a56f326f40f62b39337f0d9ee9e` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 50` |
+| Release | [VeriCarry v2.2.8 (51)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-51)（Latest） |
+| tag | `v2.2.8-51` |
+| 文件 | `VeriCarry-v2.2.8-51-8c09db59.dmg` |
+| 大小 | 23,693,570 bytes |
+| DMG SHA-256 | `70b67a4fc53d508336bb5b3914397fa55e033711d9ac80ea0f3247e057772666` |
+| 可执行文件 SHA-256 | `8c09db59e2eac8720a31fa890362d534013224b396103cd1955145644f7a5fd4` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 51` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-50-win-x64.zip`、`VeriCarry-v2.2.8-50-linux-x64.tar.gz`、`vericarry_2.2.8-50_x64-setup.exe`、`vericarry_2.2.8-50_amd64.deb`、`vericarry-2.2.8-50.x86_64.rpm` 与 `VeriCarry-v2.2.8-50-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-50.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-51-win-x64.zip`、`VeriCarry-v2.2.8-51-linux-x64.tar.gz`、`vericarry_2.2.8-51_x64-setup.exe`、`vericarry_2.2.8-51_amd64.deb`、`vericarry-2.2.8-51.x86_64.rpm` 与 `VeriCarry-v2.2.8-51-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-51.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,9 +37,10 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 50 是构建 48 之后的累计更新：在构建 48 的基础上完成协议层 / 推理层 / 信息空间层的
-有界重构（行为不变），llama.cpp 安装改为跟随上游最新并新增按已记录 commit 的精确重建
-（Rebuild Exact Revision，Latest 仍为默认），README 证据边界纠正「增量重建」口径。
+构建 51 是构建 50 之后的小版本：`MechanicalDigest` 的失败策略由 head/tail 截断兜底
+（`[leg 未识别 …]`）收紧为**未识别即完整回退原文**（规则版本 v4，删 `headTailDigest`；
+`commandDigest` 的命令行头/尾切分保留），并同步不变量、ADR 更正行、验收证据、Open Problems
+第 15 条与代码图谱快照。
 细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里，不在本文复述。
 
 ## 本版未包含
