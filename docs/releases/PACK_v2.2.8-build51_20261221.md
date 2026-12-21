@@ -2,6 +2,10 @@
 
 **性质**：本轮打包与本机实机验证的读数，不是推断。每条写明已证/未证。
 
+**发布**：已作为 Release `v2.2.8-51`（tag `v2.2.8-51`，target `main`，published 2026-12-21T01:31:36Z）
+发布：DMG 由本机上传，6 个便携资产由 release 事件触发的 `Open Source CI`（run `50708062294`）的
+`Attach portable packages to the release` 附上。
+
 ## 产物
 
 | 项 | 值 |
