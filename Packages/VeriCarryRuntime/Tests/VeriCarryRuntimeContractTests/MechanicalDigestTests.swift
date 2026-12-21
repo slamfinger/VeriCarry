@@ -364,4 +364,91 @@ final class MechanicalDigestTests: XCTestCase {
         XCTAssertFalse(MechanicalDigest.isHeading("#!/bin/sh"))
         XCTAssertTrue(MechanicalDigest.isHeading("## 2. 裁定"))
     }
+
+    // MARK: - 2026-12-22 review fixes
+
+    /// A config file full of `[section]` headers is not a log: section lines end
+    /// at the bracket, so they must not be folded away as process noise.
+    func testConfigSectionsAreNotLogShaped() {
+        var lines = [String]()
+        for i in 1...6 {
+            lines.append("[profile.section\(i)]")
+            lines.append("opt\(i) = \"value\(i)\"")
+            lines.append("lto = true")
+        }
+        let toml = lines.joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(toml), toml)
+        XCTAssertFalse(MechanicalDigest.bracketPrefix("[profile.release]"))
+        XCTAssertFalse(MechanicalDigest.bracketPrefix("[[bin]]"))
+        XCTAssertTrue(MechanicalDigest.bracketPrefix("[INFO] started"))
+        XCTAssertTrue(MechanicalDigest.bracketPrefix("[1/37] Compiling Foo.swift"))
+    }
+
+    /// Markdown honours the shared budget and never under-reports the heading count.
+    func testMarkdownBudgetAndScale() {
+        var md = [String]()
+        for i in 1...60 {
+            md.append("# Heading \(i)")
+            md.append(String(repeating: "body text for section \(i) ", count: 12))
+        }
+        let text = md.joined(separator: "\n")
+        let digest = MechanicalDigest.toolDigest(text)
+        XCTAssertLessThanOrEqual(digest.count, MechanicalDigest.totalBudget, digest)
+        XCTAssertTrue(digest.contains("/60 个标题"), digest)
+        let listed = digest.split(separator: "\n").filter { $0.contains("[标题") }.count
+        XCTAssertTrue(digest.contains("列出 \(listed)/60"), digest)
+    }
+
+    /// A read window that starts at line 500 reports 500-521, not 1-521.
+    func testCodeWindowReportsSourceLineRange() {
+        var lines = [String]()
+        for i in 500...520 {
+            lines.append("\(i)\t    let v\(i) = compute(\(i))")
+            if i % 5 == 0 { lines.append("\(i + 1)\tfunc f\(i)() -> Int { return v\(i) }") }
+        }
+        let digest = MechanicalDigest.toolDigest(lines.joined(separator: "\n"))
+        XCTAssertTrue(digest.contains("行号 500-521，"), digest)
+        XCTAssertFalse(digest.contains("行号 1-521"), digest)
+    }
+
+    /// A render that cannot fit the budget keeps the source; it is never cut.
+    func testOverBudgetRenderKeepsSource() {
+        let saved = MechanicalDigest.budgets
+        defer { MechanicalDigest.budgets = saved }
+        MechanicalDigest.budgets = MechanicalDigest.Budgets(
+            headChars: 900, tailChars: 240, totalBudget: 400, lineCap: 2000)
+        let text = (1...20).map { _ in String(repeating: "y", count: 700) }.joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(text), text)
+    }
+
+    /// The progress-only header is only used when it beats the source.
+    func testProgressOnlyNeverLongerThanSource() {
+        let noise = (1...12).map { _ in "--" }.joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(noise), noise)
+    }
+
+    /// An unfolded leg comes back byte-identical, edge whitespace included.
+    func testUnfoldedToolLegKeepsOriginalBytes() {
+        let topics = ["延迟", "内存", "复用", "压实", "锚定", "结算", "依赖", "回退"]
+        var lines = [String]()
+        for i in 1...60 {
+            lines.append("第 \(i) 段：\(topics[i % topics.count]) 仍是一个开放问题，需要继续验证。")
+        }
+        let text = "\n  " + lines.joined(separator: "\n") + "\n\n"
+        XCTAssertEqual(TurnDigestText.elementDigest(role: "tool", text: text), text)
+        XCTAssertEqual(MechanicalDigest.toolDigest(text), text)
+        let command = "  echo hi  \n"
+        XCTAssertEqual(MechanicalDigest.commandDigest(command), command)
+    }
+
+    /// `path:line` and `path:line: message` are coordinates; timestamps are not.
+    func testSingleCoordinateIsFileLine() {
+        XCTAssertTrue(MechanicalDigest.fileLine("Foo.swift:41"))
+        XCTAssertTrue(MechanicalDigest.fileLine("Foo.swift:41: error: nope"))
+        XCTAssertTrue(MechanicalDigest.fileLine("/repo/Sources/Foo.swift:41:12"))
+        XCTAssertFalse(MechanicalDigest.fileLine("05:07:16 开始构建"))
+        XCTAssertTrue(MechanicalDigest.strictFileLine("Sources/A.swift:12: error: x"))
+        XCTAssertTrue(MechanicalDigest.strictFileLine("/repo/Sources/Foo.swift:41:12"))
+        XCTAssertFalse(MechanicalDigest.strictFileLine("    at /repo/A.swift:41"))
+    }
 }

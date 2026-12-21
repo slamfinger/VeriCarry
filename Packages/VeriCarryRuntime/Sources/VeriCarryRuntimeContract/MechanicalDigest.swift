@@ -100,14 +100,16 @@ public enum MechanicalDigest {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
         // Idempotent: an existing digest is returned as is, never folded twice.
-        guard !trimmed.hasPrefix("[leg ") else { return trimmed }
+        guard !trimmed.hasPrefix("[leg ") else { return text }
 
         let lines = trimmed.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         // No size gate: a candidate is used only when it is shorter than the
         // source. When no extractor recognises the payload the source itself is
-        // returned verbatim — there is no truncating fallback.
+        // returned verbatim — there is no truncating fallback. The fallback is
+        // the caller's own `text`: trimming only feeds the parsers, it must not
+        // rewrite bytes that were not folded.
         func best(_ candidate: String) -> String {
-            shorter(candidate, than: trimmed)
+            candidate.count < trimmed.count ? candidate : text
         }
 
         // The operation decides when the name knows it; the line shape decides
@@ -134,22 +136,22 @@ public enum MechanicalDigest {
             // an empty extraction keeps the source verbatim instead of
             // claiming "0 hits" about a payload it did not parse.
             let digest = searchDigest(lines, bytes: trimmed.utf8.count)
-            return digest.isEmpty ? trimmed : best(digest)
+            return digest.isEmpty ? text : best(digest)
         case .markdown:
             let digest = markdownDigest(lines, bytes: trimmed.utf8.count)
-            return digest.isEmpty ? trimmed : best(digest)
+            return digest.isEmpty ? text : best(digest)
         case .code:
             let digest = codeDigest(lines, bytes: trimmed.utf8.count)
             // A code fragment with no structural lines would yield an empty
             // structure table; the source is kept verbatim.
-            return digest.isEmpty ? trimmed : best(digest)
+            return digest.isEmpty ? text : best(digest)
         case .log, .prose: break
         }
 
         // Segmentation needs enough lines for a repeated shape to mean anything;
         // the shape extractors above do not. Line count is a form rule, size is
         // never a criterion: every candidate is compared with the source.
-        guard lines.count >= minLines else { return trimmed }
+        guard lines.count >= minLines else { return text }
 
         var runs: [Run] = []
         var index = 0
@@ -180,12 +182,12 @@ public enum MechanicalDigest {
         // Prose (documents, ADRs, explanations) has none of the three and does
         // not fold: compressing a document into a few "done/passed" lines
         // misleads rather than compresses, so the source is kept verbatim.
-        guard logShaped(runs: runs, lines: lines) else { return trimmed }
+        guard logShaped(runs: runs, lines: lines) else { return text }
         let meaningful = runs.indices.filter { !runs[$0].merged && runs[$0].kind != .noise }
         // Emptiness is allowed: a leg of progress output alone should not
         // consume a thousand characters of the prefix.
         guard !meaningful.isEmpty else {
-            return "[leg v\(version) lines=\(lines.count) bytes=\(trimmed.utf8.count)] 无结论（仅进度输出）"
+            return best("[leg v\(version) lines=\(lines.count) bytes=\(trimmed.utf8.count)] 无结论（仅进度输出）")
         }
 
         var picked = Set<Int>()
@@ -242,17 +244,9 @@ public enum MechanicalDigest {
             rendered = render(order: order, runs: runs,
                               lineCount: lines.count, bytes: trimmed.utf8.count)
         }
-        if rendered.count > totalBudget {
-            rendered = String(rendered.prefix(totalBudget)) + "…"
-        }
-        // If it will not fold, do not fold.
-        return best(rendered)
-    }
-
-    /// Shared closing for the specialised extractions: use the candidate only
-    /// when it is shorter than the source; otherwise keep the source verbatim.
-    static func shorter(_ candidate: String, than text: String) -> String {
-        candidate.count < text.count ? candidate : text
+        // If it will not fold, do not fold: an over-budget render is never cut,
+        // the source bytes are kept (rule v4: a cut is not a selection).
+        return rendered.count > totalBudget ? text : best(rendered)
     }
 
     enum Shape { case code, search, diff, markdown, log, prose }
@@ -311,22 +305,30 @@ public enum MechanicalDigest {
     /// Read-file legs: keep structural lines only (assertions, types, functions,
     /// headings), with the source's own line numbers rather than array indices.
     static func codeDigest(_ lines: [String], bytes: Int) -> String {
-        var decls: [(Int, String)] = []
+        var minNumber = Int.max
         var maxNumber = 0
         var numbered = 0
-        for (i, raw) in lines.enumerated() {
-            if let (n, body) = splitLineNumber(raw) {
+        for raw in lines {
+            if let (n, _) = splitLineNumber(raw) {
+                minNumber = min(minNumber, n)
                 maxNumber = max(maxNumber, n)
                 numbered += 1
+            }
+        }
+        var decls: [(Int, String)] = []
+        for (i, raw) in lines.enumerated() {
+            if let (n, body) = splitLineNumber(raw) {
                 if isDeclaration(body) { decls.append((n, body)) }
-            } else {
+            } else if numbered == 0 {
+                // Array index is a readable coordinate only when the whole leg
+                // is unnumbered; mixed with source numbers it collides with them.
                 guard !raw.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
                 if isDeclaration(raw) { decls.append((i + 1, raw)) }
             }
         }
         guard !decls.isEmpty else { return "" }
         var out = header(lineCount: lines.count, bytes: bytes)
-        let span = numbered > 0 ? "行号 1-\(maxNumber)，" : ""
+        let span = numbered > 0 ? "行号 \(minNumber)-\(maxNumber)，" : ""
         out += "\n[规模] \(span)\(decls.count) 条结构行"
         // Too few structural lines means a function body or window slice: pin
         // both ends, otherwise the digest says only "no declarations here".
@@ -358,14 +360,16 @@ public enum MechanicalDigest {
     /// Documents: table of contents plus the first substantive line of each
     /// section. Headings are structure the author wrote, not a guess.
     static func markdownDigest(_ lines: [String], bytes: Int) -> String {
-        let budget = 2600
+        let total = lines.filter { isHeading(body(of: $0)) }.count
+        guard total >= 4 else { return "" }
+        // The closing scale line is inside the budget, not on top of it.
+        let budget = max(200, totalBudget - 48)
         var out = header(lineCount: lines.count, bytes: bytes)
-        var sections = 0
+        var listed = 0
         var index = 0
         while index < lines.count {
             let b = body(of: lines[index])
             guard isHeading(b) else { index += 1; continue }
-            sections += 1
             var line = "\n[标题 L\(number(at: index, in: lines))] "
                 + cap(b.trimmingCharacters(in: .whitespaces))
             var j = index + 1
@@ -381,10 +385,14 @@ public enum MechanicalDigest {
             }
             if out.count + line.count > budget { break }
             out += line
+            listed += 1
             index += 1
         }
-        guard sections >= 4 else { return "" }
-        return out + "\n[规模] \(sections) 个标题"
+        guard listed > 0 else { return "" }
+        let scale = listed == total
+            ? "\(total) 个标题"
+            : "列出 \(listed)/\(total) 个标题"
+        return out + "\n[规模] \(scale)"
     }
 
     /// Use the source's line number when present, otherwise the array index,
@@ -546,11 +554,11 @@ public enum MechanicalDigest {
     /// flags — and the result is used only when shorter than the source.
     public static func commandDigest(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !trimmed.hasPrefix("[leg ") else { return trimmed }
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("[leg ") else { return text }
         let head = tokenBoundaryPrefix(trimmed, budget: headChars)
         let digest = "[leg 命令 \(trimmed.count) 字，头 \(head.count) 尾 \(tailChars)]\n"
             + head + "\n…\n" + String(trimmed.suffix(tailChars))
-        return digest.count < trimmed.count ? digest : trimmed
+        return digest.count < trimmed.count ? digest : text
     }
 
     /// `budget` characters, backed up to the last space so a flag is never split
@@ -572,11 +580,20 @@ public enum MechanicalDigest {
         // merging only raises the count, and crossing 6 does not imply
         // repetition.
         if (active.map { $0.lastLine - $0.firstLine + 1 }.max() ?? 0) >= 6 { return true }
-        let brackets = lines.filter {
-            $0.trimmingCharacters(in: .whitespaces).hasPrefix("[")
-        }.count
+        let brackets = lines.filter { bracketPrefix($0) }.count
         if brackets >= 5 { return true }
         return lines.contains(where: strictFileLine)
+    }
+
+    /// A log line may start with a bracketed tag and continue (`[INFO] ...`,
+    /// `[1/37] Compiling`); a config section header (`[profile.release]`, `[[bin]]`)
+    /// ends at the bracket and is not log evidence.
+    static func bracketPrefix(_ line: String) -> Bool {
+        let s = line.trimmingCharacters(in: .whitespaces)
+        guard s.hasPrefix("["), let close = s.firstIndex(of: "]") else { return false }
+        let rest = s[s.index(after: close)...].trimmingCharacters(in: .whitespaces)
+        guard let first = rest.first else { return false }
+        return first != "]" && first != ";" && first != "#"
     }
 
     /// The line starts with `path:line` and the path holds no space. Every error
@@ -587,18 +604,12 @@ public enum MechanicalDigest {
         guard !s.hasPrefix("[") else { return false }
         let parts = s.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count >= 2 else { return false }
-        var index = parts.count - 1
-        var numeric = 0
-        while index > 0, !parts[index].isEmpty, parts[index].allSatisfy({ $0.isNumber }) {
-            numeric += 1
-            if numeric == 2 { break }
-            index -= 1
-        }
-        guard numeric > 0, index > 0 else { return false }
-        let head = parts[0..<index].joined(separator: ":")
-        guard head.contains("/") || head.contains(".") else { return false }
-        guard head.contains(where: { $0.isLetter }) else { return false }
-        return !head.contains(" ")
+        let head = String(parts[0])
+        guard head.contains("/") || head.contains("."),
+              head.contains(where: { $0.isLetter }), !head.contains(" ")
+        else { return false }
+        guard let number = Int(String(parts[1])), number > 0 else { return false }
+        return true
     }
 
     static func template(_ line: String) -> String {
@@ -663,23 +674,22 @@ public enum MechanicalDigest {
         return markers.contains(where: s.contains)
     }
 
-    /// The tail looks like `:123` or `:123:45` and the text before the colon has
-    /// path shape (a `/` or `.` plus letters). A timestamp such as `05:07:16` has
-    /// no path shape and is rejected.
+    /// A token before `:123` (or `:123:45`) has path shape — a `/` or `.` plus
+    /// letters, no space — and the number is positive. A message after the
+    /// coordinate does not matter; a timestamp such as `05:07:16` has no path
+    /// shape and is rejected.
     static func fileLine(_ s: String) -> Bool {
         let parts = s.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count >= 2 else { return false }
-        var numeric = 0
-        var index = parts.count - 1
-        while index > 0, !parts[index].isEmpty, parts[index].allSatisfy({ $0.isNumber }) {
-            numeric += 1
-            if numeric == 2 { break }
-            index -= 1
+        for i in 1..<parts.count {
+            let head = parts[i - 1]
+            guard !head.isEmpty, !head.contains(" "),
+                  head.contains("/") || head.contains("."),
+                  head.contains(where: { $0.isLetter })
+            else { continue }
+            if let number = Int(String(parts[i])), number > 0 { return true }
         }
-        guard numeric > 0, index > 0 else { return false }
-        let head = parts[0..<index].joined(separator: ":")
-        guard head.contains("/") || head.contains(".") else { return false }
-        return head.contains { $0.isLetter }
+        return false
     }
 
     static func isCitation(_ s: String) -> Bool {

@@ -371,8 +371,10 @@ public enum TurnDigestText {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "" }
         if role == "tool" {
-            let digest = MechanicalDigest.toolDigest(trimmed, op: op)
-            return digest.count < trimmed.count ? digest : trimmed
+            // toolDigest already accepts a digest only when it beats `trimmed`
+            // and otherwise returns `text` itself (rule v4: source bytes kept,
+            // trimming only feeds the parsers).
+            return MechanicalDigest.toolDigest(text, op: op)
         }
         // Idempotent: a digest already in the array is never folded twice.
         guard !trimmed.hasPrefix("[元素摘要") else { return trimmed }
