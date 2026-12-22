@@ -27,19 +27,27 @@ public enum MechanicalDigest {
     /// once at startup from `config.json`; a change re-renders the fold span, so
     /// it must not be applied mid-conversation.
     public struct Budgets: Sendable, Equatable {
-        public var headChars: Int
-        public var tailChars: Int
-        public var totalBudget: Int
-        public var lineCap: Int
+        /// Floors, not defaults: `config.json` is a hand-edited trust boundary,
+        /// and the extractors subtract from `totalBudget` (`- 200`, `- 160`), so
+        /// a value below these makes a digest cut entries or overflow.
+        public static let minHeadChars = 200
+        public static let minTailChars = 60
+        public static let minTotalBudget = 400
+        public static let minLineCap = 40
+
+        public private(set) var headChars: Int
+        public private(set) var tailChars: Int
+        public private(set) var totalBudget: Int
+        public private(set) var lineCap: Int
 
         public init(
             headChars: Int = 900, tailChars: Int = 240,
             totalBudget: Int = 1200, lineCap: Int = 160
         ) {
-            self.headChars = headChars
-            self.tailChars = tailChars
-            self.totalBudget = totalBudget
-            self.lineCap = lineCap
+            self.headChars = max(Self.minHeadChars, headChars)
+            self.tailChars = max(Self.minTailChars, tailChars)
+            self.totalBudget = max(Self.minTotalBudget, totalBudget)
+            self.lineCap = max(Self.minLineCap, lineCap)
         }
     }
 
@@ -463,13 +471,35 @@ public enum MechanicalDigest {
         "[leg v\(version) lines=\(lineCount) bytes=\(bytes)]"
     }
 
+    /// A line number is a coordinate into a text file, so it fits in seven
+    /// digits. A longer digit run is payload (an id, a hash, a timestamp), and
+    /// accepting it would report a source range that cannot exist.
+    static let maxLineNumber = 9_999_999
+
+    static func lineNumber(_ text: some StringProtocol) -> Int? {
+        guard let n = Int(text), n > 0, n <= maxLineNumber else { return nil }
+        return n
+    }
+
+    /// `C:\` / `C:/` is part of the path, not a `path:line` separator.
+    static func strippingDrive(_ s: String) -> (drive: String, rest: String) {
+        guard s.count >= 3, let drive = s.first, drive.isLetter,
+              s[s.index(after: s.startIndex)] == ":",
+              let slash = s.dropFirst(2).first, slash == "\\" || slash == "/"
+        else { return ("", s) }
+        return (String(s.prefix(2)), String(s.dropFirst(2)))
+    }
+
     /// `path:line:body` as printed by grep -n or ripgrep. The path must look like
     /// a path and the line number must be numeric.
     static func searchHit(_ line: String) -> (path: String, line: Int)? {
-        let parts = line.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
-        guard parts.count == 3, let number = Int(parts[1]), number > 0 else { return nil }
-        let path = String(parts[0])
-        guard !path.isEmpty, path.contains("/") || path.contains(".") else { return nil }
+        let split = strippingDrive(line)
+        let parts = split.rest.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
+        guard parts.count == 3, let number = lineNumber(parts[1]) else { return nil }
+        let path = split.drive + String(parts[0])
+        guard !path.isEmpty,
+              path.contains("/") || path.contains("\\") || path.contains(".")
+        else { return nil }
         guard path.contains(where: { $0.isLetter }) else { return nil }
         return (path, number)
     }
@@ -492,7 +522,7 @@ public enum MechanicalDigest {
             let next = line.index(after: j)
             guard next < line.endIndex, line[next] == " " else { return nil }
         }
-        guard let number = Int(line[i..<j]), number > 0 else { return nil }
+        guard let number = lineNumber(line[i..<j]) else { return nil }
         // Indentation is preserved because structural detection needs it:
         // `let`/`var` count only at column zero.
         var rest = String(line[line.index(after: j)...])
@@ -590,17 +620,19 @@ public enum MechanicalDigest {
     /// row, heading, quote) do not take the repetition vote either: a list
     /// repeats its shape on purpose.
     static func logShaped(lines: [String]) -> Bool {
-        let nonEmpty = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        guard !nonEmpty.isEmpty else { return false }
+        // Runs are cut on the source lines, so a blank line breaks a run just
+        // as it does for the renderer; only the vote skips blanks.
+        var total = 0
         var evidence = 0
         var index = 0
-        while index < nonEmpty.count {
-            let shape = template(nonEmpty[index])
+        while index < lines.count {
+            let shape = template(lines[index])
             var end = index
-            while end + 1 < nonEmpty.count, template(nonEmpty[end + 1]) == shape { end += 1 }
+            while end + 1 < lines.count, template(lines[end + 1]) == shape { end += 1 }
             let repeated = end > index
-            for i in index...end {
-                let line = nonEmpty[i]
+            for i in index...end where !lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
+                total += 1
+                let line = lines[i]
                 if bracketPrefix(line) || strictFileLine(line)
                     || (repeated && !isDocumentStructure(line)) {
                     evidence += 1
@@ -608,7 +640,7 @@ public enum MechanicalDigest {
             }
             index = end + 1
         }
-        return evidence * 2 >= nonEmpty.count
+        return total > 0 && evidence * 2 >= total
     }
 
     /// A bullet, table row, heading or quote repeats its shape on purpose; a
@@ -622,12 +654,21 @@ public enum MechanicalDigest {
     /// A log line may start with a bracketed tag and continue (`[INFO] ...`,
     /// `[1/37] Compiling`); a config section header (`[profile.release]`, `[[bin]]`)
     /// ends at the bracket and is not log evidence.
+    ///
+    /// The tag must be an ASCII token, not a prose label: `[背景] ...` heads a
+    /// document paragraph, `[INFO] ...` heads a log line. A Markdown link
+    /// (`[text](url)`) continues with `(` and is not a tag either.
     static func bracketPrefix(_ line: String) -> Bool {
         let s = line.trimmingCharacters(in: .whitespaces)
         guard s.hasPrefix("["), let close = s.firstIndex(of: "]") else { return false }
+        let tag = s[s.index(after: s.startIndex)..<close]
         let rest = s[s.index(after: close)...].trimmingCharacters(in: .whitespaces)
         guard let first = rest.first else { return false }
-        return first != "]" && first != ";" && first != "#"
+        guard first != "]" && first != ";" && first != "#" && first != "(" else { return false }
+        guard !tag.isEmpty, tag.allSatisfy({ $0.isASCII }),
+              tag.contains(where: { $0.isLetter || $0.isNumber })
+        else { return false }
+        return true
     }
 
     /// The line starts with `path:line` and the path holds no space. Every error
@@ -636,14 +677,13 @@ public enum MechanicalDigest {
     static func strictFileLine(_ line: String) -> Bool {
         let s = line.trimmingCharacters(in: .whitespaces)
         guard !s.hasPrefix("[") else { return false }
-        let parts = s.split(separator: ":", omittingEmptySubsequences: false)
+        let parts = strippingDrive(s).rest.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count >= 2 else { return false }
         let head = String(parts[0])
-        guard head.contains("/") || head.contains("."),
+        guard head.contains("/") || head.contains("\\") || head.contains("."),
               head.contains(where: { $0.isLetter }), !head.contains(" ")
         else { return false }
-        guard let number = Int(String(parts[1])), number > 0 else { return false }
-        return true
+        return lineNumber(parts[1]) != nil
     }
 
     static func template(_ line: String) -> String {
@@ -718,10 +758,10 @@ public enum MechanicalDigest {
         for i in 1..<parts.count {
             let head = parts[i - 1]
             guard !head.isEmpty, !head.contains(" "),
-                  head.contains("/") || head.contains("."),
+                  head.contains("/") || head.contains("\\") || head.contains("."),
                   head.contains(where: { $0.isLetter })
             else { continue }
-            if let number = Int(String(parts[i])), number > 0 { return true }
+            if lineNumber(parts[i]) != nil { return true }
         }
         return false
     }

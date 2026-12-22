@@ -483,4 +483,75 @@ final class MechanicalDigestTests: XCTestCase {
         XCTAssertTrue(MechanicalDigest.strictFileLine("/repo/Sources/Foo.swift:41:12"))
         XCTAssertFalse(MechanicalDigest.strictFileLine("    at /repo/A.swift:41"))
     }
+
+    // MARK: - 2026-12-22 second-round review fixes
+
+    /// A blank line breaks a repeated run just as it does for the renderer: a
+    /// document whose paragraphs are spaced apart is not a machine stream.
+    func testBlankLinesBreakRepeatedRun() {
+        let spaced = (1...12).map { "step \($0) completed" }.joined(separator: "\n\n")
+        XCTAssertFalse(MechanicalDigest.logShaped(lines: spaced.components(separatedBy: "\n")))
+        XCTAssertEqual(MechanicalDigest.toolDigest(spaced), spaced)
+    }
+
+    /// A bracketed prose label is not a log tag: `[背景] …` heads a document
+    /// paragraph, `[INFO] …` heads a log line.
+    func testBracketedProseLabelsAreNotLogEvidence() {
+        XCTAssertFalse(MechanicalDigest.bracketPrefix("[背景] 这一段说明约束"))
+        XCTAssertFalse(MechanicalDigest.bracketPrefix("[链接](https://example.com)"))
+        XCTAssertTrue(MechanicalDigest.bracketPrefix("[INFO] started"))
+        XCTAssertTrue(MechanicalDigest.bracketPrefix("[2026-12-22 10:00:00] start"))
+        let labels = ["背景", "方案", "约束", "风险", "成本", "期限", "验收", "里程碑",
+                      "依赖", "回滚", "监控", "归档", "复盘", "附录"]
+        let doc = labels
+            .map { "[\($0)] 这一段说明\($0)相关的取舍，句子里没有机器坐标。" }
+            .joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(doc), doc, "带方括号标签的文档段落不得折")
+    }
+
+    /// Budgets clamp to their floors, so the extractors' `totalBudget - 200`
+    /// never overflows, a negative cap never traps, and a floor budget still
+    /// lists hits instead of claiming them with none shown.
+    func testBudgetsClampToFloors() {
+        let floors = MechanicalDigest.Budgets(
+            headChars: 200, tailChars: 60, totalBudget: 400, lineCap: 40)
+        XCTAssertEqual(
+            MechanicalDigest.Budgets(headChars: -1, tailChars: 0, totalBudget: Int.min, lineCap: -5),
+            floors)
+        let saved = MechanicalDigest.budgets
+        defer { MechanicalDigest.budgets = saved }
+        MechanicalDigest.budgets = MechanicalDigest.Budgets(
+            headChars: -1, tailChars: -1, totalBudget: 1, lineCap: -1)
+        let hits = (1...20)
+            .map { "Sources/File\($0).swift:\($0 * 3): let value = computeSomething(\($0))" }
+            .joined(separator: "\n")
+        let search = MechanicalDigest.toolDigest(hits, op: .search)
+        XCTAssertTrue(search.contains("[命中 L1]"), search)
+        XCTAssertLessThanOrEqual(search.count, MechanicalDigest.totalBudget, search)
+        let md = (1...30)
+            .map { "## 标题\($0)并带一段比较长的标题文字用于撑开预算\n正文\($0)一些正文内容一些正文内容" }
+            .joined(separator: "\n")
+        let doc = MechanicalDigest.toolDigest(md)
+        XCTAssertLessThanOrEqual(doc.count, MechanicalDigest.totalBudget, doc)
+        XCTAssertFalse(MechanicalDigest.commandDigest(String(repeating: "a ", count: 2000)).isEmpty)
+    }
+
+    /// `C:\…:41:` is a coordinate: the drive prefix is part of the path.
+    func testWindowsPathsAreCoordinates() {
+        XCTAssertTrue(MechanicalDigest.strictFileLine("C:\\repo\\Foo.swift:41: error: nope"))
+        XCTAssertTrue(MechanicalDigest.strictFileLine("C:/repo/Foo.swift:41:12"))
+        XCTAssertTrue(MechanicalDigest.fileLine("C:\\repo\\Foo.swift:41: error"))
+        let hit = MechanicalDigest.searchHit("C:\\repo\\Foo.swift:41: error: nope")
+        XCTAssertEqual(hit?.path, "C:\\repo\\Foo.swift")
+        XCTAssertEqual(hit?.line, 41)
+    }
+
+    /// A line number is a coordinate into a text file; a longer digit run is payload.
+    func testHugeLineNumbersAreNotCoordinates() {
+        XCTAssertNil(MechanicalDigest.splitLineNumber("999999999999999999\tbody"))
+        XCTAssertEqual(MechanicalDigest.splitLineNumber("9999999\tbody")?.0, 9_999_999)
+        XCTAssertNil(MechanicalDigest.splitLineNumber("10000000\tbody"))
+        XCTAssertFalse(MechanicalDigest.strictFileLine("/repo/Foo.swift:999999999999999999: error"))
+        XCTAssertNil(MechanicalDigest.searchHit("/repo/Foo.swift:999999999999999999: error"))
+    }
 }

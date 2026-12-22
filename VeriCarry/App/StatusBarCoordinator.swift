@@ -59,21 +59,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         RuntimeLifecycleCoordinator.demoSelfCheck()
         // Digest render budgets are a launch-time read: they shape the fold, so
         // applying a change mid-conversation would rewrite the rendered prefix.
-        // A hand-edited file is a trust boundary — clamp instead of trusting it.
+        // A hand-edited file is a trust boundary — `Budgets` clamps to its floors.
         let tuning = RuntimeConfig.tuning
         let builtin = MechanicalDigest.Budgets()
         MechanicalDigest.budgets = MechanicalDigest.Budgets(
-            headChars: max(200, tuning.digestHeadChars),
-            tailChars: max(60, tuning.digestTailChars),
-            totalBudget: max(400, tuning.digestTotalBudgetChars),
-            lineCap: max(40, tuning.digestLineCapChars))
-        // Built-ins ride along so a file edit is visible by comparison, and a
-        // clamped value says so instead of reading back as if it were applied.
-        let clamped = MechanicalDigest.budgets != MechanicalDigest.Budgets(
             headChars: tuning.digestHeadChars,
             tailChars: tuning.digestTailChars,
             totalBudget: tuning.digestTotalBudgetChars,
             lineCap: tuning.digestLineCapChars)
+        // Built-ins ride along so a file edit is visible by comparison, and a
+        // clamped value says so instead of reading back as if it were applied.
+        let clamped = MechanicalDigest.budgets.headChars != tuning.digestHeadChars
+            || MechanicalDigest.budgets.tailChars != tuning.digestTailChars
+            || MechanicalDigest.budgets.totalBudget != tuning.digestTotalBudgetChars
+            || MechanicalDigest.budgets.lineCap != tuning.digestLineCapChars
         RuntimeTraceLogger.shared.trace(
             "[DIGEST_BUDGET] head=\(MechanicalDigest.budgets.headChars)"
                 + " tail=\(MechanicalDigest.budgets.tailChars)"
