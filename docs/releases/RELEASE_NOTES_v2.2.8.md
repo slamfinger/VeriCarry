@@ -280,3 +280,33 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
   `REJECT` 1（未知模型探针）。
 - 更完整的打包、装机与请求读数见
   [`PACK_v2.2.8-build51_20261221.md`](PACK_v2.2.8-build51_20261221.md)。
+
+## 十六、本构建（52）相对（51）
+
+> 本构建属分支 `fix/digest-review-findings` 的本机候选，**未发布**；本节只记代码与实测读数。
+
+### 形状门按行计票（`logShaped`）
+
+- 三条绝对计数门（`run ≥ 6`、方括号行 `≥ 5`、`∃ 一条 path:line`）换成一条占比门：
+  非空行里 ≥ 一半带机器输出形态证据（相邻同模板重复行、`bracketPrefix`、`strictFileLine`）才折。
+- 非相邻重复不算证据；文档结构行（`- ` / `* ` / `|` / `#` / `> `）不拿重复票。
+- `MechanicalDigest.version` 仍为 4（改的是形状门，不是失败策略）；trace `rule=` 仍读作 `v4`。
+- 12-22 审核采纳项一并入包（`50866680`）：方括号标签须带正文、markdown 预算与标题计数、
+  code 行号区间取真实 min-max、`fileLine`/`strictFileLine` 行首解析、toolDigest 不切行不超长、
+  未折回落调用方原始字节、tool 元素走原始文本。
+- 测试：`MechanicalDigestTests` 33/33（+3）、`VeriCarryRuntimeContractTests` 766/766。
+
+### 本包验证
+
+- `hdiutil verify` VALID；`codesign` 读回 adhoc、TeamIdentifier 未设置；
+  Info.plist 为 2.2.8 / 52；包内 24 个文件；可执行文件路径字面量已擦除。
+- 安装版真实请求：`/v1/models` 200（26 项）；`/v1/vericarry/env` 200；`/v1/vericarry/is/status` 200
+  （`preflight.ok=true`、`corrupt_objects=0`、`dangling_references=0`）；`/v1/vericarry/search` 200；
+  未知模型探针 404。
+- 形状门实机对照（session `verify52-gat`）：三条工具腿（散文夹一条 `path:line`、bullet 列表、
+  方括号构建日志）→ `elements=3 replaced=1 bytes_in=2221 bytes_out=59 rule=v4`，只有日志被折。
+- build 52 trace 窗口（`READY` 10:26:45.217 起 958 行）：`[ELEMENT_PREFIX]` 39/39 `rule=v4`、
+  `[RENDER_SHAPE]` 36 `append` / 0 `diverged`、`[PREFIX_SHAPE]` 40/40 `match=1`、`ERROR` 0、
+  `REJECT` 1（未知模型探针）。
+- 更完整的读数与边界见
+  [`PACK_v2.2.8-build52_20261222.md`](PACK_v2.2.8-build52_20261222.md)。
