@@ -231,6 +231,25 @@ enum TurnDigestScheduler {
         return isIdle()
     }
 
+    /// The settle-time WARM write is not a scheduler job: it runs inside the
+    /// request handler after the response bytes reach the client, so an empty
+    /// drain queue says nothing about it. A test seed is about to become the
+    /// last writer of a row and of render memory, so it must wait this out too.
+    private static var warmWritesInFlight = 0
+
+    static func warmDigestBegan() { state.sync { warmWritesInFlight += 1 } }
+    static func warmDigestEnded() { state.sync { warmWritesInFlight -= 1 } }
+    private static func warmIdle() -> Bool { state.sync { warmWritesInFlight == 0 } }
+
+    static func waitForWarmDigestIdleForTesting(timeout: TimeInterval = 15) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if warmIdle() { return true }
+            try? await Task.sleep(nanoseconds: 20_000_000)
+        }
+        return warmIdle()
+    }
+
     /// Clears the in-memory queue; tests only, and a no-op while the worker is running.
     /// Queued work is not persisted; `replayPendingDigestsAtLaunch` rebuilds it.
     @discardableResult

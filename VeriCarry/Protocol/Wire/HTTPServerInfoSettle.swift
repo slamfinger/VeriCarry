@@ -302,6 +302,8 @@ extension HTTPServer {
     /// the next request never meets a half-stopped engine.
     func produceWarmDigest(_ job: LiveDigestJob) async {
         guard Self.digestWarmEnabled else { return }
+        TurnDigestScheduler.warmDigestBegan()
+        defer { TurnDigestScheduler.warmDigestEnded() }
         // The async drain and settle-time warm path share one durable winner.
         // If the fallback already wrote the digest, do not start another model call.
         if let db = try? ESISDatabase(url: ManagedPaths.databaseURL, createIfNeeded: false) {
