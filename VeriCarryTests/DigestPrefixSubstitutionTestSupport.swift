@@ -349,16 +349,11 @@ class DigestPrefixSubstitutionTestCase: XCTestCase {
     }
 
     func seedDigest(session: String, turn: Int, text: String) async throws {
-        // The settle warm runs on the scheduler thread and writes the same turn
-        // (last write wins, in the row and in the in-memory chain). Seeding while
-        // it is still in flight loses the text to the mechanical digest, so wait
-        // for the worker to go idle first and let the seed be the last write.
-        //
         // `drainQueued`: a job admitted but not started yet leaves `working`
         // false, so the old check read "idle" with durable work still owed and
         // the drain overwrote the seed afterwards (the CI failure this issue
-        // names). Both automatic writers insert first-writer-wins, so waiting
-        // for an empty queue makes the seed the first and last writer.
+        // names). The drain is insert-first-writer-wins, so waiting for an
+        // empty queue keeps it from rewriting the seeded row.
         _ = await TurnDigestScheduler.waitForDrainIdleForTesting(
             timeout: 5, drainQueued: true)
         // UPSERT: a folded reuse turn may already have inherited a digest
@@ -375,6 +370,30 @@ class DigestPrefixSubstitutionTestCase: XCTestCase {
         // sync memory too, else it is shadowed — a fixture bypass of the product write path.
         ISContextLedger.shared.rememberDigest(
             scope: session, turnIndex: turn, digest: text)
+        // The settle-time WARM writer is not a scheduler job (produceWarmDigest
+        // runs on the request path after the response bytes reach the client),
+        // so waiting for the drain queue idle does NOT cover it. Its sequence —
+        // check the row, insert-if-absent, remember in memory — can straddle
+        // this seed: the row keeps the seed (insertIfAbsent never overwrites),
+        // but a warm writer already past its existence check can call
+        // rememberDigest with the mechanical text AFTER the seed's remember.
+        // Memory is last-write-wins, so the render then shows the mechanical
+        // digest (CI run 51048497795, build 54). A warm writer that has not
+        // read the row yet sees the seeded row and stops, so only one already
+        // mid-flight can win: re-assert the seed until memory stays put.
+        var stable = 0
+        for _ in 0..<50 {
+            try await Task.sleep(nanoseconds: 20_000_000)
+            let remembered = ISContextLedger.shared.digestChain(scope: session)[turn]
+            if remembered == text {
+                stable += 1
+                if stable >= 3 { break }
+                continue
+            }
+            stable = 0
+            ISContextLedger.shared.rememberDigest(
+                scope: session, turnIndex: turn, digest: text)
+        }
     }
 
     /// Wait until the product's own digest for this turn is durably written.

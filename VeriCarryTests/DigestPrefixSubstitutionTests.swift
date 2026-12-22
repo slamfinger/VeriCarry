@@ -778,6 +778,11 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             setenv("VERICARRY_IS_ANSWER_REUSE", "1", 1)
             try await self.seedDigest(session: session, turn: 1, text: "DIGEST-I-ONE")
             try await self.seedDigest(session: session, turn: 2, text: "DIGEST-I-TWO")
+            // t3 is the turn the previous dispatch just settled, so the product
+            // owns its digest (settle-time warm write). Wait for that write
+            // before overriding it; seeding into the warm window is a race
+            // (CI run 51048497795).
+            try await self.waitForProductDigest(session: session, turn: 3)
             try await self.seedDigest(session: session, turn: 3, text: "DIGEST-I-THREE")
             // The client shows Q1 once (with the latest answer); add one unsettled new question.
             _ = try await self.dispatch(session: session, messages: [
