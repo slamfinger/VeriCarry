@@ -384,6 +384,38 @@ final class MechanicalDigestTests: XCTestCase {
         XCTAssertTrue(MechanicalDigest.bracketPrefix("[1/37] Compiling Foo.swift"))
     }
 
+    /// A single quoted `path:line` in prose is one vote out of many, not a
+    /// verdict: the leg stays verbatim.
+    func testSingleCoordinateDoesNotFoldProse() {
+        let topics = ["延迟", "内存", "复用", "压实", "锚定", "结算", "依赖", "回退"]
+        var lines = (1...60).map {
+            "第 \($0) 段：\(topics[$0 % topics.count]) 仍是一个开放问题，需要继续验证。"
+        }
+        lines.insert("/repo/Sources/Foo.swift:41: error: quoted in prose", at: 30)
+        let doc = lines.joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(doc), doc, "一条坐标不足以把散文判成日志")
+    }
+
+    /// A bullet list repeats its shape on purpose: document formatting is not
+    /// log evidence.
+    func testBulletListDocumentIsNotLogShaped() {
+        let list = (1...30)
+            .map { "- v2.1.\($0) release notes: see docs for details" }
+            .joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(list), list, "列表型文档不得折成过程行")
+    }
+
+    /// A log keeps folding when the evidence is a majority of its lines, even
+    /// without bracket tags or coordinates: adjacent identical templates.
+    func testDenseRepeatedShapeStillFolds() {
+        let log = (1...24)
+            .map { "step \($0): finished in \($0 * 3) ms" }
+            .joined(separator: "\n")
+        let digest = MechanicalDigest.toolDigest(log)
+        XCTAssertLessThan(digest.count, log.count, "24 行同形步骤仍应折")
+        XCTAssertTrue(digest.hasPrefix("[leg v"), digest)
+    }
+
     /// Markdown honours the shared budget and never under-reports the heading count.
     func testMarkdownBudgetAndScale() {
         var md = [String]()

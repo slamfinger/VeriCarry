@@ -179,10 +179,12 @@ public enum MechanicalDigest {
 
         // Segmentation applies only to log-shaped legs, where repetition,
         // bracket prefixes and leading path:line are measurable shape evidence.
+        // "Log-shaped" is a vote of the lines, not a count on one of them: at
+        // least half the non-empty lines must carry a machine feature.
         // Prose (documents, ADRs, explanations) has none of the three and does
         // not fold: compressing a document into a few "done/passed" lines
         // misleads rather than compresses, so the source is kept verbatim.
-        guard logShaped(runs: runs, lines: lines) else { return text }
+        guard logShaped(lines: lines) else { return text }
         let meaningful = runs.indices.filter { !runs[$0].merged && runs[$0].kind != .noise }
         // Emptiness is allowed: a leg of progress output alone should not
         // consume a thousand characters of the prefix.
@@ -574,15 +576,47 @@ public enum MechanicalDigest {
 
     // MARK: - Classification
 
-    static func logShaped(runs: [Run], lines: [String]) -> Bool {
-        let active = runs.filter { !$0.merged }
-        // Use the contiguous run length rather than the accumulated count:
-        // merging only raises the count, and crossing 6 does not imply
-        // repetition.
-        if (active.map { $0.lastLine - $0.firstLine + 1 }.max() ?? 0) >= 6 { return true }
-        let brackets = lines.filter { bracketPrefix($0) }.count
-        if brackets >= 5 { return true }
-        return lines.contains(where: strictFileLine)
+    /// Log shape is a vote of the lines: at least half the non-empty lines must
+    /// carry a measurable machine feature — a template that runs together
+    /// (adjacent lines of the same shape), a bracket tag, or a leading
+    /// `path:line`.
+    ///
+    /// Shares, not counts: `≥6` and `≥5` are absolute numbers, so adding filler
+    /// lines silently flips the verdict, and an existence test (`∃ one
+    /// path:line`) is worse — a single quoted coordinate folds a whole
+    /// document. A template that repeats without being adjacent (a cyclic list,
+    /// a config section pattern) is not evidence: machine output emits blocks
+    /// of one shape, documents cycle. Document-structure lines (bullet, table
+    /// row, heading, quote) do not take the repetition vote either: a list
+    /// repeats its shape on purpose.
+    static func logShaped(lines: [String]) -> Bool {
+        let nonEmpty = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard !nonEmpty.isEmpty else { return false }
+        var evidence = 0
+        var index = 0
+        while index < nonEmpty.count {
+            let shape = template(nonEmpty[index])
+            var end = index
+            while end + 1 < nonEmpty.count, template(nonEmpty[end + 1]) == shape { end += 1 }
+            let repeated = end > index
+            for i in index...end {
+                let line = nonEmpty[i]
+                if bracketPrefix(line) || strictFileLine(line)
+                    || (repeated && !isDocumentStructure(line)) {
+                    evidence += 1
+                }
+            }
+            index = end + 1
+        }
+        return evidence * 2 >= nonEmpty.count
+    }
+
+    /// A bullet, table row, heading or quote repeats its shape on purpose; a
+    /// run of those lines is document formatting, not machine output.
+    static func isDocumentStructure(_ line: String) -> Bool {
+        let s = line.trimmingCharacters(in: .whitespaces)
+        return s.hasPrefix("- ") || s.hasPrefix("* ") || s.hasPrefix("|")
+            || s.hasPrefix("#") || s.hasPrefix(">")
     }
 
     /// A log line may start with a bracketed tag and continue (`[INFO] ...`,
