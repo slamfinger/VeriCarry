@@ -31,7 +31,23 @@ import VeriCarryRuntimeContract
 /// `VERICARRY_CACHE_ROOT`, `VERICARRY_STATE_GRAPH_STORE`); otherwise XCTSkip.
 final class ResponsesSettlementConsumptionHTTPTests: XCTestCase {
 
-    private let port = 59_358
+    private var allocatedPorts = Set<Int>()
+
+    /// A fixed port is not a test-isolation boundary: another suite in this test
+    /// host asks the kernel for a bindable port, and the kernel's ephemeral range
+    /// (49152–65535) includes a fixed 59358 — the listener then dies with
+    /// "Address already in use" and every request is refused (CI run 51071469914,
+    /// macOS P0/P1). Ask the kernel for a bindable port per dispatch (the same
+    /// fixture the GGUF / continuation suites use), never reuse one inside this
+    /// case, and retry the listener on a fresh port if the race is still lost.
+    private func nextListenerPort() throws -> Int {
+        for _ in 0..<128 {
+            let candidate = Int(try GGUFRestFixture.freePort())
+            if allocatedPorts.insert(candidate).inserted { return candidate }
+        }
+        XCTFail("could not allocate a unique loopback test port")
+        return Int(try GGUFRestFixture.freePort())
+    }
 
     private var isolationRoot: URL!
     private var modelPath: String!
@@ -190,34 +206,53 @@ final class ResponsesSettlementConsumptionHTTPTests: XCTestCase {
                 try await inner(entry)
             }
         }
-        let server = HTTPServer(
-            port: port,
-            modelId: "http-consumption-test",
-            generateHandler: { _, _, _, _, _, _, _, onChunk, _, _ in
-                stub.bump()
-                onChunk(stub.text)
-                return GenerationResult(text: stub.text, usage: nil, completion: .complete)
-            },
-            forkBranchHandler: { _, _, _, target in
-                SessionCacheMetadata(
-                    storageKey: "t/\(target)", modelId: "http-consumption-test",
-                    savedAt: Date(), history: [])
-            },
-            deleteBranchHandler: { _, _, _, _ in
-                BranchDeletionOutcome(
-                    deletedBranch: "", hadLiveSession: false,
-                    remainingLiveBranches: [])
-            },
-            listBranchesHandler: { _, _ in [] },
-            checkHealthHandler: { true },
-            settlementConsumption: consumption
-        )
-        server.configureLOCALBTransport(identity: host.identity)
-        server.configureLOCALBRequestAuth(
-            coordinator: host.coordinator,
-            trustedCheckpoint: host.checkpointProvider)
-        try server.start()
-        try? await Task.sleep(nanoseconds: 200_000_000)
+        func makeServer(_ port: Int) -> HTTPServer {
+            HTTPServer(
+                port: port,
+                modelId: "http-consumption-test",
+                generateHandler: { _, _, _, _, _, _, _, onChunk, _, _ in
+                    stub.bump()
+                    onChunk(stub.text)
+                    return GenerationResult(text: stub.text, usage: nil, completion: .complete)
+                },
+                forkBranchHandler: { _, _, _, target in
+                    SessionCacheMetadata(
+                        storageKey: "t/\(target)", modelId: "http-consumption-test",
+                        savedAt: Date(), history: [])
+                },
+                deleteBranchHandler: { _, _, _, _ in
+                    BranchDeletionOutcome(
+                        deletedBranch: "", hadLiveSession: false,
+                        remainingLiveBranches: [])
+                },
+                listBranchesHandler: { _, _ in [] },
+                checkHealthHandler: { true },
+                settlementConsumption: consumption
+            )
+        }
+        var started: (server: HTTPServer, port: Int)?
+        var lastStartFailure = "never attempted"
+        for _ in 0..<3 {
+            let candidate = try nextListenerPort()
+            let candidateServer = makeServer(candidate)
+            candidateServer.configureLOCALBTransport(identity: host.identity)
+            candidateServer.configureLOCALBRequestAuth(
+                coordinator: host.coordinator,
+                trustedCheckpoint: host.checkpointProvider)
+            do {
+                try await candidateServer.startAndWaitUntilReady(timeout: .seconds(10))
+                started = (candidateServer, candidate)
+                break
+            } catch {
+                lastStartFailure = "\(error)"
+                candidateServer.stop()
+            }
+        }
+        guard let (server, port) = started else {
+            XCTFail("listener never started: \(lastStartFailure)")
+            let data = Data()
+            return Outcome(status: 0, body: [:], raw: data, generate: stub.generate)
+        }
         defer { server.stop() }
 
         let payload = try JSONSerialization.data(withJSONObject: body)
