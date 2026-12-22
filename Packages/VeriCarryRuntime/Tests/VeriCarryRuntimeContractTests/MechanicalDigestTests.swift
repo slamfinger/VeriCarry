@@ -554,4 +554,47 @@ final class MechanicalDigestTests: XCTestCase {
         XCTAssertFalse(MechanicalDigest.strictFileLine("/repo/Foo.swift:999999999999999999: error"))
         XCTAssertNil(MechanicalDigest.searchHit("/repo/Foo.swift:999999999999999999: error"))
     }
+
+    // MARK: - 2026-12-22 third-round review fixes
+
+    /// A leading blank line is a source line: coordinates count the caller's
+    /// text from its line 1, not from the first non-blank line.
+    func testLeadingBlankLineDoesNotShiftCoordinates() {
+        let log = "\n" + (1...14).map { "[INFO] step \($0) done" }.joined(separator: "\n")
+        let digest = MechanicalDigest.toolDigest(log)
+        XCTAssertTrue(digest.contains("lines=15"), digest)
+        XCTAssertTrue(digest.contains("[过程 L2-15]"), digest)
+        let hits = "\n" + (1...20)
+            .map { "/repo/Sources/File\($0).swift:\($0 * 7): let needle = \($0)" }
+            .joined(separator: "\n")
+        let search = MechanicalDigest.toolDigest(hits, op: .search)
+        XCTAssertTrue(search.contains("[命中 L2] /repo/Sources/File1.swift:7"), search)
+    }
+
+    /// A coordinate is a run of ASCII digits: no sign, no over-long padding.
+    func testLineNumberRejectsSignsAndPadding() {
+        XCTAssertNil(MechanicalDigest.searchHit("/repo/Foo.swift:+1: body"))
+        XCTAssertNil(MechanicalDigest.searchHit("/repo/Foo.swift:0000000000000001: body"))
+        XCTAssertFalse(MechanicalDigest.strictFileLine("/repo/Foo.swift:+1: error"))
+        XCTAssertFalse(MechanicalDigest.fileLine("/repo/Foo.swift:+1: error"))
+        XCTAssertNil(MechanicalDigest.splitLineNumber("0000000000000001\tbody"))
+        XCTAssertEqual(MechanicalDigest.splitLineNumber("0000001\tbody")?.0, 1)
+    }
+
+    /// The tail starts at a token boundary: a flag is not cut in half.
+    func testCommandTailStartsAtAToken() {
+        let flags = (1...200).map { "--exclude=dir\($0)" }.joined(separator: " ")
+        let command = "rsync -a " + flags + " dest"
+        let digest = MechanicalDigest.commandDigest(command)
+        guard let mark = digest.range(of: "\n…\n") else {
+            return XCTFail("expected a folded command: \(digest.prefix(60))")
+        }
+        let tail = String(digest[mark.upperBound...])
+        XCTAssertTrue(tail.hasPrefix("--exclude=dir"), tail)
+        XCTAssertTrue(digest.hasSuffix("dest"), String(digest.suffix(40)))
+        XCTAssertLessThanOrEqual(tail.count, MechanicalDigest.tailChars)
+        // A single token longer than the budget has no boundary to back up to.
+        XCTAssertTrue(MechanicalDigest.commandDigest(String(repeating: "x", count: 3000))
+            .contains("尾 \(MechanicalDigest.tailChars)]"))
+    }
 }

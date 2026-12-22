@@ -110,7 +110,11 @@ public enum MechanicalDigest {
         // Idempotent: an existing digest is returned as is, never folded twice.
         guard !trimmed.hasPrefix("[leg ") else { return text }
 
-        let lines = trimmed.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        // Line coordinates are coordinates into the caller's text: the grid is
+        // the source's lines, so a leading blank line is line 1 and is not
+        // trimmed away. A trailing newline only terminates the last line.
+        var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        if lines.last == "" { lines.removeLast() }
         // No size gate: a candidate is used only when it is shorter than the
         // source. When no extractor recognises the payload the source itself is
         // returned verbatim — there is no truncating fallback. The fallback is
@@ -138,18 +142,18 @@ public enum MechanicalDigest {
 
         switch form {
         case .diff:
-            return best(diffDigest(lines, bytes: trimmed.utf8.count))
+            return best(diffDigest(lines, bytes: text.utf8.count))
         case .search:
             // A named search with no `path:line` hit is not a search result;
             // an empty extraction keeps the source verbatim instead of
             // claiming "0 hits" about a payload it did not parse.
-            let digest = searchDigest(lines, bytes: trimmed.utf8.count)
+            let digest = searchDigest(lines, bytes: text.utf8.count)
             return digest.isEmpty ? text : best(digest)
         case .markdown:
-            let digest = markdownDigest(lines, bytes: trimmed.utf8.count)
+            let digest = markdownDigest(lines, bytes: text.utf8.count)
             return digest.isEmpty ? text : best(digest)
         case .code:
-            let digest = codeDigest(lines, bytes: trimmed.utf8.count)
+            let digest = codeDigest(lines, bytes: text.utf8.count)
             // A code fragment with no structural lines would yield an empty
             // structure table; the source is kept verbatim.
             return digest.isEmpty ? text : best(digest)
@@ -197,7 +201,7 @@ public enum MechanicalDigest {
         // Emptiness is allowed: a leg of progress output alone should not
         // consume a thousand characters of the prefix.
         guard !meaningful.isEmpty else {
-            return best("[leg v\(version) lines=\(lines.count) bytes=\(trimmed.utf8.count)] 无结论（仅进度输出）")
+            return best("[leg v\(version) lines=\(lines.count) bytes=\(text.utf8.count)] 无结论（仅进度输出）")
         }
 
         var picked = Set<Int>()
@@ -249,10 +253,10 @@ public enum MechanicalDigest {
         }
 
         var rendered = render(order: order, runs: runs,
-                              lineCount: lines.count, bytes: trimmed.utf8.count)
+                              lineCount: lines.count, bytes: text.utf8.count)
         while rendered.count > totalBudget, dropOne() {
             rendered = render(order: order, runs: runs,
-                              lineCount: lines.count, bytes: trimmed.utf8.count)
+                              lineCount: lines.count, bytes: text.utf8.count)
         }
         // If it will not fold, do not fold: an over-budget render is never cut,
         // the source bytes are kept (rule v4: a cut is not a selection).
@@ -471,13 +475,17 @@ public enum MechanicalDigest {
         "[leg v\(version) lines=\(lineCount) bytes=\(bytes)]"
     }
 
-    /// A line number is a coordinate into a text file, so it fits in seven
-    /// digits. A longer digit run is payload (an id, a hash, a timestamp), and
-    /// accepting it would report a source range that cannot exist.
-    static let maxLineNumber = 9_999_999
+    /// A line number is a coordinate into a text file: up to seven ASCII
+    /// digits, positive. A longer digit run is payload (an id, a hash, a
+    /// timestamp), and a sign or padding (`+1`, `0000000001`) is not a digit
+    /// run at all.
+    static let maxLineDigits = 7
 
     static func lineNumber(_ text: some StringProtocol) -> Int? {
-        guard let n = Int(text), n > 0, n <= maxLineNumber else { return nil }
+        guard !text.isEmpty, text.count <= maxLineDigits,
+              text.allSatisfy({ $0.isASCII && $0.isNumber }),
+              let n = Int(text), n > 0
+        else { return nil }
         return n
     }
 
@@ -588,20 +596,33 @@ public enum MechanicalDigest {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.hasPrefix("[leg ") else { return text }
         let head = tokenBoundaryPrefix(trimmed, budget: headChars)
-        let digest = "[leg 命令 \(trimmed.count) 字，头 \(head.count) 尾 \(tailChars)]\n"
-            + head + "\n…\n" + String(trimmed.suffix(tailChars))
+        let tail = tokenBoundarySuffix(trimmed, budget: tailChars)
+        let digest = "[leg 命令 \(trimmed.count) 字，头 \(head.count) 尾 \(tail.count)]\n"
+            + head + "\n…\n" + tail
         return digest.count < trimmed.count ? digest : text
     }
 
     /// `budget` characters, backed up to the last space so a flag is never split
-    /// in half. shortcut: a quoted argument may still be cut, upgrade to
-    /// quote-aware scanning if a leg ever needs one verbatim.
+    /// in half. shortcut: a quoted argument, or a first token longer than the
+    /// budget, is cut by characters; upgrade to quote-aware scanning if a leg
+    /// ever needs one verbatim.
     static func tokenBoundaryPrefix(_ text: String, budget: Int) -> String {
         let head = String(text.prefix(budget))
         guard text.count > budget, !head.hasSuffix(" "),
               let space = head.lastIndex(of: " "), space > head.startIndex
         else { return head }
         return String(head[..<space])
+    }
+
+    /// The same for the tail: `budget` characters from the end, starting at the
+    /// next space so the tail begins at a flag instead of inside one. A last
+    /// token longer than the budget has no boundary to back up to.
+    static func tokenBoundarySuffix(_ text: String, budget: Int) -> String {
+        guard text.count > budget else { return text }
+        let tail = String(text.suffix(budget))
+        guard let cut = tail.firstIndex(where: { $0.isWhitespace }) else { return tail }
+        let rest = tail[tail.index(after: cut)...]
+        return rest.isEmpty ? tail : String(rest)
     }
 
     // MARK: - Classification
