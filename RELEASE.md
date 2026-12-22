@@ -16,16 +16,16 @@
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (54)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-54)（Latest） |
-| tag | `v2.2.8-54` |
-| 文件 | `VeriCarry-v2.2.8-54-31b94a21.dmg` |
-| 大小 | 23,696,321 bytes |
-| DMG SHA-256 | `40545bdb3a16278e3cdbb5902631a76454c8f6f886d1bacbd831b711c2372c6a` |
-| 可执行文件 SHA-256 | `31b94a213716081faa858736e2ef45857712280e7132f1997099e4cf08b4ae80` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 54` |
+| Release | [VeriCarry v2.2.8 (55)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-55)（Latest） |
+| tag | `v2.2.8-55` |
+| 文件 | `VeriCarry-v2.2.8-55-89518cb2.dmg` |
+| 大小 | 23,696,159 bytes |
+| DMG SHA-256 | `b9c8f327801847f61d0d24495355ef363b1831adc7a59c1ff8edbbba3415f25a` |
+| 可执行文件 SHA-256 | `89518cb2eec34914bf6cd232703d89059b43fce5cd41b37f7ea6699b05bdb9b3` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 55` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-54-win-x64.zip`、`VeriCarry-v2.2.8-54-linux-x64.tar.gz`、`vericarry_2.2.8-54_x64-setup.exe`、`vericarry_2.2.8-54_amd64.deb`、`vericarry-2.2.8-54.x86_64.rpm` 与 `VeriCarry-v2.2.8-54-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-54.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-55-win-x64.zip`、`VeriCarry-v2.2.8-55-linux-x64.tar.gz`、`vericarry_2.2.8-55_x64-setup.exe`、`vericarry_2.2.8-55_amd64.deb`、`vericarry-2.2.8-55.x86_64.rpm` 与 `VeriCarry-v2.2.8-55-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-55.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,13 +37,10 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 54 是构建 51 之后的累计更新（52、53、54 三个候选构建合并发布）：`MechanicalDigest`
-把「折还是原文」的门从绝对计数（run ≥ 6 / 方括号行 ≥ 5 / 存在 path:line）换成**按行计票**
-（非空行里 ≥ 一半带机器输出形态证据才折），并收口三轮外部审核的采纳项——方括号标签只认
-ASCII 机器记号、`Budgets` 自钳制、Windows 反斜杠路径与行号上限、行网格改从调用方原文切
-（首部空行不再挪坐标）、`lineNumber` 只认 ≤7 位纯 ASCII 数字（`+1` 与补零串拒绝）、
-`commandDigest` 尾部按 token 边界切（flag 不被切半）。规则版本仍为 v4，trace 的 `rule=`
-仍读作 `v4`。
+构建 55 是构建 54 之后的小版本：`MechanicalDigest` 的折叠门槛从 `trimmed.count` 改为与
+调用方原文 `text.count` 比较——首尾空白占原文绝大部分时，本可折的工具腿不再原样返回
+（10k 空格填充的 command arguments 与 grep 命中现在都折）；测试夹具改为等待 warm 写入
+空闲，消掉种子与 warm 写入的竞态。规则版本仍为 v4，trace 的 `rule=` 仍读作 `v4`。
 细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里，不在本文复述。
 
 ## 本版未包含
