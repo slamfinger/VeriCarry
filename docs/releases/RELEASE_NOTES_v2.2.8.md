@@ -310,3 +310,36 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
   `REJECT` 1（未知模型探针）。
 - 更完整的读数与边界见
   [`PACK_v2.2.8-build52_20261222.md`](PACK_v2.2.8-build52_20261222.md)。
+
+## 十七、本构建（53）相对（52）
+
+> 本构建属分支 `fix/digest-review-round2` 的本机候选，**未发布**；本节只记代码与实测读数。
+
+### 第二轮审核采纳项（`35477900`）
+
+- `logShaped` 按源行切 run：空行断 run（与渲染分 run 一致），投票只跳空行不提分母。
+- `bracketPrefix`：方括号内须是 ASCII 机器记号（含字母或数字，如 `[INFO]`、`[1/37]`、
+  `[2026-12-22 10:00:00]`），`]` 后不能是 `(`（Markdown 链接）；`[背景] …` 这类散文标签不再算证据。
+- `Budgets` 自钳制：`head≥200` / `tail≥60` / `total≥400` / `line≥40` 落在 `init` 里，字段 `private(set)`；
+  `StatusBarCoordinator` 改为读钳制后结果判定 `clamped`。`Int.min` 不再溢出，负 cap 不再陷阱。
+- Windows 盘符（`C:\` / `C:/`）算路径的一部分：`strictFileLine` / `searchHit` / `fileLine` 接受反斜杠路径。
+- 行号上限 `9_999_999`，`searchHit` / `splitLineNumber` / `strictFileLine` / `fileLine` 统一走 `lineNumber()`。
+- `MechanicalDigest.version` 仍为 4（改的是形状门与解析，不是失败策略）；trace `rule=` 仍读作 `v4`。
+- 测试：`MechanicalDigestTests` 38/38（+5）、`VeriCarryRuntimeContractTests` 771/771。
+
+### 本包验证
+
+- `hdiutil verify` VALID；`codesign` 读回 adhoc、TeamIdentifier 未设置；
+  Info.plist 为 2.2.8 / 53；包内 24 个文件；可执行文件路径字面量已擦除。
+- 安装版真实请求：`/v1/models` 200（26 项）；`/v1/vericarry/env` 200；`/v1/vericarry/is/status` 200
+  （`preflight.ok=true`、`corrupt_objects=0`、`dangling_references=0`）；`/v1/vericarry/search` 200；
+  未知模型探针 404。
+- 形状门实机对照（session `verify53b-gate`，5 条工具腿）：方括号中文散文（1,111 B）与空行分隔的
+  `step N completed`（217 B）保持原文；Windows 路径日志（1,038 B）、24 行编译日志（1,325 B）、
+  20 处 Windows `grep` 命中（2,641 B）被折 →
+  `[ELEMENT_PREFIX] elements=5 replaced=3 bytes_in=5004 bytes_out=1696 rule=v4`。
+- build 53 trace 窗口（`READY` 17:42:39.599 起 553 行）：`[ELEMENT_PREFIX]` 22/22 `rule=v4`、
+  `[RENDER_SHAPE]` 16 `append` / 4 `first` / 2 `diverged`（探针 session 第二轮 IS 账本路径）、
+  `[PREFIX_SHAPE]` 24/24 `match=1`、`ERROR` 0、`REJECT` 1（未知模型探针）。
+- 更完整的读数与边界见
+  [`PACK_v2.2.8-build53_20261222.md`](PACK_v2.2.8-build53_20261222.md)。
