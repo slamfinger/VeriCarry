@@ -371,3 +371,33 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
   `ERROR` 0、`REJECT` 2（探针非 JSON arguments 的 400 + 未知模型 404）。
 - 更完整的读数与边界见
   [`PACK_v2.2.8-build54_20261222.md`](PACK_v2.2.8-build54_20261222.md)。
+
+## 十九、本构建（55）相对（54）
+
+> 本构建属 `main` 上的本机候选，**未发布**；本节只记代码与实测读数。
+
+### 第四轮审核采纳项
+
+- `e0e1f893`：`MechanicalDigest.best()` 与 `commandDigest` 的折叠门槛从 `trimmed.count`
+  改为 `text.count`——首尾空白占原文绝大部分时，本可折的输入不再原样返回。测试 +1
+  （`testBlankPaddedSourceStillFolds`）。
+- `aa84c9bd`：`TurnDigestScheduler` 增加 warm 写入在飞计数，`produceWarmDigest` 包首尾，
+  测试夹具 `seedDigest` 改为等待 warm 空闲（原 60 ms 稳定轮询会在慢 warm 写入下输掉竞态，
+  CI run 51048497795）。只改测试健壮性，不改产品行为。
+- `MechanicalDigest.version` 仍为 4（改的是折叠门槛的比较对象，不是规则）；trace `rule=` 仍读作 `v4`。
+- 测试：`MechanicalDigestTests` 42/42（+1）、`VeriCarryRuntimeContractTests` 775/775；
+  三个 digest 替换套件隔离跑 49/49。
+
+### 本包验证
+
+- `hdiutil verify` VALID；`codesign` 读回 adhoc、TeamIdentifier 未设置；
+  Info.plist 为 2.2.8 / 55；包内 24 个文件；可执行文件路径字面量已擦除。
+- 安装版真实请求：`/v1/models` 200（26 项）；`/v1/vericarry/env` 200；`/v1/vericarry/is/status` 200
+  （`preflight.ok=true`、`corrupt_objects=0`、`dangling_references=0`）；`/v1/vericarry/search` 200；
+  未知模型探针 404。
+- 折叠门槛实机对照（session `verify55-gate`）：10k 空格填充的 command arguments（20,028 B）
+  与 grep 命中（20,034 B）→ `elements=2 replaced=2 legs=2 legs_replaced=1
+  bytes_in=40062 bytes_out=207 rule=v4`（`40062=20028+20034`、`207=96+111`）；
+  build 54 口径两条都不折。
+- 更完整的读数与边界见
+  [`PACK_v2.2.8-build55_20261223.md`](PACK_v2.2.8-build55_20261223.md)。
