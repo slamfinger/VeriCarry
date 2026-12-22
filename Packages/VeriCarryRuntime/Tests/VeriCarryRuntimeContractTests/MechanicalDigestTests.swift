@@ -597,4 +597,20 @@ final class MechanicalDigestTests: XCTestCase {
         XCTAssertTrue(MechanicalDigest.commandDigest(String(repeating: "x", count: 3000))
             .contains("尾 \(MechanicalDigest.tailChars)]"))
     }
+
+    /// The fold gate compares the candidate with the source itself, not with
+    /// its trimmed core: blank-space padding must not keep a foldable payload
+    /// verbatim. (Fourth-round review: best() and commandDigest used trimmed.)
+    func testBlankPaddedSourceStillFolds() {
+        let pad = String(repeating: " ", count: 10_000)
+        let hit = pad + "/repo/Foo.swift:12: let needle = 1" + pad
+        let search = MechanicalDigest.toolDigest(hit, op: .search)
+        XCTAssertLessThan(search.count, hit.count)
+        XCTAssertTrue(search.hasPrefix("[leg v"), search)
+        XCTAssertTrue(search.contains("/repo/Foo.swift:12"), search)
+        let command = pad + "rsync -a " + (1...200).map { "--exclude=dir\($0)" }.joined(separator: " ")
+            + " dest" + pad
+        let folded = MechanicalDigest.commandDigest(command)
+        XCTAssertTrue(folded.hasPrefix("[leg 命令"), String(folded.prefix(40)))
+    }
 }

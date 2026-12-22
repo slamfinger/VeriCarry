@@ -119,9 +119,11 @@ public enum MechanicalDigest {
         // source. When no extractor recognises the payload the source itself is
         // returned verbatim — there is no truncating fallback. The fallback is
         // the caller's own `text`: trimming only feeds the parsers, it must not
-        // rewrite bytes that were not folded.
+        // rewrite bytes that were not folded. The size comparison is against
+        // the source itself, not its trimmed core: a payload padded with blank
+        // space still folds when the candidate is shorter than what it replaces.
         func best(_ candidate: String) -> String {
-            candidate.count < trimmed.count ? candidate : text
+            candidate.count < text.count ? candidate : text
         }
 
         // The operation decides when the name knows it; the line shape decides
@@ -599,7 +601,7 @@ public enum MechanicalDigest {
         let tail = tokenBoundarySuffix(trimmed, budget: tailChars)
         let digest = "[leg 命令 \(trimmed.count) 字，头 \(head.count) 尾 \(tail.count)]\n"
             + head + "\n…\n" + tail
-        return digest.count < trimmed.count ? digest : text
+        return digest.count < text.count ? digest : text
     }
 
     /// `budget` characters, backed up to the last space so a flag is never split
