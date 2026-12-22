@@ -343,3 +343,36 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
   `[PREFIX_SHAPE]` 24/24 `match=1`、`ERROR` 0、`REJECT` 1（未知模型探针）。
 - 更完整的读数与边界见
   [`PACK_v2.2.8-build53_20261222.md`](PACK_v2.2.8-build53_20261222.md)。
+
+## 十八、本构建（54）相对（53）
+
+> 本构建属分支 `fix/digest-review-round3` 的本机候选，**未合并、未发布**；本节只记代码与实测读数。
+
+### 第三轮审核采纳项（`e70a8cd7`）
+
+- `toolDigest` 的行网格改从调用方原文切：首部空行是 L1（不再被 trim 掉），尾部换行只终止最后一行；
+  header 的 `lines=` / `bytes=` 报原文。首部空行不再把引用坐标整体挪一行。
+- `lineNumber` 要求纯 ASCII 数字、位数 ≤ 7、正数：`+1` 与 `0000000000000001` 在 `searchHit` /
+  `strictFileLine` / `fileLine` / `splitLineNumber` 四处一律拒绝。
+- `commandDigest` 尾部改走 `tokenBoundarySuffix`（从下一个空白起算，flag 不被切半）；
+  head 的单 token 超预算按字符切保留为 shortcut；header 的「尾 N」写回退后的实际字数。
+- `MechanicalDigest.version` 仍为 4（改的是坐标与解析，不是失败策略）；trace `rule=` 仍读作 `v4`。
+- 测试：`MechanicalDigestTests` 41/41（+3）、`VeriCarryRuntimeContractTests` 774/774；
+  976 条真实工具腿回放 build 53 vs 54 判定 0 翻转。
+
+### 本包验证
+
+- `hdiutil verify` VALID；`codesign` 读回 adhoc、TeamIdentifier 未设置；
+  Info.plist 为 2.2.8 / 54；包内 24 个文件；可执行文件路径字面量已擦除。
+- 安装版真实请求：`/v1/models` 200（26 项）；`/v1/vericarry/env` 200；`/v1/vericarry/is/status` 200
+  （`preflight.ok=true`、`corrupt_objects=0`、`dangling_references=0`）；`/v1/vericarry/search` 200；
+  未知模型探针 404。
+- 形状门实机对照（session `verify54-gate`）：首部空行日志（271 B）折成 66 B（`lines=15`、`L2-15`）；
+  `+1` 行号的 grep 输出（2,081 B）不折（53 会折成 1,100 B）；长 arguments（3,320 B）折成 1,164 B
+  （尾从 `--exclude=dir…` 起）→ `elements=3 replaced=2 legs=3 legs_replaced=1
+  bytes_in=3591 bytes_out=1230 rule=v4`。
+- build 54 trace 窗口（`READY` 19:37:11.393 起 297 行）：`[ELEMENT_PREFIX]` 11/11 `rule=v4`、
+  `[RENDER_SHAPE]` 9 `append` / 2 `first` / 0 `diverged`、`[PREFIX_SHAPE]` 11/11 `match=1`、
+  `ERROR` 0、`REJECT` 2（探针非 JSON arguments 的 400 + 未知模型 404）。
+- 更完整的读数与边界见
+  [`PACK_v2.2.8-build54_20261222.md`](PACK_v2.2.8-build54_20261222.md)。
