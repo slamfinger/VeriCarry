@@ -733,7 +733,11 @@ final class NativeMLXContinuationSettlementAdapterTests: XCTestCase {
     func testConcurrentSameAnchorSettlementsReturnTheirOwnIDs() async throws {
         let value = "ADAPTER-CONCURRENT-6315"
         let anchor = try stageSettledAnchor(value: value)
-        let fixedDate = Date(timeIntervalSince1970: 1_798_000_000)
+        // `stageSettledAnchor` settles at wall-clock now; both concurrent writers
+        // need a shared settledAt later than that, or `latestSettlementID` returns
+        // the anchor's own row and the assertion below fails once the clock passes
+        // a hard-coded constant (it did: 1_798_000_000 = 2026-12-23 04:26:40Z).
+        let fixedDate = Date().addingTimeInterval(3600)
         let settled = try SettlementAuthority.authorize(
             generatedText: "RESULT=\(value)",
             contractJSON: ExecutionStateGraphStore.referenceResultContractJSON,
