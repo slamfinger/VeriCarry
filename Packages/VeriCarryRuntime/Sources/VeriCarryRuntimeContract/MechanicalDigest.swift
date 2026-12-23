@@ -597,6 +597,12 @@ public enum MechanicalDigest {
     public static func commandDigest(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.hasPrefix("[leg ") else { return text }
+        // Head and tail must not overlap: a command that fits both budgets
+        // together is kept whole, never shown twice over the same middle.
+        if trimmed.count <= headChars + tailChars {
+            let whole = "[leg 命令 \(trimmed.count) 字]\n" + trimmed
+            return whole.count < text.count ? whole : text
+        }
         let head = tokenBoundaryPrefix(trimmed, budget: headChars)
         let tail = tokenBoundarySuffix(trimmed, budget: tailChars)
         let digest = "[leg 命令 \(trimmed.count) 字，头 \(head.count) 尾 \(tail.count)]\n"

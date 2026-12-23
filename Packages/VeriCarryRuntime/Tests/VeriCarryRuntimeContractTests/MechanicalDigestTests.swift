@@ -613,4 +613,17 @@ final class MechanicalDigestTests: XCTestCase {
         let folded = MechanicalDigest.commandDigest(command)
         XCTAssertTrue(folded.hasPrefix("[leg 命令"), String(folded.prefix(40)))
     }
+
+    /// Head and tail share no characters: a padded command that fits both
+    /// budgets together is kept whole instead of showing its middle twice
+    /// under a cut marker. (Fifth-round review finding 2.)
+    func testCommandHeadAndTailDoNotOverlap() {
+        let pad = String(repeating: " ", count: 10_000)
+        let command = pad + String(repeating: "x", count: 1000) + pad
+        let digest = MechanicalDigest.commandDigest(command)
+        XCTAssertTrue(digest.hasPrefix("[leg 命令 1000 字]"), String(digest.prefix(40)))
+        XCTAssertFalse(digest.contains("…"), digest)
+        XCTAssertEqual(digest.filter { $0 == "x" }.count, 1000, "no character is shown twice")
+    }
+
 }
