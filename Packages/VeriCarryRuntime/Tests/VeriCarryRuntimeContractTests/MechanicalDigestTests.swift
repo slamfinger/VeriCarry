@@ -626,4 +626,22 @@ final class MechanicalDigestTests: XCTestCase {
         XCTAssertEqual(digest.filter { $0 == "x" }.count, 1000, "no character is shown twice")
     }
 
+    /// The budget holds for the shape extractors too: a `lineCap` wider than
+    /// the budget cannot push a digest past it — the source is kept instead.
+    /// (Fifth-round review finding 3.)
+    func testOverBudgetShapeDigestKeepsSource() {
+        let saved = MechanicalDigest.budgets
+        defer { MechanicalDigest.budgets = saved }
+        MechanicalDigest.budgets = MechanicalDigest.Budgets(
+            headChars: 900, tailChars: 240, totalBudget: 400, lineCap: 2000)
+        let long = String(repeating: "a", count: 2000)
+        let code = (1...10).map { "\($0)\tfunc f\($0)() { \(long) }" }.joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(code), code)
+        let diff = (["--- a/old", "+++ b/new"]
+            + (1...5).map { "@@ -\($0),1 +\($0),1 @@ \(long)" } + ["+x"])
+            .joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(diff), diff)
+        let search = (1...5).map { "/repo/F\($0).swift:\($0): \(long)" }.joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(search, op: .search), search)
+    }
 }

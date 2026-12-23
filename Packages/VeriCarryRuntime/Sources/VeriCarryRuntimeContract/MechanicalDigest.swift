@@ -122,8 +122,12 @@ public enum MechanicalDigest {
         // rewrite bytes that were not folded. The size comparison is against
         // the source itself, not its trimmed core: a payload padded with blank
         // space still folds when the candidate is shorter than what it replaces.
+        // The budget is a ceiling for every shape, not only for the log
+        // renderer: a hand-edited `lineCap` can push a shape extractor past it,
+        // and an over-budget render is never used — the source bytes are kept.
         func best(_ candidate: String) -> String {
-            candidate.count < text.count ? candidate : text
+            candidate.count <= totalBudget && candidate.count < text.count
+                ? candidate : text
         }
 
         // The operation decides when the name knows it; the line shape decides
