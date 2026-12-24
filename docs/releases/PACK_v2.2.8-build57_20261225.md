@@ -4,7 +4,10 @@
 
 **状态**：`main` 上的本机候选构建记录。**打包时点** `main` 已推送到 `d65ee5c3`
 （第六、七轮复审修复），本记录与 bump 提交 `f0680048` 尚未推送；无 tag、无 GitHub Release、
-无跨平台便携资产。推送与发布在此之后，当前状态一律以 git 历史与远端为准。
+无跨平台便携资产。**打包之后** `main` 已推到 `ef75e357`（bump、本记录、`RELEASE.md` 仍写已发布的
+build 56），push run [`51641118706`](https://github.com/slamfinger/VeriCarry/actions/runs/51641118706)
+attempt 4 `completed/success`（12 个实跑 job 全 success，release 附件按设计 skipped）。**仍未打 tag、
+未发 Release**。当前状态一律以 git 历史与远端为准。
 
 ## 产物
 
@@ -92,7 +95,14 @@
 - **本轮改动的实机对照未做**：build 57 的改动（compaction brief 预算、锚点截断、`[SHAPE] inject` 单位）
   没有像 build 56 的 `verify56-gate` 那样造一条带 digest 的实机会话去读 trace 行；证据是本机单测
   （25/25）与 CI 的 P0/P1 车道。`[SHAPE] inject` 只在注入非 ASCII 文本时才有可见差别。
-- **CI 的第七轮结果尚未回**：打包时 `d65ee5c3` 的 push run 刚排上队（CI 里的
-  `DigestPrefixCompactionPureTests` 首次进入 gate）。
+- **CI**：push run [`51641118706`](https://github.com/slamfinger/VeriCarry/actions/runs/51641118706)
+  （head `ef75e357`，attempt 4）`completed/success`：12 个实跑 job 全 success。attempt 1 里
+  `macOS P0/P1 HTTP and MCP tests`、`macOS targeted tests (supported toolchain)`、
+  `macOS answer-reuse regressions (isolated)`、`LOCALB core package tests`、
+  `Transcript collection package (macos-26)` 五个 macOS job 因 `xcode-27` hosted runner 未获配，
+  排队 15 分钟后 `cancelled`；attempt 2 只剩 `Transcript collection package (macos-26)` 再次
+  `cancelled`，attempt 3 同一 job 再次 `cancelled`，attempt 4 获配后 success。
+  `DigestPrefixCompactionPureTests` 首次进入 P0/P1 gate，随 `macOS P0/P1 HTTP and MCP tests` 通过。
+  `d65ee5c3` 自身那条 push run（`51640438556`）被后续 push 取代而 `cancelled`。
 - 未做全新机器零配置首启与第三方环境；ad-hoc 签名、未公证。
 - 「未识别即原文」仍是失败策略，不是通用语义充分性判定（Open Problems 第 15 条仍开）。
