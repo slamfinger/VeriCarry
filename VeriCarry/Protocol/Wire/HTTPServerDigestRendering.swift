@@ -397,9 +397,12 @@ extension HTTPServer {
                 guard original[index].object?["role"]?.string == "user",
                       let before = original[index].object?["content"]?.messageText,
                       let after = out[index].object?["content"]?.messageText,
-                      after.count > before.count
+                      after.utf8.count > before.utf8.count
                 else { continue }
-                let delta = after.count - before.count
+                // The field is `…B`: measure the same unit the rest of the
+                // line does (bytes), not Characters — an injected Chinese
+                // contract line was reporting a third of its width.
+                let delta = after.utf8.count - before.utf8.count
                 if delta >= injectBytes { injectBytes = delta; injectIndex = index }
             }
             RuntimeTraceLogger.shared.trace(
