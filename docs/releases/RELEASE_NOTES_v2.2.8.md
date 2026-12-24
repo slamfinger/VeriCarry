@@ -21,7 +21,8 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 第十四节写构建 50 相对 48 的变化；
 第十五节写构建 51 相对 50 的变化；第十六节写构建 52 相对 51 的变化；
 第十七节写构建 53 相对 52 的变化；第十八节写构建 54 相对 53 的变化；
-第十九节写构建 55 相对 54 的变化；第二十节写构建 56 相对 55 的变化。
+第十九节写构建 55 相对 54 的变化；第二十节写构建 56 相对 55 的变化；
+第二十一节写构建 57 相对 56 的变化。
 
 ## 二、一处配置
 
@@ -435,3 +436,33 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
   上下重复了同一段）。
 - 更完整的读数与边界见
   [`PACK_v2.2.8-build56_20261224.md`](PACK_v2.2.8-build56_20261224.md)。
+
+## 二十一、本构建（57）相对（56）
+
+### 第六、七轮审核采纳项
+
+- 第六轮 gpt-6-luna 复审（main @ `fbaf9f0c`）：`[SHAPE] inject=…B` 的比较与差值改按 UTF-8 字节
+  （`2b26d0ee`）；`best()` 判据提为 `MechanicalDigest.preferred(_:over:)`，补总预算边界测试与
+  markdown 超预算回退测试（`c41aded4`）。该轮「Brief 来源引用可能错配」经核对驳回——
+  `briefPreservingSources` 按 `item.digest.hasSuffix(source)` 关联，与下标无关。
+- 第七轮 gpt-6-luna 复审（main @ `0bf6764b`，首审 `DigestPrefixCompaction.swift`）采纳 3 条
+  （`1cee3066`）：
+  - 分组 brief 守 `budgetChars` 硬顶：行头与换行先计入预算，余量按项平分，装不下分组框架时退回
+    不分组写法（旧码 `perItem = max(60, …)` 与总预算脱钩，组数多时会超出预算）。
+  - 同组合并要轮次连续（`entry.turnIndex == last + 1`），不再把缺轮的同组合成 `t1–t3`。
+  - 事实锚点按 `、` 整词装入（`anchorLine(_:budget:)`），不再在 token 中间截断（`155℃` → `15`）。
+  - 「`boundary()` 无纯测试」经核对驳回：它已被 `DigestCompactionSubstitutionTests` 覆盖；
+    顺带发现 `DigestPrefixCompactionPureTests` 从未被 CI 选中，已加进 P0/P1 gate（`d65ee5c3`）。
+- `MechanicalDigest.version` 仍为 4；trace `rule=` 仍读作 `v4`。
+- 测试：隔离包 778/778；本地隔离 xctestrun 下 `DigestCompactionSubstitutionTests` 13/13、
+  `DigestPrefixCompactionPureTests` 12/12（原 8 + 新 4），合计 25/25。
+
+### 本包验证
+
+- `hdiutil verify` VALID；`codesign` 读回 adhoc、TeamIdentifier 未设置；Info.plist 为 2.2.8 / 57；
+  包内 24 个文件；可执行文件路径字面量已擦除（`size 75,032,528 -> 75,032,528`）。
+- 安装版真实请求：`/v1/models` 200（26 项）；`/v1/vericarry/env` 200；`/v1/vericarry/is/status` 200
+  （`preflight.ok=true`、`corrupt_objects=0`、`dangling_references=0`、`object_count=84002`）；
+  `/v1/vericarry/search` 200（`status=settled`）；`[READY]` 02:07:57.025。
+- 更完整的读数与边界见
+  [`PACK_v2.2.8-build57_20261225.md`](PACK_v2.2.8-build57_20261225.md)。
