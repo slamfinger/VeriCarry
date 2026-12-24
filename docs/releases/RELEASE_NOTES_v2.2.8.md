@@ -21,7 +21,7 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 第十四节写构建 50 相对 48 的变化；
 第十五节写构建 51 相对 50 的变化；第十六节写构建 52 相对 51 的变化；
 第十七节写构建 53 相对 52 的变化；第十八节写构建 54 相对 53 的变化；
-第十九节写构建 55 相对 54 的变化。
+第十九节写构建 55 相对 54 的变化；第二十节写构建 56 相对 55 的变化。
 
 ## 二、一处配置
 
@@ -400,3 +400,38 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
   build 54 口径两条都不折。
 - 更完整的读数与边界见
   [`PACK_v2.2.8-build55_20261223.md`](PACK_v2.2.8-build55_20261223.md)。
+
+## 二十、本构建（56）相对（55）
+
+### 第五轮审核采纳项
+
+- `cd9e1b9a`：`commandDigest` 在 `trimmed.count <= headChars + tailChars` 时直出整条命令
+  （`[leg 命令 N 字]\n` + 全文）——被空白填充的短命令不再让头 900 与尾 240 覆盖同一段、
+  在 `…` 上下重复显示；更长的命令仍走 token 边界的头尾切分。测试 +1
+  （`testCommandHeadAndTailDoNotOverlap`）。
+- `160f7d07`：`MechanicalDigest.best()` 只在 `candidate.count <= totalBudget` 且比原文短时
+  接受候选——code / markdown / diff / search 在 `lineCap` 被配得比预算宽时不再把超预算的
+  摘要折出去（改前 `totalBudget 400 + lineCap 2000` 实测 code 2087 / diff 1116 / search 1071
+  字仍折）；超预算回退原文，与日志渲染路径同口径。测试 +1
+  （`testOverBudgetShapeDigestKeepsSource`）。
+- 第五轮 gpt-6-luna 复审另 1 条（warm 在飞计数的「启动窗口」）经核对驳回：4 处调用都是内联
+  `await produceWarmDigest(job)`，且 `produceWarmDigest` 进门先查行（查到 seed 行即返回），
+  `insertIfAbsent` 也返回已有行；计数在查行之前已 +1，真正有竞态窗口已覆盖。
+- `MechanicalDigest.version` 仍为 4（改的是短命令的呈现与预算硬顶，不是规则）；trace `rule=` 仍读作 `v4`。
+- 测试：`MechanicalDigestTests` 44/44（+2）、`VeriCarryRuntimeContractTests` 777/777；
+  CI push run [`51477295883`](https://github.com/slamfinger/VeriCarry/actions/runs/51477295883)
+  （head `160f7d07`，attempt 3）全绿，含 `macOS answer-reuse regressions (isolated)`。
+
+### 本包验证
+
+- `hdiutil verify` VALID；`codesign` 读回 adhoc、TeamIdentifier 未设置；
+  Info.plist 为 2.2.8 / 56；包内 24 个文件；可执行文件路径字面量已擦除。
+- 安装版真实请求：`/v1/models` 200（26 项）；`/v1/vericarry/env` 200；`/v1/vericarry/is/status` 200
+  （`preflight.ok=true`、`corrupt_objects=0`、`dangling_references=0`）；`/v1/vericarry/search` 200；
+  未知模型探针 404。
+- 短命令重叠的实机对照（session `verify56-gate`）：同 verify55 的两条腿（20,028 B 的 command
+  arguments + 20,034 B 的 grep 命中）→ `elements=2 replaced=2 legs=2 legs_replaced=1
+  bytes_in=40062 bytes_out=158 rule=v4`（`158=48+110`；build 55 口径 97+110=207，命令摘要在 `…`
+  上下重复了同一段）。
+- 更完整的读数与边界见
+  [`PACK_v2.2.8-build56_20261224.md`](PACK_v2.2.8-build56_20261224.md)。
