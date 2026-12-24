@@ -16,16 +16,16 @@
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (56)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-56)（Latest） |
-| tag | `v2.2.8-56` |
-| 文件 | `VeriCarry-v2.2.8-56-3009298a.dmg` |
-| 大小 | 23,695,752 bytes |
-| DMG SHA-256 | `8df16b520df195cd0468b1fe3da9e2f4face385408430cbeeee386ea62206681` |
-| 可执行文件 SHA-256 | `3009298ac0a893301412b59696058aad8e75ec18553c7260ca93ba610408c9ab` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 56` |
+| Release | [VeriCarry v2.2.8 (57)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-57)（Latest） |
+| tag | `v2.2.8-57` |
+| 文件 | `VeriCarry-v2.2.8-57-57bab5de.dmg` |
+| 大小 | 23,697,095 bytes |
+| DMG SHA-256 | `aaa88776023362a5c67695e62e6a18c1be5f4c9a808eb2340ddb1645a2913b97` |
+| 可执行文件 SHA-256 | `57bab5de3c485331e7eed8ccb68423982aa1aaf4505a2619c04c139cdedb43fe` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 57` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-56-win-x64.zip`、`VeriCarry-v2.2.8-56-linux-x64.tar.gz`、`vericarry_2.2.8-56_x64-setup.exe`、`vericarry_2.2.8-56_amd64.deb`、`vericarry-2.2.8-56.x86_64.rpm` 与 `VeriCarry-v2.2.8-56-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-56.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-57-win-x64.zip`、`VeriCarry-v2.2.8-57-linux-x64.tar.gz`、`vericarry_2.2.8-57_x64-setup.exe`、`vericarry_2.2.8-57_amd64.deb`、`vericarry-2.2.8-57.x86_64.rpm` 与 `VeriCarry-v2.2.8-57-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-57.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,10 +37,10 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 56 是构建 55 之后的小版本：`MechanicalDigest.commandDigest` 在去空白后的命令不超过
-「头 + 尾」两者之和时直接给出整条命令，不再在 `…` 上下重复同一段；`totalBudget` 成为
-code / markdown / diff / search 的硬顶，超预算回退原文（只在 `lineCap` 被配得比预算宽时
-生效，默认配置行为不变）。规则版本仍为 v4，trace 的 `rule=` 仍读作 `v4`。
+构建 57 是构建 56 之后的小版本：压缩 brief 守 `budgetChars` 硬顶（行头/换行先计入，余量按项
+平分，装不下分组框架时退回不分组写法）、同组区间要求轮次连续、事实锚点按整词截断、
+`[SHAPE] inject` 改按 UTF-8 字节报数。默认配置下折叠与替换行为与构建 56 一致，改动落在边界
+与读数上。规则版本仍为 v4，trace 的 `rule=` 仍读作 `v4`。
 细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里，不在本文复述。
 
 ## 本版未包含
