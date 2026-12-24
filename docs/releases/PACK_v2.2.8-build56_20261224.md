@@ -52,9 +52,9 @@
 
 - **打包核对**：`hdiutil verify` → VALID；挂载后 `codesign` 读回 `flags=0x2(adhoc)`、
   `TeamIdentifier=not set`、`Signature=adhoc`；包内 `CFBundleShortVersionString=2.2.8`、
-  `CFBundleVersion=56`；`redact_binary_paths.py` 对 `/Users/` 与 `mr.simi` 各 3,210 处等长擦除
+  `CFBundleVersion=56`；`redact_binary_paths.py` 对家目录前缀与用户名各 3,210 处等长擦除
   （`size 75,031,856 -> 75,031,856`），`leftover forbidden literals: none`，随后 adhoc 重签；
-  擦除后二进制里 `/Users/mr.simi` 出现 0 次；包内 `VeriCarry.app` 共 24 个文件，无 sqlite / jsonl / log。
+  擦除后二进制里该家目录前缀出现 0 次；包内 `VeriCarry.app` 共 24 个文件，无 sqlite / jsonl / log。
 - **装机**：`tools/install_dmg.sh VeriCarry-v2.2.8-56-3009298a.dmg` 把 build 56 换入
   `/Applications/VeriCarry.app`（卷内 `v2.2.8 (56) 3009298a`），旧包 build 55 留在
   `/Applications/VeriCarry.app.bak-20261224-153002`；新进程 PID 67747；落位后二进制 SHA-256 为
