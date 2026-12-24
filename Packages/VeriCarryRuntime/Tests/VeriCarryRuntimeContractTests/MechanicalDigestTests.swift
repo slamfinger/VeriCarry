@@ -643,5 +643,27 @@ final class MechanicalDigestTests: XCTestCase {
         XCTAssertEqual(MechanicalDigest.toolDigest(diff), diff)
         let search = (1...5).map { "/repo/F\($0).swift:\($0): \(long)" }.joined(separator: "\n")
         XCTAssertEqual(MechanicalDigest.toolDigest(search, op: .search), search)
+        // Markdown: a heading too wide for the outline budget is not rendered;
+        // the source is what comes back.
+        let heading = String(repeating: "h", count: 400)
+        let markdown = (1...5).map { "# \(heading) \($0)" }.joined(separator: "\n")
+        XCTAssertEqual(MechanicalDigest.toolDigest(markdown), markdown)
+    }
+
+    /// The total budget is inclusive: a candidate exactly at it is used, one
+    /// Character past it falls back to the source, and an equal-length
+    /// candidate buys nothing so the source stays.
+    func testBudgetBoundaryIsInclusive() {
+        let saved = MechanicalDigest.budgets
+        defer { MechanicalDigest.budgets = saved }
+        MechanicalDigest.budgets = MechanicalDigest.Budgets(
+            headChars: 900, tailChars: 240, totalBudget: 400, lineCap: 160)
+        let source = String(repeating: "s", count: 1000)
+        let exact = String(repeating: "d", count: 400)
+        XCTAssertEqual(MechanicalDigest.preferred(exact, over: source), exact)
+        XCTAssertEqual(
+            MechanicalDigest.preferred(String(repeating: "d", count: 401), over: source),
+            source)
+        XCTAssertEqual(MechanicalDigest.preferred(source, over: source), source)
     }
 }

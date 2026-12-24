@@ -55,6 +55,15 @@ public enum MechanicalDigest {
 
     static var totalBudget: Int { budgets.totalBudget }
 
+    /// A candidate stands in for the source only when it fits the total budget
+    /// and is strictly shorter than the source. The bound is inclusive: a
+    /// candidate exactly at `totalBudget` still fits, one Character past it is
+    /// an over-budget render and the source bytes are kept instead.
+    static func preferred(_ candidate: String, over source: String) -> String {
+        candidate.count <= totalBudget && candidate.count < source.count
+            ? candidate : source
+    }
+
     /// What a leg actually did. The tool name is the one piece of evidence that
     /// cannot be wrong about the operation, while `Shape` only measures features
     /// of the output — a three-hit grep looks like no search at all, and a build
@@ -126,8 +135,7 @@ public enum MechanicalDigest {
         // renderer: a hand-edited `lineCap` can push a shape extractor past it,
         // and an over-budget render is never used — the source bytes are kept.
         func best(_ candidate: String) -> String {
-            candidate.count <= totalBudget && candidate.count < text.count
-                ? candidate : text
+            preferred(candidate, over: text)
         }
 
         // The operation decides when the name knows it; the line shape decides
