@@ -349,6 +349,7 @@ jobs:
               Path("VeriCarryTests/DigestPrefixSubstitutionTests.swift"),
               Path("VeriCarryTests/DigestMessageSignatureDiagnosticsTests.swift"),
               Path("VeriCarryTests/DigestCompactionSubstitutionTests.swift"),
+              Path("VeriCarryTests/DigestPrefixCompactionPureTests.swift"),
               Path("VeriCarryTests/DigestSubstitutionLiveSettlementTests.swift"),
               Path("VeriCarryTests/ElementDigestSubstitutionTests.swift"),
               Path("VeriCarryTests/GGUFManagedEntryHTTPTests.swift"),
@@ -431,6 +432,7 @@ jobs:
             -only-testing:VeriCarryTests/DigestPrefixSubstitutionTests \
             -only-testing:VeriCarryTests/DigestMessageSignatureDiagnosticsTests \
             -only-testing:VeriCarryTests/DigestCompactionSubstitutionTests \
+            -only-testing:VeriCarryTests/DigestPrefixCompactionPureTests \
             -only-testing:VeriCarryTests/DigestSubstitutionLiveSettlementTests \
             -only-testing:VeriCarryTests/ElementDigestSubstitutionTests \
             -only-testing:VeriCarryTests/SideCallClassifierTests \
@@ -497,6 +499,7 @@ jobs:
             -only-testing:VeriCarryTests/DigestPrefixSubstitutionTests \
             -only-testing:VeriCarryTests/DigestMessageSignatureDiagnosticsTests \
             -only-testing:VeriCarryTests/DigestCompactionSubstitutionTests \
+            -only-testing:VeriCarryTests/DigestPrefixCompactionPureTests \
             -only-testing:VeriCarryTests/DigestSubstitutionLiveSettlementTests \
             -only-testing:VeriCarryTests/ElementDigestSubstitutionTests \
             -only-testing:VeriCarryTests/SideCallClassifierTests \
