@@ -81,7 +81,10 @@ enum DigestPrefixCompaction {
     /// Grouping: **never create one item per digest row**. Time-consecutive rounds
     /// with the same mid-screen landing point (`group`) merge into one sub-item
     /// `t3–t9: …`; nil-`group` rounds stand alone. The brief only indexes whether
-    /// to dig further, so the budget is an evenly split hard cap, not summary length.
+    /// to dig further, so the budget is an evenly split hard cap, not summary length:
+    /// heads, newlines and the anchor line are paid out of it before the item texts
+    /// get their share, and a budget too small for that framing falls back to the
+    /// ungrouped form instead of overrunning.
     ///
     /// With no grouping information (`turn_semantics` not yet written), fall back to
     /// one full concatenation + global fact anchor + narrative prefix; the result is
@@ -100,14 +103,25 @@ enum DigestPrefixCompaction {
         let items = subitems(digests)
         guard !items.isEmpty else { return "" }
         let anchor = factAnchor(digests.map(\.digest))
-        let anchorLine = anchor.isEmpty ? "" : "事实锚点（逐字保留）：\(anchor)\n"
-        let boundedAnchor = anchorLine.count > budgetChars / 2
-            ? String(anchorLine.prefix(budgetChars / 2)) : anchorLine
-        let perItem = max(60, (budgetChars - boundedAnchor.count) / items.count - 12)
-        let body = items.map { item -> String in
-            let head = item.first == item.last
+        let boundedAnchor = anchorLine(anchor, budget: budgetChars / 2)
+        // The budget is a hard cap for the whole brief, so the heads and the
+        // newlines pay out of it before the item texts get their even share.
+        // (The old flat 60-Character floor ignored the total: enough groups
+        // carried the brief past `budgetChars`.)
+        let heads = items.map { item in
+            item.first == item.last
                 ? "t\(item.first): " : "t\(item.first)–t\(item.last): "
-            return head + squeeze(deduped(item.digests), budget: perItem)
+        }
+        let overhead = heads.reduce(0) { $0 + $1.count } + max(0, items.count - 1)
+        let share = (budgetChars - boundedAnchor.count - overhead) / items.count
+        guard share >= 1 else {
+            // Too tight for the grouped framing: the ungrouped form pays no
+            // per-item head and still fits the budget.
+            return legacyBrief(digests.map { (turnIndex: $0.turnIndex, digest: $0.digest) },
+                               budgetChars: budgetChars)
+        }
+        let body = zip(items, heads).map { item, head in
+            head + squeeze(deduped(item.digests), budget: share)
         }.joined(separator: "\n")
         return boundedAnchor + body
     }
@@ -132,8 +146,10 @@ enum DigestPrefixCompaction {
     ) -> [(first: Int, last: Int, digests: [String])] {
         var items: [(key: String?, first: Int, last: Int, digests: [String])] = []
         for entry in digests {
+            // A turn without a digest is skipped by the caller, so the same
+            // group can reappear after a gap; `t1–t3` must not claim t2.
             if let key = entry.group, let index = items.indices.last,
-               items[index].key == key {
+               items[index].key == key, entry.turnIndex == items[index].last + 1 {
                 items[index].last = entry.turnIndex
                 items[index].digests.append(entry.digest)
             } else {
@@ -141,6 +157,27 @@ enum DigestPrefixCompaction {
             }
         }
         return items.map { (first: $0.first, last: $0.last, digests: $0.digests) }
+    }
+
+    /// The anchor line, sealed to `budget` Characters at whole-token seams.
+    /// Cutting inside a token printed a different fact (`155℃` → `15`) under a
+    /// label that calls the tokens verbatim; a token that does not fit whole is
+    /// left out whole.
+    private static func anchorLine(_ anchor: String, budget: Int) -> String {
+        guard !anchor.isEmpty, budget > 0 else { return "" }
+        let label = "事实锚点（逐字保留）："
+        var line = label
+        var room = budget - label.count - 1 // the trailing newline
+        guard room >= 0 else { return "" }
+        for token in anchor.split(separator: "、") {
+            let spacing = line.count == label.count ? 0 : 1
+            let width = token.count + spacing
+            if width > room { break }
+            if spacing == 1 { line += "、" }
+            line += token
+            room -= width
+        }
+        return line.count > label.count ? line + "\n" : ""
     }
 
     /// Per-item trim: keep both ends and mark the elision.
@@ -166,12 +203,10 @@ enum DigestPrefixCompaction {
             .joined(separator: "\n")
         guard joined.count > budgetChars, budgetChars > 0 else { return joined }
         let anchor = factAnchor(digests.map { $0.digest })
-        let anchorLine = anchor.isEmpty ? "" : "事实锚点（逐字保留）：\(anchor)\n"
         // Facts ride the anchor first (never dropped for narrative), but the
         // anchor itself stays within budget so the prefix bound holds even in
         // the degenerate many-facts case.
-        let boundedAnchor = anchorLine.count > budgetChars
-            ? String(anchorLine.prefix(budgetChars)) : anchorLine
+        let boundedAnchor = anchorLine(anchor, budget: budgetChars)
         let narrativeBudget = max(0, budgetChars - boundedAnchor.count)
         let narrative = narrativeBudget == 0
             ? "" : squeeze(joined, budget: narrativeBudget)

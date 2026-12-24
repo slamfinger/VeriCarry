@@ -54,6 +54,48 @@ final class DigestPrefixCompactionPureTests: XCTestCase {
         XCTAssertTrue(brief.contains("改 brief"), "the round that did say something stays")
     }
 
+    /// The budget is a hard cap for the whole brief, not a per-item target:
+    /// enough groups used to overrun it through the flat 60-Character floor.
+    func testCompactionBriefHoldsTheBudgetWithManyGroups() {
+        let entries: [(turnIndex: Int, digest: String, group: String?)] = (1...60).map {
+            ($0, "第\($0)轮结论" + String(repeating: "文", count: 30), "g\($0)")
+        }
+        for budget in [1, 50, 400, 800] {
+            let brief = DigestPrefixCompaction.brief(entries, budgetChars: budget)
+            XCTAssertLessThanOrEqual(brief.count, budget, "budget=\(budget): \(brief)")
+        }
+    }
+
+    /// A skipped turn (no digest) breaks the run: a group must not print
+    /// `t1–t3` when t2 is not part of it.
+    func testCompactionBriefGroupRangeRequiresConsecutiveTurns() {
+        let entries: [(turnIndex: Int, digest: String, group: String?)] = [
+            (1, "第一轮结论", "a"), (3, "第三轮结论", "a"),
+        ]
+        let brief = DigestPrefixCompaction.brief(entries, budgetChars: 800)
+        XCTAssertTrue(brief.contains("t1: "), brief)
+        XCTAssertTrue(brief.contains("t3: "), brief)
+        XCTAssertFalse(brief.contains("t1–t3"), brief)
+    }
+
+    /// The anchor line is cut at `、` seams, never inside a token: a half
+    /// `X-1001` would be a different fact under a verbatim label.
+    func testCompactionBriefAnchorStopsAtATokenSeam() {
+        let facts = (1...40).map { "X-\(1000 + $0)" }
+        let brief = DigestPrefixCompaction.brief(
+            [(turnIndex: 1, digest: facts.joined(separator: "、"), group: "a")],
+            budgetChars: 120)
+        let line = brief.components(separatedBy: "\n")[0]
+        let label = "事实锚点（逐字保留）："
+        XCTAssertTrue(line.hasPrefix(label), line)
+        let shown = String(line.dropFirst(label.count)).components(separatedBy: "、")
+        XCTAssertFalse(shown.isEmpty, "some facts still lead the brief")
+        for token in shown {
+            XCTAssertTrue(facts.contains(token), "partial fact \(token)")
+        }
+        XCTAssertLessThanOrEqual(brief.count, 120)
+    }
+
     /// The accounting is mechanical and uses the same fact list as the brief, so
     /// "kept" cannot quietly come to mean something different from "anchored".
     func testTurnMemoryCountsWhatTheDigestKept() {
@@ -110,6 +152,26 @@ final class DigestPrefixCompactionPureTests: XCTestCase {
         XCTAssertTrue(tight.hasPrefix("[L3 source records t2]"))
         XCTAssertTrue(tight.hasSuffix("t2]"), "the closing marker sits at the tail")
         XCTAssertTrue(tight.contains("…"))
+    }
+
+    /// Two carriers, two digests: each quote lands under its own digest's
+    /// turn and the narrative does not repeat the quote it already carries.
+    func testCompactionCarrierBriefAlignsEachDigestWithItsOwnSource() {
+        let s1 = "[L3 source records t1]\nsource_id: A1\n[/L3 source records t1]"
+        let s2 = "[L3 source records t2]\nsource_id: B2\n[/L3 source records t2]"
+        let digests = [
+            (turnIndex: 1, digest: "叙述一\n" + s1),
+            (turnIndex: 2, digest: "叙述二\n" + s2),
+        ]
+        guard let brief = DigestPrefixCompaction.briefPreservingSources(
+            digests, sourceBlocks: [s1, s2], budgetChars: 500)
+        else { return XCTFail("both carriers fit the budget") }
+        XCTAssertTrue(brief.hasPrefix(s1 + "\n" + s2), brief)
+        XCTAssertEqual(brief.components(separatedBy: "source_id: A1").count - 1, 1)
+        XCTAssertEqual(brief.components(separatedBy: "source_id: B2").count - 1, 1)
+        XCTAssertTrue(brief.contains("t1: 叙述一"), brief)
+        XCTAssertTrue(brief.contains("t2: 叙述二"), brief)
+        XCTAssertLessThanOrEqual(brief.count, 500)
     }
 
     /// The three inputs that make `briefPreservingSources` refuse the brief
