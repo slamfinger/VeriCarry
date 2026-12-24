@@ -104,5 +104,11 @@ attempt 4 `completed/success`（12 个实跑 job 全 success，release 附件按
   `cancelled`，attempt 3 同一 job 再次 `cancelled`，attempt 4 获配后 success。
   `DigestPrefixCompactionPureTests` 首次进入 P0/P1 gate，随 `macOS P0/P1 HTTP and MCP tests` 通过。
   `d65ee5c3` 自身那条 push run（`51640438556`）被后续 push 取代而 `cancelled`。
+  记录文档提交 `dfd98b0c` 的 push run
+  [`51654075631`](https://github.com/slamfinger/VeriCarry/actions/runs/51654075631) 在 attempt 6
+  `completed/success`（attempt 1 的 5 个 macOS job、attempt 2–4 的 `LOCALB` / `macOS answer-reuse
+  regressions (isolated)` / `macOS P0/P1 HTTP and MCP tests`、attempt 5 的 `LOCALB` /
+  `macOS P0/P1 HTTP and MCP tests` 都是 `xcode-27` hosted runner 未获配排队 15 分钟后 `cancelled`；
+  attempt 6 全部实跑 job success）。
 - 未做全新机器零配置首启与第三方环境；ad-hoc 签名、未公证。
 - 「未识别即原文」仍是失败策略，不是通用语义充分性判定（Open Problems 第 15 条仍开）。
