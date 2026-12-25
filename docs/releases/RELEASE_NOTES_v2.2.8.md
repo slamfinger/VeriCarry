@@ -4,14 +4,14 @@
 
 | 项 | 值 |
 | --- | --- |
-| 版本 / 构建号 | 2.2.8 / 61 |
-| 版本性质 | 正式发布（构建 56 之后发布的累积版本：HTTP 传输层三处修复与第八～十一轮审核采纳项；57–60 是本机候选，未发布） |
+| 版本 / 构建号 | 2.2.8 / 62 |
+| 版本性质 | 正式发布（构建 61 之后的增量版本：ES/IS 结算依赖读写的三处修复与第十二轮审核采纳项；61 已发布，58–60 是本机候选，未发布） |
 | 分支 / 提交 | `main`；发布时以 tag 指向的提交为准 |
 | 平台 | Apple Silicon macOS 26.4+ |
-| 产物 | `VeriCarry-v2.2.8-61-803eccae.dmg` |
-| 大小 | 23,718,780 bytes |
-| DMG SHA-256 | `674e4ca62c3b2bbc320dc4ba41bd466dcd1effed94eafe4b67a5a7ff942f2949` |
-| 可执行文件 SHA-256 前八位 | `803eccae` |
+| 产物 | `VeriCarry-v2.2.8-62-94e25cb5.dmg` |
+| 大小 | 23,709,794 bytes |
+| DMG SHA-256 | `47164f59a2dfc7628ffbd2da67d93a6bf4d4b1f8780fd1e813ad4bdbd7efec52` |
+| 可执行文件 SHA-256 前八位 | `94e25cb5` |
 | 签名 | ad-hoc，未公证；首次打开需在「系统设置 → 隐私与安全性」放行 |
 
 DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
@@ -23,7 +23,8 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 第十七节写构建 53 相对 52 的变化；第十八节写构建 54 相对 53 的变化；
 第十九节写构建 55 相对 54 的变化；第二十节写构建 56 相对 55 的变化；
 第二十一节写构建 57 相对 56 的变化；第二十二节写构建 61 相对 57 的变化
-（构建 58–60 只在本机验证、从未发布，合并写在第二十二节）。
+（构建 58–60 只在本机验证、从未发布，合并写在第二十二节）；第二十三节写构建 62
+相对 61 的变化。
 
 ## 二、一处配置
 
@@ -538,3 +539,45 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
   N=65537 / 65538 / 65600 → 413。
 - 更完整的读数与边界见
   [`PACK_v2.2.8-build61_20261226.md`](PACK_v2.2.8-build61_20261226.md)。
+
+## 二十三、本构建（62）相对（61）
+
+### 第十二轮审核采纳项（本构建）
+
+- 第十二轮 gpt-6-luna 复审（main @ `bfe2fd4c`，ES/IS 结算写入与消费：
+  `ESISDatabaseSettleWrite` / `SettleConsume` / `DemandSettle` / `SettleSummary` 与
+  `SettlementIdempotencyTests`、`SettlementConsumptionTests`）采纳 2 条、部分采纳 1 条：
+  - `6c0df6b4`：`settlementDependencies(settlementID:)` 的前缀查询把 `prefix.utf8.count` 绑给
+    SQLite `substr`（按字符计，不按字节）。多字节结算 id（如 `结算-1`：4 字符 / 8 字节）会多取
+    字符，前缀永不相等、依赖列表读回 `[]`。改为 `substr(dependency_id, 1, length(?1)) = ?1`，
+    长度与比较同一单位。既有 UUID 结算 id 是 ASCII，结果不变。
+  - `aa32ee99`：`upstreamDependencyClosure` 的递归 CTE 末句、`transitiveDependents`（失效闭包
+    的返回数组）与 `settlementDependencies` 的 boundStmt 去重查询都显式 `ORDER BY`；此前
+    顺序交给查询计划（SQLite 的 `UNION` 去重临时表当下恰好按 id 吐行，所以旧码看不出乱序，
+    这条把「恰好有序」变成契约）。
+  - `ae624720`：`recordNativeSettleWithIDAndAdv` 对 `declaredDependencies` 与
+    `settlementDependencies` 条数封顶 `ESISDatabase.maximumSettlementDependencies = 256`，
+    超限整体拒绝、不截断。理由是 `vericarry_es_settle` 的 `dependencies` 数组来自请求体，
+    16 MiB 上限下可塞 ~39 万条，每条还要一次对象查询、一条 ledger revision、一条 edge 行。
+  - 驳回 1 条：「身份命中时丢失新操作键」是误报 —— `settlementReuse`
+    （`ESISDatabaseSourceIdentity.swift`）在同一事务内已 `insertOperationKeyRow`，且
+    `SettlementIdempotencyTests.swift:309` 已钉住；GPT 只拿到了调用方文件。
+  - 驳回（逐字段字节上限）：HTTP 边界已有整包 16 MiB 上限（`HTTPServer.maxBodyBytes`），
+    全仓没有逐字段上限惯例，凭空定数会拒掉合法的大结算（整篇 digest / 回答就是 payload 的常态）。
+  - 测试 `a1ece29b`：`SettlementConsumptionTests` 14 → 17 条（非 ASCII 依赖前缀正/反例、
+    闭包与失效返回有序、256 条受理 / 257 条拒绝且 `settlements` 与 `is_dependency_entries`
+    计数不变）。
+- 隔离契约包 784/784 通过（原 781 + 新 3）；回退三个源文件到 `bfe2fd4c` 后 4 处失败
+  （前缀 1 处、上界 3 处），排序用例按上文口径仍通过 —— 用例不是空过。
+
+### 本包验证
+
+- `hdiutil verify` VALID；`codesign` 读回 adhoc、TeamIdentifier 未设置；Info.plist 为 2.2.8 / 62；
+  包内 24 个文件；可执行文件路径字面量已擦除（`size 75,048,976 -> 75,048,976`，3,210 处）。
+- 安装版真实请求：`/v1/models` 200（26 项）；`/v1/vericarry/env` 200（schema 69）；
+  `/v1/vericarry/is/status` 200（`schema_match=true`、`corrupt_objects=0`、`dangling_references=0`、
+  `object_count=84266`、`preflight.ok=true`）；`POST /v1/vericarry/search` 200（`status=settled`）；
+  `GET /v1/vericarry/is/settlement?id=55116C04-1A72-442A-A1DA-8722FD2AD1D3` 200 读回 1 条依赖
+  （走的就是本轮改过的那条前缀 SQL）；`[READY]` 02:37:29.793。
+- 更完整的读数与边界见
+  [`PACK_v2.2.8-build62_20261226.md`](PACK_v2.2.8-build62_20261226.md)。

@@ -16,16 +16,16 @@
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (61)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-61)（Latest） |
-| tag | `v2.2.8-61` |
-| 文件 | `VeriCarry-v2.2.8-61-803eccae.dmg` |
-| 大小 | 23,718,780 bytes |
-| DMG SHA-256 | `674e4ca62c3b2bbc320dc4ba41bd466dcd1effed94eafe4b67a5a7ff942f2949` |
-| 可执行文件 SHA-256 | `803eccaed4a76fbac99ba78dcd88093c33bee5ac986112bf14c6de347be1aa24` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 61` |
+| Release | [VeriCarry v2.2.8 (62)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-62)（Latest） |
+| tag | `v2.2.8-62` |
+| 文件 | `VeriCarry-v2.2.8-62-94e25cb5.dmg` |
+| 大小 | 23,709,794 bytes |
+| DMG SHA-256 | `47164f59a2dfc7628ffbd2da67d93a6bf4d4b1f8780fd1e813ad4bdbd7efec52` |
+| 可执行文件 SHA-256 | `94e25cb54810faf532d3a7aca751347576468b4f82d315434e3467cab1eae1ea` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 62` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-61-win-x64.zip`、`VeriCarry-v2.2.8-61-linux-x64.tar.gz`、`vericarry_2.2.8-61_x64-setup.exe`、`vericarry_2.2.8-61_amd64.deb`、`vericarry-2.2.8-61.x86_64.rpm` 与 `VeriCarry-v2.2.8-61-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-61.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-62-win-x64.zip`、`VeriCarry-v2.2.8-62-linux-x64.tar.gz`、`vericarry_2.2.8-62_x64-setup.exe`、`vericarry_2.2.8-62_amd64.deb`、`vericarry-2.2.8-62.x86_64.rpm` 与 `VeriCarry-v2.2.8-62-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-62.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,15 +37,14 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 61 是构建 56 之后发布的累积版本（57–60 是本机候选，从未发布）。三处 HTTP 传输层改动：
-请求头的 64 KiB 上限改为按头文本判、不再把同一次读里的 body 字节算进头（此前会把头文本在
-64 KiB 以内、但定界符跨过上限的合法请求误报 413）；结构化错误体在「有 `error_kind`、无
-`reason_code`」时显式写 JSON `null`；响应头按 key 排序序列化。CI 的 P0/P1 门补进
-`HTTPRequestBoundaryTests` 与 `HTTPChatParamsTests` 两套（86 条），`EXPECTED_CORE_CASES` 461 → 547。
-此外含构建 58 / 59 的复审采纳项：IR 归一化不再在宽数字上 trap、空文本面读作空串、重复
-`custom_tool_call` 改为拒绝；`RequestBudget` 观测与拒绝缓存按结构体作键、非有限耗时不再
-落库、毫秒投影饱和、未取整毫秒判预算；`RuntimeTuning` 拒绝负值 env 覆盖并在 prefill 档
-非法时回退。规则版本仍为 v4，trace 的 `rule=` 仍读作 `v4`。
+构建 62 是构建 61 之后发布的增量版本（58–60 是本机候选，从未发布；61 仍是上一发布）。三处
+ES/IS 结算依赖读写的修复：`settlementDependencies` 的前缀查询按字符而不是 UTF-8 字节取长度
+（多字节结算 id 此前读回空列表）；上游闭包、失效闭包与依赖去重查询都显式 `ORDER BY`
+（不再把数组顺序交给查询计划）；一条结算可声明的依赖条数封顶 256，超限整体拒绝不截断
+（`dependencies` 数组来自 `vericarry_es_settle` 请求体，此前只受 16 MiB 包体约束）。
+测试 `SettlementConsumptionTests` 14 → 17 条；隔离契约包 784/784 通过。构建 61 含的全部改动
+（HTTP 头上限按定界符判、`reason_code` 缺省写 `null`、响应头按键排序、IR 归一化、
+`RequestBudget` / `RuntimeTuning` 等）仍在包内。规则版本仍为 v4，trace 的 `rule=` 仍读作 `v4`。
 细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里（第二十二节），不在本文复述。
 
 ## 本版未包含
