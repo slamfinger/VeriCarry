@@ -205,6 +205,17 @@ final class ChatAnswerReuseHTTPTests: XCTestCase {
         return Int(sqlite3_column_int64(stmt, 0))
     }
 
+    /// Demand rows minted for ONE session. Never compare a whole-table
+    /// `db.count("information_demands")` across two reads: a delayed writer
+    /// from another case can land in the window (the same 37-vs-38 CI reading
+    /// that `scalar` was introduced for), and the extra row would be read as a
+    /// demand this round minted. Scoped to the session, the number is only
+    /// about this round's question.
+    private func demandRows(inSession session: String) throws -> Int {
+        try scalar(
+            "SELECT COUNT(*) FROM information_demands WHERE session_id='\(session)';")
+    }
+
     @MainActor
     private func dispatch(
         session: String, input: String, stream: Bool = true,
@@ -531,13 +542,13 @@ final class ChatAnswerReuseHTTPTests: XCTestCase {
             let settlementsAfterFirst = try db.readSettlementReceipts().count
             let answeredBeforeRepeat = try XCTUnwrap(
                 db.answeredDemand(sessionID: session, query: "where is the vault"))
-            let demandsBeforeRepeat = try db.count("information_demands")
+            let demandsBeforeRepeat = try demandRows(inSession: session)
 
             let second = try await dispatch(session: session, input: "where is the vault")
             XCTAssertEqual(second.status, 200, second.sse)
             XCTAssertEqual(second.generate, 1, "a streaming exact repeat must not call the model")
             XCTAssertEqual(
-                try db.count("information_demands"), demandsBeforeRepeat,
+                try demandRows(inSession: session), demandsBeforeRepeat,
                 "the exact repeat resolves the already answered demand, so it mints no new demand row")
 
             let block = try XCTUnwrap(second.reuse, "reuse is reported on the stream")
@@ -575,6 +586,100 @@ final class ChatAnswerReuseHTTPTests: XCTestCase {
             XCTAssertEqual(third.status, 200, third.sse)
             XCTAssertEqual(third.generate, 2, "a different question runs the ordinary path")
             XCTAssertNil(third.reuse)
+        }
+    }
+
+    // MARK: - The diagnostic off-switch and the served-text boundary
+
+    /// `VERICARRY_IS_ANSWER_REUSE=0` is the diagnostic off-switch: the same
+    /// settled question must reach the model again on BOTH wires, and neither
+    /// response may carry an `answer_reuse` block or the old settled text.
+    /// Until this case, every reuse HTTP test ran with the switch explicitly
+    /// on, so "reuse is on by default" was the only exercised direction.
+    @MainActor
+    func testAnswerReuseOffSwitchGeneratesOnBothWires() async throws {
+        let chatSession = "chat-reuse-off-\(UUID().uuidString)"
+        let responsesSession = "responses-reuse-off-\(UUID().uuidString)"
+        let previous = ProcessInfo.processInfo.environment["VERICARRY_IS_ANSWER_REUSE"]
+        setenv("VERICARRY_IS_ANSWER_REUSE", "0", 1)
+        defer {
+            if let previous {
+                setenv("VERICARRY_IS_ANSWER_REUSE", previous, 1)
+            } else {
+                unsetenv("VERICARRY_IS_ANSWER_REUSE")
+            }
+        }
+
+        try await withServer {
+            let question = "where is the vault"
+
+            // Chat wire: the repeat regenerates instead of reading the settlement.
+            let chatFirst = try await dispatch(session: chatSession, input: question)
+            XCTAssertEqual(chatFirst.status, 200, chatFirst.sse)
+            XCTAssertEqual(chatFirst.generate, 1, "the first turn generates")
+            XCTAssertTrue(chatFirst.sse.contains("CHAT-SETTLED-ANSWER-91C"))
+            XCTAssertNil(chatFirst.reuse)
+
+            stub.text = "CHAT-OFF-SWITCH-FRESH-24D"
+            let chatRepeat = try await dispatch(session: chatSession, input: question)
+            XCTAssertEqual(chatRepeat.status, 200, chatRepeat.sse)
+            XCTAssertEqual(
+                chatRepeat.generate, 2,
+                "with reuse switched off the settled question reaches the model again")
+            XCTAssertNil(chatRepeat.reuse, "no reuse block while reuse is switched off")
+            XCTAssertTrue(chatRepeat.sse.contains("CHAT-OFF-SWITCH-FRESH-24D"),
+                          "the freshly generated text is what the client receives")
+            XCTAssertFalse(chatRepeat.sse.contains("CHAT-SETTLED-ANSWER-91C"),
+                           "the settled text must not be served while reuse is off")
+
+            // Responses wire: same rule through the real dispatch.
+            stub.text = "RESPONSES-OFF-SWITCH-FIRST-58A"
+            let responsesFirst = try await dispatchResponses(
+                session: responsesSession, input: question)
+            XCTAssertEqual(responsesFirst.status, 200, responsesFirst.sse)
+            XCTAssertEqual(responsesFirst.generate, 3, "the first turn generates")
+
+            stub.text = "RESPONSES-OFF-SWITCH-FRESH-58B"
+            let responsesRepeat = try await dispatchResponses(
+                session: responsesSession, input: question)
+            XCTAssertEqual(responsesRepeat.status, 200, responsesRepeat.sse)
+            XCTAssertEqual(
+                responsesRepeat.generate, 4,
+                "responses: with reuse off the same question reaches the model again")
+            XCTAssertTrue(responsesRepeat.sse.contains("RESPONSES-OFF-SWITCH-FRESH-58B"))
+            XCTAssertFalse(responsesRepeat.sse.contains("RESPONSES-OFF-SWITCH-FIRST-58A"))
+            XCTAssertFalse(responsesRepeat.sse.contains("answer_reuse"),
+                           "responses: no reuse block while reuse is switched off")
+        }
+    }
+
+    /// A large multi-byte settled answer is served BYTE-FOR-BYTE: the reuse
+    /// path writes the whole settled text as one content chunk, so this locks
+    /// that it is neither truncated nor re-encoded on the way out. Length is
+    /// counted in characters; the wire carries UTF-8 bytes (~3 per character
+    /// here), which is the unit the chunk is cut in.
+    @MainActor
+    func testReusedAnswerKeepsLargeMultibyteTextIntact() async throws {
+        let session = "chat-reuse-large-\(UUID().uuidString)"
+        let question = "where is the vault"
+        let answer = String(repeating: "信息空间答案校验。", count: 4_000)
+        XCTAssertEqual(answer.count, 36_000)
+        XCTAssertEqual(answer.utf8.count, 108_000)
+
+        try await withServer {
+            stub.text = answer
+            let first = try await dispatch(session: session, input: question)
+            XCTAssertEqual(first.status, 200, first.sse)
+            XCTAssertEqual(first.generate, 1, "the first turn generates")
+
+            let second = try await dispatch(session: session, input: question)
+            XCTAssertEqual(second.status, 200, second.sse)
+            XCTAssertEqual(second.generate, 1, "the repeat spends no model call")
+            XCTAssertNotNil(second.reuse, "the large answer is served by reuse")
+            XCTAssertTrue(second.sse.contains(answer),
+                          "the whole settled text arrives, not a truncated or escaped copy")
+            XCTAssertTrue(second.sse.contains("\"finish_reason\":\"stop\""))
+            XCTAssertTrue(second.sse.contains("data: [DONE]"))
         }
     }
 
@@ -861,7 +966,7 @@ final class ChatAnswerReuseHTTPTests: XCTestCase {
 
             let store = ExecutionStateGraphStore()
             let db = try XCTUnwrap(store.esis)
-            let demandsAfterFirst = try db.count("information_demands")
+            let demandsAfterFirst = try demandRows(inSession: session)
 
             // New information this answer did not produce: a committed turn in a
             // different session, inside the same shared personal space.
@@ -875,7 +980,7 @@ final class ChatAnswerReuseHTTPTests: XCTestCase {
                 assistantText: "CHAT-EXTERNAL-DEMAND-SOURCE-73B",
                 model: nil, createdAt: Date())
             XCTAssertEqual(
-                try db.count("information_demands"), demandsAfterFirst,
+                try demandRows(inSession: session), demandsAfterFirst,
                 "committing chat rows resolves no demand of its own")
 
             let second = try await dispatch(session: session, input: "where is the vault")
@@ -885,7 +990,7 @@ final class ChatAnswerReuseHTTPTests: XCTestCase {
                 "the settled answer is served with no model call")
             XCTAssertNotNil(second.reuse, "the settled answer stands while its chain is valid")
             XCTAssertEqual(
-                try db.count("information_demands"), demandsAfterFirst + 1,
+                try demandRows(inSession: session), demandsAfterFirst + 1,
                 "the second turn did resolve a NEW demand — the basis moved, the answer still serves")
         }
     }
