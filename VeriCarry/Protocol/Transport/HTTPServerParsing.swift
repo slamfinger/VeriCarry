@@ -288,8 +288,29 @@ extension HTTPServer {
         let headerDeadline = clock.now.advanced(by: requestLimits.headerTimeout)
         var buffer = Data()
         let delimiter = Data("\r\n\r\n".utf8)
+        var headerRange: Range<Data.Index>?
 
-        while buffer.range(of: delimiter) == nil {
+        while headerRange == nil {
+            // Look for the head's end BEFORE bounding anything: once the
+            // delimiter is in the buffer, the bytes behind it are body and are
+            // bounded by Content-Length / maxBodyBytes, not by the header cap.
+            // Bounding the whole buffer first rejected a legal head whose length
+            // is within the last 3 bytes of maxHeaderBytes (a delimiter cannot
+            // fit without crossing the cap) and any head that a single read
+            // carried past the cap together with its body.
+            if let found = buffer.range(of: delimiter) {
+                guard found.lowerBound <= Self.maxHeaderBytes else {
+                    throw HTTPServerError.payloadTooLarge
+                }
+                headerRange = found
+                break
+            }
+            // No delimiter yet, so the buffer is all head: bound it before
+            // reading more.
+            if buffer.count > Self.maxHeaderBytes {
+                throw HTTPServerError.payloadTooLarge
+            }
+
             guard
                 let chunk = try await receiveBeforeDeadline(
                     from: connection,
@@ -302,16 +323,10 @@ extension HTTPServer {
             }
 
             buffer.append(chunk)
-            if buffer.count > Self.maxHeaderBytes {
-                throw HTTPServerError.payloadTooLarge
-            }
         }
 
-        guard let headerRange = buffer.range(of: delimiter) else {
+        guard let headerRange else {
             throw HTTPServerError.badRequest("Malformed headers")
-        }
-        guard headerRange.lowerBound <= Self.maxHeaderBytes else {
-            throw HTTPServerError.payloadTooLarge
         }
         guard let headerText = String(
             data: buffer[..<headerRange.lowerBound], encoding: .utf8)
