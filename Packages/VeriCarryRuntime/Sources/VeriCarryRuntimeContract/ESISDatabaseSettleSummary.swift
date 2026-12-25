@@ -419,7 +419,7 @@ extension ESISDatabase {
             SELECT sb.dependency_id AS dependency_id
               FROM settlement_source_item_bindings sb
              WHERE sb.settlement_id=?
-        );
+        ) ORDER BY dependency_id;
         """)
         defer { sqlite3_finalize(boundStmt) }
         try bind(boundStmt, 1, settlementID)
@@ -548,7 +548,7 @@ extension ESISDatabase {
             UNION
             SELECT d.to_settlement FROM dependency_edges d JOIN upstream u ON d.from_settlement=u.id
         )
-        SELECT id FROM upstream;
+        SELECT id FROM upstream ORDER BY id;
         """)
         defer { sqlite3_finalize(stmt) }
         try bind(stmt, 1, settlementID)

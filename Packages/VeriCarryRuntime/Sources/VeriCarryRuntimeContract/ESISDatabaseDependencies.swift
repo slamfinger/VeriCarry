@@ -799,7 +799,7 @@ extension ESISDatabase {
              WHERE d.dependency_scope='shared_base'
                 OR (d.dependency_scope='branch_local' AND d.branch_id=c.branch_id)
         )
-        SELECT DISTINCT id FROM closure;
+        SELECT DISTINCT id FROM closure ORDER BY id;
         """)
         defer { sqlite3_finalize(stmt) }
         var out: [String] = []
