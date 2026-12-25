@@ -343,6 +343,7 @@ jobs:
               Path("VeriCarryTests/ResponsesContinuationAdmissionGateTests.swift"),
               Path("VeriCarryTests/NativeMLXContinuationSettlementAdapterTests.swift"),
               Path("VeriCarryTests/RequestAdmissionSchedulerTests.swift"),
+              Path("VeriCarryTests/RequestBudgetTests.swift"),
               Path("VeriCarryTests/TurnDigestAssignmentTests.swift"),
               Path("VeriCarryTests/TurnDigestReceiptTests.swift"),
               Path("VeriCarryTests/TurnDigestRetryTests.swift"),
@@ -426,6 +427,8 @@ jobs:
             -only-testing:VeriCarryTests/ResponsesContinuationAdmissionGateTests \
             -only-testing:VeriCarryTests/NativeMLXContinuationSettlementAdapterTests \
             -only-testing:VeriCarryTests/RequestAdmissionSchedulerTests \
+            -only-testing:VeriCarryTests/RequestBudgetControllerTests \
+            -only-testing:VeriCarryTests/RequestBudgetGateHTTPTests \
             -only-testing:VeriCarryTests/TurnDigestAssignmentTests \
             -only-testing:VeriCarryTests/TurnDigestReceiptTests \
             -only-testing:VeriCarryTests/TurnDigestRetryTests \
@@ -493,6 +496,8 @@ jobs:
             -only-testing:VeriCarryTests/ResponsesContinuationAdmissionGateTests \
             -only-testing:VeriCarryTests/NativeMLXContinuationSettlementAdapterTests \
             -only-testing:VeriCarryTests/RequestAdmissionSchedulerTests \
+            -only-testing:VeriCarryTests/RequestBudgetControllerTests \
+            -only-testing:VeriCarryTests/RequestBudgetGateHTTPTests \
             -only-testing:VeriCarryTests/TurnDigestAssignmentTests \
             -only-testing:VeriCarryTests/TurnDigestReceiptTests \
             -only-testing:VeriCarryTests/TurnDigestRetryTests \
