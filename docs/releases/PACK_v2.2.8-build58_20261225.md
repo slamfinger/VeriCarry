@@ -3,9 +3,12 @@
 **性质**：本轮打包与本机实机验证的读数，不是推断。每条写明已证/未证。
 
 **状态**：`main` 上的本机候选构建记录。**打包时点** `main` 已把第八轮修复 `27d8777f` 推到远端
-（push run `51701836448` 已排上队、尚未回结果），本记录与 bump 提交 `7ce4dfcd` 尚未推送；
-无 tag、无 GitHub Release、无跨平台便携资产；`RELEASE.md` 仍记录已发布的 build 56。
-推送与发布在此之后，当前状态一律以 git 历史与远端为准。
+（push run `51701836448` 已排上队、尚未回结果），本记录与 bump 提交 `7ce4dfcd` 尚未推送。
+**打包之后** `main` 已推到 `e6ef3f7c`（`27d8777f` + bump `7ce4dfcd` + 本记录），push run
+[`51702097589`](https://github.com/slamfinger/VeriCarry/actions/runs/51702097589)（head `e6ef3f7c`）
+attempt 1 `completed/success`（12 个实跑 job 全 success，release 附件按设计 skipped）；
+`27d8777f` 自己的 run `51701836448` 被这次 push 取代而 `cancelled`。**仍未打 tag、未发 Release**；
+`RELEASE.md` 仍记录已发布的 build 56。当前状态一律以 git 历史与远端为准。
 
 ## 产物
 
@@ -80,7 +83,10 @@
 
 - **打包时点未推送 `7ce4dfcd`、未发布**：无 tag、无 GitHub Release、无跨平台便携资产；
   `RELEASE.md` 与发布说明仍停在 build 56 的已发布身份。
-- **CI 尚未回**：`27d8777f` 的 push run `51701836448` 在打包时刚排上队；本轮 docs/bump 提交的 run 更晚。
+- **CI**：push run [`51702097589`](https://github.com/slamfinger/VeriCarry/actions/runs/51702097589)
+  （head `e6ef3f7c`）attempt 1 `completed/success`：12 个实跑 job 全 success（含
+  `macOS P0/P1 HTTP and MCP tests` 与 `LOCALB core package tests`），`Attach portable packages to
+  the release` 按设计 skipped；本轮没有出现 runner 未获配导致的 `cancelled`。
 - **本轮改动的实机对照未做**：三条改动都在 IR 归一化的边界上（宽数字、空文本面、重复 custom 调用），
   没有针对它们造一条真实的 Responses / Anthropic 会话来读 trace；证据是本机单测与 CI 车道。
 - 未做全新机器零配置首启与第三方环境；ad-hoc 签名、未公证。
