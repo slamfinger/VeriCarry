@@ -97,13 +97,35 @@
 ## CI
 
 - push run [`51830176323`](https://github.com/slamfinger/VeriCarry/actions/runs/51830176323)
-  （head `a1ece29b`，push 事件）已触发。打包当时（02:43）状态：`queued`，3 个 job 已 success
-  （`Release audit`、`Transcript collection package (ubuntu-24.04)` 等），其余 macOS / 跨平台 job
-  仍排队；最终读数见后续 `docs(ci)` 提交（历史规律：macOS job 等 `xcode-27` hosted runner 未获配时
-  排队 15 分钟后被 `cancelled`，`gh run rerun --failed` 重跑至获配转绿，无代码改动）。
-- 发布后由 release 事件触发的 run（tag `v2.2.8-62`）负责 `Attach portable packages to the release`
-  把 Windows / Linux 便携包与 `VeriCarry-v2.2.8-62-SHA256SUMS.txt` 附到 Release，读数同样在后续
-  `docs(ci)` 提交里回填。
+  （head `a1ece29b`，push 事件）在 02:47 被后续 push 取代而 `cancelled`（6 个 job 已 success，
+  含 `Release audit`、`Transcript collection package (ubuntu-24.04)`）。
+- 发布提交 push run [`51831503486`](https://github.com/slamfinger/VeriCarry/actions/runs/51831503486)
+  （head `350b7a14`）attempt 3 `completed/success`：12 个实跑 job 全 success，
+  `Attach portable packages to the release` 按设计 skipped。attempt 1 的
+  `macOS answer-reuse regressions (isolated)`（18:47:09Z 排上队、19:13:41Z 被 `cancelled`，约 26.5 分钟）与
+  `VeriCarryRuntime contract tests (isolated source target)`（18:47:09Z → 19:17:10Z，约 30 分钟）
+  是 `xcode-27` hosted runner 未获配；attempt 2（`gh run rerun --failed`）里
+  `macOS answer-reuse regressions (isolated)` 03:47 起跑并 success，而
+  `VeriCarryRuntime contract tests (isolated source target)` 又排队 15 分钟
+  （19:36:55Z → 19:51:55Z）`cancelled`；attempt 3 该 job 20:15:20Z 获配起跑、20:17:28Z 收尾，
+  无代码改动。
+- release 事件 run [`51831578132`](https://github.com/slamfinger/VeriCarry/actions/runs/51831578132)
+  （tag `v2.2.8-62` @ `350b7a14`）attempt 2 `completed/success`：13 个 job 全 success，其中
+  `Attach portable packages to the release` 把 5 个便携包与 `VeriCarry-v2.2.8-62-SHA256SUMS.txt`
+  附到 Release。attempt 1 的 4 个 macOS job（`macOS P0/P1 HTTP and MCP tests`、
+  `macOS targeted tests (supported toolchain)`、`LOCALB core package tests`、
+  `VeriCarryRuntime contract tests (isolated source target)`）在 18:47:20Z 排上队、
+  19:14:59Z–19:20:00Z 被 `cancelled`（runner 未获配），`gh run rerun --failed` 后全绿。
+- 附件（7 个，`gh release view v2.2.8-62`）：`VeriCarry-v2.2.8-62-94e25cb5.dmg` 23,709,794 bytes、
+  `VeriCarry-v2.2.8-62-win-x64.zip` 54,511,689、`VeriCarry-v2.2.8-62-linux-x64.tar.gz` 59,028,393、
+  `vericarry_2.2.8-62_x64-setup.exe` 54,367,481、`vericarry_2.2.8-62_amd64.deb` 41,239,464、
+  `vericarry-2.2.8-62.x86_64.rpm` 38,812,044、`VeriCarry-v2.2.8-62-SHA256SUMS.txt` 491。
+  `SHA256SUMS.txt` 收录 5 个便携包的 SHA-256（不含 DMG；DMG 身份见上表）：
+  `win-x64.zip` `6bd3837cc49681765b325f06bcd5d900d7cf4ec10d8d48e33f7f48c8f6314a70`、
+  `linux-x64.tar.gz` `0782396426acf0cfd63527041b572b884ad80ee04f7a57f7ed30ee625b47af15`、
+  `x64-setup.exe` `483c4c39e53bb5320cd6bac7b1dbfb363c557f0d15e2c3edee4b229c6b514f3c`、
+  `amd64.deb` `64eda6b80d24159f5d4d910d52a8996e0ff7fa7a6e55c462a84929a1ac5cb507`、
+  `x86_64.rpm` `ddfb30660f12cf15b6985e6b932970ad44015b3952a29062356b30350b60631b`。
 
 ## 未证 / 边界
 
