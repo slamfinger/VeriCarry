@@ -148,7 +148,11 @@ extension HTTPServer {
         status: Int, reason: String, headers: [String: String], close: Bool
     ) -> String {
         var head = "HTTP/1.1 \(status) \(reason)\r\n"
-        for (key, value) in headers {
+        // Sorted keys: a Swift Dictionary's iteration order is seeded per
+        // process, so the same response used to serialize to different bytes
+        // from run to run and two readings of one head could not be compared.
+        for key in headers.keys.sorted() {
+            guard let value = headers[key] else { continue }
             head += "\(key): \(value)\r\n"
         }
         if close {
