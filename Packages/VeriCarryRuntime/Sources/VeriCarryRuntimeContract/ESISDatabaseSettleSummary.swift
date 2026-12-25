@@ -380,15 +380,19 @@ extension ESISDatabase {
     /// `settlement:<id> -> ` (sources and downstream results), oldest first.
     public func settlementDependencies(settlementID: String) throws -> [DependencyEntry] {
         let prefix = "settlement:\(settlementID) -> "
+        // SQLite's substr() and length() both count CHARACTERS (Unicode code
+        // points), never UTF-8 bytes. Binding `prefix.utf8.count` as the substr
+        // length over-reads every multi-byte prefix (e.g. "结算-1"), so the
+        // prefix never matches and the settlement's dependencies read back
+        // empty. Take the length in the same unit the comparison uses.
         let stmt = try prepare("""
         SELECT append_order, dependency_id, content_address, revision, reason, recorded_at
         FROM is_dependency_entries
-        WHERE substr(dependency_id, 1, ?) = ?
+        WHERE substr(dependency_id, 1, length(?1)) = ?1
         ORDER BY append_order ASC;
         """)
         defer { sqlite3_finalize(stmt) }
-        try bind(stmt, 1, Int64(prefix.utf8.count))
-        try bind(stmt, 2, prefix)
+        try bind(stmt, 1, prefix)
         var out: [DependencyEntry] = []
         while try stepRowOrDone(stmt) {
             func text(_ i: Int32) -> String {
