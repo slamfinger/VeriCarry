@@ -2,6 +2,15 @@ import Foundation
 import CSQLite
 
 extension ESISDatabase {
+    /// Hard ceiling on how many dependencies one settlement submission may
+    /// declare. Every declared dependency is object-checked, appended to the
+    /// dependency ledger as its own revision, and (for settlement edges) given
+    /// its own edge row inside the one write transaction, so an unbounded list
+    /// turns a single request into unbounded work proportional to its count.
+    /// Over the ceiling is refused, never truncated: silently dropping a
+    /// declared source would weaken the provenance the settlement claims.
+    public static let maximumSettlementDependencies = 256
+
     // MARK: - Execution state write
 
     /// A child Execution State recorded in the SAME authoritative transaction as
@@ -460,6 +469,12 @@ extension ESISDatabase {
         chatModelIdentity: String? = nil,
         clientIdentityID: String? = ESISDatabase.ownerNamespace
     ) throws -> SettlementWithAdvancement {
+        guard declaredDependencies.count <= Self.maximumSettlementDependencies,
+              settlementDependencies.count <= Self.maximumSettlementDependencies
+        else {
+            throw DatabaseError.sql(
+                "settlement declares more than \(Self.maximumSettlementDependencies) dependencies")
+        }
         let declared = try sourceIdentity?.normalized()
         let key = Self.cleanedOperationKey(operationKey)
         let normalizedSettlementDependencies = Array(Set(settlementDependencies)).sorted {
