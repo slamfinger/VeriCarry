@@ -477,4 +477,283 @@ final class HTTPRequestBoundaryTests: XCTestCase {
         let status = try XCTUnwrap(statusLine(of: response))
         XCTAssertTrue(status.contains(" 400 "), "got: \(status)")
     }
+
+    // MARK: - Header cap vs. body bytes in the read buffer
+    //
+    // `readRequest` bounds the HEAD, not the read buffer: the cap applies to
+    // the bytes before the CRLFCRLF delimiter, the bytes behind it are body
+    // and are bounded by Content-Length / maxBodyBytes. These cases pin the
+    // read boundaries exactly, which a real socket cannot (the transport
+    // decides how reads coalesce).
+
+    /// Hands back a fixed script of chunks, one per `receive`, then reports a
+    /// closed peer. Chunk sizes stay within the caller's `maximum`, so the
+    /// script is a legal transport, only a deterministic one.
+    private final class ScriptedWireConnection: WireConnection, @unchecked Sendable {
+        private let lock = NSLock()
+        private var chunks: [Data]
+        private var sentChunks: [Data] = []
+
+        init(chunks: [Data]) {
+            self.chunks = chunks
+        }
+
+        var isLoopbackPeer: Bool { true }
+
+        var sent: [Data] {
+            lock.lock()
+            defer { lock.unlock() }
+            return sentChunks
+        }
+
+        func setWireStateUpdateHandler(
+            _ handler: (@Sendable (WireConnectionState) -> Void)?
+        ) {
+            handler?(.ready)
+        }
+
+        func start(queue: DispatchQueue) {}
+
+        func cancel() {
+            lock.lock()
+            chunks = []
+            lock.unlock()
+        }
+
+        func send(
+            _ data: Data,
+            isComplete: Bool,
+            completion: @escaping @Sendable (Error?) -> Void
+        ) {
+            lock.lock()
+            sentChunks.append(data)
+            lock.unlock()
+            completion(nil)
+        }
+
+        func receive(
+            minimum: Int,
+            maximum: Int,
+            completion: @escaping @Sendable (Data?, Bool, Error?) -> Void
+        ) {
+            lock.lock()
+            let next: Data? = chunks.isEmpty ? nil : chunks.removeFirst()
+            // A caller may ask for less than the scripted chunk holds; the
+            // remainder stays queued so no byte is ever dropped.
+            if let next, next.count > maximum {
+                chunks.insert(next.dropFirst(maximum), at: 0)
+            }
+            lock.unlock()
+            if let next {
+                completion(next.prefix(maximum), false, nil)
+            } else {
+                completion(nil, true, nil)
+            }
+        }
+    }
+
+    /// A head whose text is exactly `totalBytes` bytes, carrying
+    /// `Content-Length: bodyBytes` and only filler headers otherwise. Every
+    /// line stays under `maxHeaderLineBytes` and the header count under
+    /// `maxHeaderCount`.
+    private func headText(exactly totalBytes: Int, bodyBytes: Int) -> String {
+        var lines = [
+            "POST /v1/inference HTTP/1.1",
+            "Host: 127.0.0.1",
+            "Content-Length: \(bodyBytes)"
+        ]
+        // Joined with CRLF between lines: the first line has no separator in
+        // front of it, every later line costs one.
+        var total = lines[0].utf8.count
+        for line in lines.dropFirst() { total += 2 + line.utf8.count }
+        var index = 0
+        while total + 1_100 < totalBytes {
+            index += 1
+            let line = "X-Pad-\(index): " + String(repeating: "p", count: 1_000)
+            lines.append(line)
+            total += 2 + line.utf8.count
+        }
+        let valueBytes = totalBytes - total - "X-Last: ".utf8.count - 2
+        lines.append("X-Last: " + String(repeating: "q", count: valueBytes))
+        return lines.joined(separator: "\r\n")
+    }
+
+    /// Splits the bytes the way the transport does: no chunk larger than
+    /// `HTTPServer.receiveChunkSize`.
+    private func scriptedChunks(for bytes: Data) -> [Data] {
+        var chunks: [Data] = []
+        var offset = bytes.startIndex
+        while offset < bytes.endIndex {
+            let end = min(offset + HTTPServer.receiveChunkSize, bytes.endIndex)
+            chunks.append(bytes[offset..<end])
+            offset = end
+        }
+        return chunks
+    }
+
+    private func bodyBytes(_ count: Int) -> Data {
+        Data((0..<count).map { UInt8(truncatingIfNeeded: $0 & 0x5F) })
+    }
+
+    /// The head is legal on its own (`maxHeaderBytes - 2` bytes), but the
+    /// delimiter that ends it cannot fit under the cap: the last chunk carries
+    /// the head's tail, the delimiter and part of the body, so the read
+    /// buffer passes `maxHeaderBytes` while the head never did. Bounding the
+    /// buffer instead of the delimiter position rejected this legal request
+    /// with 413.
+    func testHeadWhoseDelimiterStraddlesTheCapIsAccepted() async throws {
+        let (server, _) = try makeLegacyLoopbackServer()
+        let body = bodyBytes(128)
+        let head = headText(
+            exactly: HTTPServer.maxHeaderBytes - 2, bodyBytes: body.count)
+        XCTAssertEqual(head.utf8.count, HTTPServer.maxHeaderBytes - 2)
+        var raw = Data(head.utf8)
+        raw.append(Data("\r\n\r\n".utf8))
+        raw.append(body)
+        XCTAssertGreaterThan(raw.count, HTTPServer.maxHeaderBytes)
+
+        let connection = ScriptedWireConnection(
+            chunks: scriptedChunks(for: raw))
+        let request = try await server.readRequest(from: connection)
+
+        XCTAssertEqual(request.method, "POST")
+        XCTAssertEqual(request.path, "/v1/inference")
+        XCTAssertEqual(request.body, body, "body bytes must survive the head cap")
+    }
+
+    /// A head of exactly `maxHeaderBytes` bytes is still within the cap (the
+    /// cap bounds the head text, not the delimiter): accepted.
+    func testHeadAtExactlyTheCapIsAccepted() async throws {
+        let (server, _) = try makeLegacyLoopbackServer()
+        let head = headText(exactly: HTTPServer.maxHeaderBytes, bodyBytes: 0)
+        XCTAssertEqual(head.utf8.count, HTTPServer.maxHeaderBytes)
+        let raw = Data(head.utf8) + Data("\r\n\r\n".utf8)
+
+        let connection = ScriptedWireConnection(
+            chunks: scriptedChunks(for: raw))
+        let request = try await server.readRequest(from: connection)
+
+        XCTAssertEqual(request.method, "POST")
+        XCTAssertEqual(request.body.count, 0)
+    }
+
+    /// One byte past the cap with no delimiter in sight is still 413 — the
+    /// fix moved the boundary, it did not remove it.
+    func testHeadWithoutDelimiterPastTheCapIsRejected() async throws {
+        let (server, _) = try makeLegacyLoopbackServer()
+        let raw = Data(
+            String(repeating: "a", count: HTTPServer.maxHeaderBytes + 1).utf8)
+        let connection = ScriptedWireConnection(
+            chunks: scriptedChunks(for: raw))
+
+        do {
+            _ = try await server.readRequest(from: connection)
+            XCTFail("expected payloadTooLarge")
+        } catch let error as HTTPServer.HTTPServerError {
+            guard case .payloadTooLarge = error else {
+                return XCTFail("expected payloadTooLarge, got \(error)")
+            }
+        }
+    }
+
+    /// A body larger than the header cap that arrives in the same read as the
+    /// delimiter is bounded by Content-Length, not by the header cap.
+    func testLargeBodyInTheSameReadAsTheHeadIsAccepted() async throws {
+        let (server, _) = try makeLegacyLoopbackServer()
+        let body = bodyBytes(HTTPServer.maxHeaderBytes + 4_096)
+        let head = headText(exactly: 512, bodyBytes: body.count)
+        XCTAssertEqual(head.utf8.count, 512)
+        var raw = Data(head.utf8)
+        raw.append(Data("\r\n\r\n".utf8))
+        raw.append(body)
+        XCTAssertGreaterThan(raw.count, HTTPServer.maxHeaderBytes)
+
+        let connection = ScriptedWireConnection(
+            chunks: scriptedChunks(for: raw))
+        let request = try await server.readRequest(from: connection)
+
+        XCTAssertEqual(request.body.count, body.count)
+        XCTAssertEqual(request.body, body)
+    }
+
+    // MARK: - Structured error body with a kind but no reason code
+
+    /// `ContinuationTerminal.settleWithoutAnchor` carries a kind with
+    /// `reasonCode: nil`; the body must still be a valid JSON object with an
+    /// explicit `null`, not a boxed Optional that some Foundations refuse.
+    func testErrorBodyWithKindAndNilReasonCodeEncodes() throws {
+        let (server, _) = try makeLegacyLoopbackServer()
+        let body = server.errorBody(
+            message: "continuation_settle requires previous_es_state_id",
+            status: 400,
+            errorKind: "SETTLEMENT_WITHOUT_ANCHOR",
+            reasonCode: nil
+        )
+        let data = try JSONSerialization.data(withJSONObject: body)
+        let decoded = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let error = try XCTUnwrap(decoded["error"] as? [String: Any])
+        XCTAssertEqual(
+            error["error_kind"] as? String, "SETTLEMENT_WITHOUT_ANCHOR")
+        XCTAssertTrue(
+            error["reason_code"] is NSNull,
+            "reason_code must be an explicit JSON null")
+        XCTAssertTrue(error["param"] is NSNull)
+        XCTAssertTrue(error["code"] is NSNull)
+        XCTAssertEqual(error["type"] as? String, "invalid_request_error")
+
+        // With a reason code the same slot is the plain string.
+        let withCode = server.errorBody(
+            message: "m", status: 400,
+            errorKind: "INPUT_ADMISSION_REFUSED", reasonCode: "is_refusal")
+        let withCodeError = try XCTUnwrap(
+            withCode["error"] as? [String: Any])
+        XCTAssertEqual(withCodeError["reason_code"] as? String, "is_refusal")
+
+        // Legacy shape (no kind) keeps both keys absent.
+        let legacy = server.errorBody(message: "m", status: 500)
+        let legacyError = try XCTUnwrap(legacy["error"] as? [String: Any])
+        XCTAssertNil(legacyError["error_kind"])
+        XCTAssertNil(legacyError["reason_code"])
+    }
+
+    // MARK: - Response head is byte-stable
+
+    /// One response must serialize to the same bytes every time: the head is
+    /// built from a dictionary, whose iteration order is seeded per process.
+    func testSerializeHeadIsByteStableAndKeySorted() {
+        let headers = [
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            "X-Trace": "abc",
+            "Access-Control-Allow-Origin": "*",
+            "X-Keep-Alive": "timeout=5",
+            "X-Request-Id": "r-1",
+            "Transfer-Encoding-Alias": "identity"
+        ]
+        let first = HTTPServer.serializeHead(
+            status: 200, reason: "OK", headers: headers, close: false)
+        for _ in 0..<16 {
+            XCTAssertEqual(
+                HTTPServer.serializeHead(
+                    status: 200, reason: "OK", headers: headers, close: false),
+                first)
+        }
+        let keys = first.components(separatedBy: "\r\n").dropFirst()
+            .compactMap { line -> String? in
+                guard !line.isEmpty, let colon = line.firstIndex(of: ":")
+                else { return nil }
+                return String(line[..<colon])
+            }
+        XCTAssertEqual(keys, headers.keys.sorted())
+        XCTAssertTrue(first.hasSuffix("\r\n\r\n"))
+
+        let closed = HTTPServer.serializeHead(
+            status: 400, reason: "Bad Request",
+            headers: ["X-B": "2", "X-A": "1"], close: true)
+        XCTAssertEqual(
+            closed,
+            "HTTP/1.1 400 Bad Request\r\nX-A: 1\r\nX-B: 2\r\n"
+                + "Connection: close\r\n\r\n")
+    }
 }
