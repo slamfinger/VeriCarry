@@ -491,6 +491,78 @@ final class IRTests: XCTestCase {
             try ResponsesIRAdapter().adapt(input: .array([item, item])))
     }
 
+    /// The duplicate rule is the same for a freeform call: a repeated
+    /// `custom_tool_call` id is refused, not folded away into one slot.
+    func testResponsesAdapterRejectsDuplicateCustomCall() {
+        let item = JSONValue.object([
+            "type": .string("custom_tool_call"),
+            "call_id": .string("call_p"),
+            "name": .string("apply_patch"),
+            "input": .string("*** Begin Patch"),
+        ])
+        XCTAssertThrowsError(
+            try ResponsesIRAdapter().adapt(input: .array([item, item])))
+    }
+
+    /// A tool output that is a JSON number reads as its integer form when it
+    /// fits and as its own decimal text when it does not: `Int(1e100)` is a
+    /// runtime trap, not a reading.
+    func testResponsesAdapterReadsNumericToolOutputWithoutTrapping() throws {
+        func toolContent(_ output: JSONValue) throws -> [IRContentPart]? {
+            let conversation = try ResponsesIRAdapter().adapt(
+                input: .array([
+                    .object([
+                        "type": .string("function_call"),
+                        "call_id": .string("call_a"),
+                        "name": .string("counter"),
+                        "arguments": .string("{}"),
+                    ]),
+                    .object([
+                        "type": .string("function_call_output"),
+                        "call_id": .string("call_a"),
+                        "output": output,
+                    ]),
+                ]))
+            return conversation.messages[1].content
+        }
+        XCTAssertEqual(try toolContent(.number(3.0)), [.text("3")])
+        XCTAssertEqual(try toolContent(.number(-2.5)), [.text("-2.5")])
+        XCTAssertEqual(try toolContent(.number(1e100)), [.text("1e+100")])
+        XCTAssertEqual(try toolContent(.number(-1e100)), [.text("-1e+100")])
+        XCTAssertEqual(try toolContent(.bool(true)), [.text("true")])
+    }
+
+    /// A text part whose text is the empty string still has a text surface —
+    /// the empty one. It must not fall through to the part's own JSON.
+    func testResponsesAdapterReadsEmptyTextOutputSurface() throws {
+        func toolContent(_ output: JSONValue) throws -> [IRContentPart]? {
+            let conversation = try ResponsesIRAdapter().adapt(
+                input: .array([
+                    .object([
+                        "type": .string("function_call"),
+                        "call_id": .string("call_a"),
+                        "name": .string("read_file"),
+                        "arguments": .string("{}"),
+                    ]),
+                    .object([
+                        "type": .string("function_call_output"),
+                        "call_id": .string("call_a"),
+                        "output": output,
+                    ]),
+                ]))
+            return conversation.messages[1].content
+        }
+        let emptyTextPart = JSONValue.object([
+            "type": .string("input_text"), "text": .string(""),
+        ])
+        XCTAssertEqual(try toolContent(emptyTextPart), [.text("")])
+        XCTAssertEqual(try toolContent(.array([emptyTextPart])), [.text("")])
+        // A part with no text surface at all still falls back to its JSON.
+        XCTAssertEqual(
+            try toolContent(.object(["type": .string("image")])),
+            [.text("{\"type\":\"image\"}")])
+    }
+
     /// An output item with no `output` key keeps its slot as empty output;
     /// failing the whole turn would drop a tool leg the client already ran.
     func testResponsesAdapterReadsMissingToolOutputAsEmpty() throws {

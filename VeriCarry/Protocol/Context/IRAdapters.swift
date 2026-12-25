@@ -99,17 +99,22 @@ nonisolated private func contentText(_ value: JSONValue) -> String? {
 
 /// A tool output as text: its text surface when it has one, otherwise its JSON
 /// text. The upstream receives text either way, so the ledger must see the same.
+/// An empty text surface is still a text surface: a part that says
+/// `{"type":"input_text","text":""}` reads as "", not as its own JSON.
 nonisolated private func outputText(_ value: JSONValue?) -> String {
     guard let value else { return "" }
     if case .string(let text) = value { return text }
-    if let text = contentText(value), !text.isEmpty { return text }
+    if let text = contentText(value) { return text }
     switch value {
     case .null:
         return ""
     case .bool(let flag):
         return flag ? "true" : "false"
     case .number(let number):
-        return number == number.rounded() ? String(Int(number)) : String(number)
+        // `Int(number)` traps once the JSON number leaves Int's range (1e100 is
+        // legal JSON and a legal Double); convert only when it fits exactly.
+        if let integer = Int(exactly: number) { return String(integer) }
+        return String(number)
     case .object, .array, .string:
         return ChatIRAdapter.canonicalJSON(value) ?? ""
     }
@@ -246,10 +251,8 @@ nonisolated public struct ResponsesIRAdapter: Sendable {
             messages.append(IRMessage(role: .user, content: [.text(text)]))
         case .array(let items):
             for item in items {
-                if let message = try adaptItem(
-                    item, seenCallInputs: &seenCallInputs, seenCallOutputs: &seenCallOutputs) {
-                    messages.append(message)
-                }
+                messages.append(try adaptItem(
+                    item, seenCallInputs: &seenCallInputs, seenCallOutputs: &seenCallOutputs))
             }
         case .null:
             throw IRAdapterError.missingField("input")
@@ -260,14 +263,15 @@ nonisolated public struct ResponsesIRAdapter: Sendable {
         return IRConversation(messages: messages, tools: specs)
     }
 
-    /// Nil means "already seen": a repeated call/output carries no second element,
-    /// and the wire parser has always folded it away. Deciding here keeps the rule
-    /// in one place.
+    /// A call id or output id repeated inside one input array is a malformed
+    /// round, not a second element: it is refused here, in one place, for
+    /// function calls, custom calls and outputs alike. Silently dropping the
+    /// repeat would shift the slots every later element is anchored by.
     private func adaptItem(
         _ value: JSONValue,
         seenCallInputs: inout Set<String>,
         seenCallOutputs: inout Set<String>
-    ) throws -> IRMessage? {
+    ) throws -> IRMessage {
         guard let object = value.object else {
             throw IRAdapterError.malformedMessage("input item is not an object")
         }
@@ -332,7 +336,10 @@ nonisolated public struct ResponsesIRAdapter: Sendable {
             let arguments = isJSONObject(raw)
                 ? raw : (ChatIRAdapter.canonicalJSON(
                     .object(["input": .string(raw)])) ?? "{\"input\":\"\"}")
-            guard seenCallInputs.insert(callID).inserted else { return nil }
+            guard seenCallInputs.insert(callID).inserted else {
+                throw IRAdapterError.malformedMessage(
+                    "duplicate custom_tool_call for \(callID)")
+            }
             return IRMessage(
                 role: .assistant,
                 content: nil,
