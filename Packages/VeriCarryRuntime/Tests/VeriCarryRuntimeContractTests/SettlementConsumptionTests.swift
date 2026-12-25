@@ -647,6 +647,110 @@ final class SettlementConsumptionTests: XCTestCase {
         XCTAssertTrue(derivedItems.allSatisfy { $0.sourceSettlementID != nil })
         XCTAssertTrue(loop.contextBlock(resolution).contains("[derived:settlement:"))
     }
+
+    // MARK: - 11. dependency reads: ordered, character-exact, bounded
+
+    /// The upstream closure feeds risk recomputation and invalidation, so its
+    /// order may not depend on the query plan: sorted ascending by settlement id.
+    func testUpstreamClosureAndInvalidationReturnSortedIDs() throws {
+        let fixture = try makeFixture("closure-order")
+        defer { cleanup(fixture) }
+        let a = try makeSource(fixture, value: "alpha one", stateID: "A")
+        let b = try makeSource(fixture, value: "alpha two", stateID: "B")
+        let c = try makeSource(fixture, value: "alpha three", stateID: "C")
+        let consumer = try makeSource(fixture, value: "alpha four", stateID: "D")
+        for upstream in [c, a, b] {
+            try fixture.db.addDependency(
+                fromSettlement: consumer, toSettlement: upstream)
+        }
+
+        let closure = try fixture.db.upstreamDependencyClosure(ofSettlement: consumer)
+        XCTAssertEqual(closure, [a, b, c].sorted())
+        XCTAssertEqual(
+            try fixture.db.upstreamDependencyClosure(ofSettlement: consumer), closure,
+            "the same graph must read back in the same order")
+
+        let invalidated = try fixture.db.invalidateSettlement(c)
+        XCTAssertEqual(invalidated, invalidated.sorted())
+        XCTAssertTrue(invalidated.contains(consumer))
+    }
+
+    /// SQLite's substr/length count characters, never UTF-8 bytes. A multi-byte
+    /// settlement id must find its own dependency rows, and an id that merely
+    /// shares leading characters must not be pulled in.
+    func testDependencyPrefixMatchesNonASCIISettlementIDsByCharacter() throws {
+        let fixture = try makeFixture("non-ascii-deps")
+        defer { cleanup(fixture) }
+        let address = try fixture.db.ensureObject(Data("ledger value".utf8))
+        let target = "结算-1"  // 4 characters, 8 UTF-8 bytes
+        try fixture.db.transaction {
+            _ = try fixture.db.appendDependencyTx(
+                dependencyID: "settlement:\(target) -> notes.md",
+                contentAddress: address, reason: "declared")
+            _ = try fixture.db.appendDependencyTx(
+                dependencyID: "settlement:\(target) -> 附件.md",
+                contentAddress: address, reason: "declared")
+            _ = try fixture.db.appendDependencyTx(
+                dependencyID: "settlement:结算-10 -> notes.md",
+                contentAddress: address, reason: "declared")
+        }
+
+        let rows = try fixture.db.settlementDependencies(settlementID: target)
+        XCTAssertEqual(
+            rows.map(\.dependencyID),
+            ["settlement:结算-1 -> notes.md", "settlement:结算-1 -> 附件.md"],
+            "oldest first, and only rows that start with settlement:结算-1 -> ")
+    }
+
+    /// Declared dependencies become one ledger revision each inside the write
+    /// transaction; the count is bounded and an over-cap submission is refused
+    /// whole rather than truncated.
+    func testDeclaredDependenciesAreBoundedAndRefusedNotTruncated() throws {
+        let fixture = try makeFixture("dep-bound")
+        defer { cleanup(fixture) }
+        let now = Date()
+        let address = try fixture.db.ensureObject(Data("sealed dependency".utf8))
+
+        try fixture.db.recordExecutionState(
+            id: "S-bound", parentID: nil, modelIdentity: identity.model,
+            position: 0, continuationID: UUID().uuidString,
+            anchor: "bound-anchor", lifecycle: "active", createdAt: now)
+        let atCap = (0..<ESISDatabase.maximumSettlementDependencies).map {
+            ESISDatabase.DeclaredDependency(
+                dependencyID: "dep-\($0)", contentAddress: address, reason: "declared")
+        }
+        let accepted = try fixture.db.recordNativeSettleWithIDAndAdv(
+            try SettlementAuthority.authorize(
+                generatedText: "alpha beta gamma",
+                contractJSON: InformationLoop.chatResultContractJSON,
+                verifiedBindings: [:], settledAt: now),
+            stateID: "S-bound", identity: identity, advancement: nil,
+            declaredDependencies: atCap)
+        XCTAssertEqual(
+            try fixture.db.settlementDependencies(
+                settlementID: accepted.settlementID.uuidString).count,
+            ESISDatabase.maximumSettlementDependencies)
+
+        let settlementsBefore = try fixture.db.count("settlements")
+        let ledgerBefore = try fixture.db.count("is_dependency_entries")
+        try fixture.db.recordExecutionState(
+            id: "S-over", parentID: nil, modelIdentity: identity.model,
+            position: 0, continuationID: UUID().uuidString,
+            anchor: "over-anchor", lifecycle: "active", createdAt: now)
+        let overCap = (0...ESISDatabase.maximumSettlementDependencies).map {
+            ESISDatabase.DeclaredDependency(
+                dependencyID: "dep-\($0)", contentAddress: address, reason: "declared")
+        }
+        XCTAssertThrowsError(try fixture.db.recordNativeSettleWithIDAndAdv(
+            try SettlementAuthority.authorize(
+                generatedText: "alpha beta gamma delta",
+                contractJSON: InformationLoop.chatResultContractJSON,
+                verifiedBindings: [:], settledAt: now),
+            stateID: "S-over", identity: identity, advancement: nil,
+            declaredDependencies: overCap))
+        XCTAssertEqual(try fixture.db.count("settlements"), settlementsBefore)
+        XCTAssertEqual(try fixture.db.count("is_dependency_entries"), ledgerBefore)
+    }
 }
 
 /// The retired KV-binding key names, used only to assert a derived consumption
