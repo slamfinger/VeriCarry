@@ -133,6 +133,31 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
         let bucket: String
     }
 
+    /// Observation key. A struct, not `model|tokenizer|template|digest`: those
+    /// fields are free-form and may contain the separator, so `a|b` + `c` and
+    /// `a` + `b|c` would share one slot — one identity reading another's
+    /// evidence. Same reason for `RejectKey` below.
+    private struct ObservationKey: Hashable {
+        let identity: RequestBudgetIdentity
+        let digest: String
+    }
+
+    /// The reject cache is keyed by the credit too: a refusal computed while the
+    /// pool had nothing provable must not keep suppressing the same payload
+    /// after a cancel put an adoptable boundary in it. `maxTokens` is part of
+    /// the key because it decides the generation reserve, hence the prefill
+    /// budget the refusal was measured against: a refusal computed for a
+    /// 60 s-generation request must not be replayed for a short-generation
+    /// retry that has more prefill room.
+    private struct RejectKey: Hashable {
+        let identity: RequestBudgetIdentity
+        let bucket: String
+        let budgetMs: Int
+        let maxTokens: Int
+        let matched: Int
+        let digest: String
+    }
+
     private struct Sample {
         let tokens: Int
         let seconds: Double
@@ -191,12 +216,20 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
     private static var fewSampleCount: Int { RuntimeConfig.tuning.budgetFewSampleCount }
     private static var fewSampleMargin: Double { RuntimeConfig.tuning.budgetFewSampleMargin }
     private static let steadyMargin = 1.25
+    /// Upper bound on a duration that can be a real prefill: anything longer is
+    /// a counting mistake, not throughput, and must not become evidence.
+    private static let maxPlausibleSeconds: Double = 6 * 3600
 
     private let lock = NSLock()
+    /// Serialises the one-time calibration load. Without it a second first
+    /// caller can observe `calibrationLoaded == true` while the sample table is
+    /// still empty and report `insufficientSamples` for evidence that exists.
+    /// Lock order is always `calibrationLoadLock` → `lock`.
+    private let calibrationLoadLock = NSLock()
     private var samples: [RateKey: [Sample]] = [:]
     private var calibrationSamples: [RateKey: [Sample]] = [:]
-    private var observations: [String: Observation] = [:]
-    private var rejectCache: [String: CachedReject] = [:]
+    private var observations: [ObservationKey: Observation] = [:]
+    private var rejectCache: [RejectKey: CachedReject] = [:]
     private var promptDigestsByRequest: [String: (digest: String, at: Date)] = [:]
     private var lastCalibrationWrite = Date.distantPast
     private var calibrationLoaded = false
@@ -276,7 +309,8 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
         source: String,
         at now: Date = Date()
     ) {
-        guard tokens > 0, seconds > 0, seconds.isFinite, seconds < 6 * 3600 else { return }
+        guard tokens > 0, seconds > 0, seconds.isFinite,
+              seconds < Self.maxPlausibleSeconds else { return }
         let key = RateKey(identity: identity, bucket: bucket)
         lock.lock()
         var list = samples[key] ?? []
@@ -303,11 +337,15 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
         at now: Date = Date()
     ) {
         guard !promptDigest.isEmpty, total > 0 else { return }
-        let key = Self.observationKey(identity: identity, digest: promptDigest)
+        // A duration that cannot be a prefill time is not evidence: a
+        // non-finite or absurd value would project an unbounded estimate (and
+        // trap in the Int conversion) instead of telling the gate anything.
+        guard elapsed.isFinite, elapsed >= 0, elapsed < Self.maxPlausibleSeconds else { return }
+        let key = ObservationKey(identity: identity, digest: promptDigest)
         lock.lock()
         // Latest observation for a payload supersedes older ones: a retry is the same request.
         observations[key] = Observation(
-            processed: processed, total: total, elapsed: max(0, elapsed),
+            processed: processed, total: total, elapsed: elapsed,
             at: now, requestID: requestID, completed: completed, bucket: bucket)
         evidenceEpoch &+= 1
         pruneLocked(now: now)
@@ -377,12 +415,12 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
         }
 
         loadCalibrationIfNeeded(now: now)
-        let cacheKey = Self.rejectKey(
+        let cacheKey = RejectKey(
             identity: identity, bucket: bucket, budgetMs: budgetMs,
-            maxTokens: maxTokens, digest: promptDigest, matched: matched)
+            maxTokens: maxTokens, matched: matched, digest: promptDigest)
         lock.lock()
         let cached = rejectCache[cacheKey]
-        let observation = observations[Self.observationKey(identity: identity, digest: promptDigest)]
+        let observation = observations[ObservationKey(identity: identity, digest: promptDigest)]
         let liveSamples = samples[RateKey(identity: identity, bucket: bucket)] ?? []
         let seeds = calibrationSamples[RateKey(identity: identity, bucket: bucket)] ?? []
         let epoch = evidenceEpoch
@@ -416,7 +454,7 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
                 if projected * 1000 > Double(prefillBudgetMs) {
                     let v = verdict(
                         .rejectPriorAttempt, tokens: tokens,
-                        estimatedMs: Int(projected * 1000),
+                        estimatedMs: Self.milliseconds(seconds: projected),
                         budgetMs: budgetMs, prefillBudgetMs: prefillBudgetMs,
                         samples: 0, bucket: bucket, digest: promptDigest,
                         rate: measuredRate, observation: observation, matched: matched)
@@ -434,7 +472,7 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
                 if projected * 1000 > Double(prefillBudgetMs) {
                     let v = verdict(
                         .rejectPriorAttempt, tokens: tokens,
-                        estimatedMs: Int(projected * 1000),
+                        estimatedMs: Self.milliseconds(seconds: projected),
                         budgetMs: budgetMs, prefillBudgetMs: prefillBudgetMs,
                         samples: 0, bucket: bucket, digest: promptDigest,
                         rate: measuredRate, observation: observation, matched: matched)
@@ -446,7 +484,7 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
                 }
                 return verdict(
                     .admitPriorAttempt, tokens: tokens,
-                    estimatedMs: Int(projected * 1000),
+                    estimatedMs: Self.milliseconds(seconds: projected),
                     budgetMs: budgetMs, prefillBudgetMs: prefillBudgetMs,
                     samples: 0, bucket: bucket, digest: promptDigest,
                     rate: measuredRate, observation: observation, matched: matched)
@@ -454,7 +492,7 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
         }
 
         // Rate samples for matching identities, from memory and calibration records.
-        let merged = (liveSamples + seeds).sorted { $0.at > $1.at }
+        let merged = Self.newestFirst(liveSamples + seeds)
         let usable = merged.prefix(Self.sampleWindow).map { sample -> Sample in
             guard now.timeIntervalSince(sample.at) > Self.freshSampleAge else { return sample }
             return Sample(
@@ -476,8 +514,10 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
         let margin = usable.count < Self.fewSampleCount
             ? Self.fewSampleMargin : Self.steadyMargin
         let estimatedSeconds = Double(remaining) / max(rate, 0.001) * margin
-        let estimatedMs = Int(estimatedSeconds * 1000)
-        if estimatedMs > prefillBudgetMs {
+        let estimatedMs = Self.milliseconds(seconds: estimatedSeconds)
+        // Compare the unrounded projection: truncating to whole milliseconds
+        // first would admit a request that is over budget by less than 1 ms.
+        if estimatedSeconds * 1000 > Double(prefillBudgetMs) {
             let v = verdict(
                 .rejectEstimated, tokens: tokens, estimatedMs: estimatedMs,
                 budgetMs: budgetMs, prefillBudgetMs: prefillBudgetMs,
@@ -516,23 +556,34 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
         return sorted[rank]
     }
 
-    private static func observationKey(identity: RequestBudgetIdentity, digest: String) -> String {
-        "\(identity.model)|\(identity.tokenizer)|\(identity.template)|\(digest)"
+    /// Whole milliseconds for a projection, saturated instead of trapping:
+    /// a huge token count or a very small rate overflows `Int` in `Double`, and
+    /// `Int(_:)` traps there rather than returning a bounded refusal estimate.
+    /// Display only — the verdict compares the unrounded milliseconds.
+    static func milliseconds(seconds: Double) -> Int {
+        let ms = seconds * 1000
+        guard ms > 0 else { return 0 } // negative, zero and NaN carry no duration
+        if !ms.isFinite || ms >= Double(Int.max) { return Int.max }
+        return Int(ms.rounded())
     }
 
-    /// The reject cache is keyed by the credit too: a refusal computed while the
-    /// pool had nothing provable must not keep suppressing the same payload
-    /// after a cancel put an adoptable boundary in it. `maxTokens` is part of
-    /// the key because it decides the generation reserve, hence the prefill
-    /// budget the refusal was measured against: a refusal computed for a
-    /// 60 s-generation request must not be replayed for a short-generation
-    /// retry that has more prefill room.
-    private static func rejectKey(
-        identity: RequestBudgetIdentity, bucket: String, budgetMs: Int,
-        maxTokens: Int, digest: String, matched: Int
-    ) -> String {
-        "\(identity.model)|\(identity.tokenizer)|\(identity.template)|\(bucket)"
-            + "|\(budgetMs)|\(maxTokens)|\(matched)|\(digest)"
+    /// Newest first, with equal timestamps broken by the slower reading first.
+    /// `sorted` on `at` alone is not stable, so equal stamps would enter the
+    /// window in whatever order the input happened to have; taking the slower
+    /// one first keeps the window (and therefore p10) on the pessimistic side
+    /// and makes the same evidence set compute the same rate every time.
+    private static func newestFirst(_ list: [Sample]) -> [Sample] {
+        func rate(_ sample: Sample) -> Double {
+            let value = Double(sample.tokens) / sample.seconds
+            return value.isFinite ? value : 0
+        }
+        return list.sorted { a, b in
+            if a.at != b.at { return a.at > b.at }
+            let rateA = rate(a), rateB = rate(b)
+            if rateA != rateB { return rateA < rateB }
+            if a.tokens != b.tokens { return a.tokens < b.tokens }
+            return a.seconds > b.seconds
+        }
     }
 
     private func verdict(
@@ -556,7 +607,7 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
             rateTokPerSecond: rate,
             priorProcessed: observation?.processed,
             priorTotal: observation?.total,
-            priorElapsedMs: observation.map { Int($0.elapsed * 1000) },
+            priorElapsedMs: observation.map { Self.milliseconds(seconds: $0.elapsed) },
             priorRequestID: observation?.requestID,
             cached: cached, memoryMatchedTokens: matched)
     }
@@ -600,16 +651,22 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
     /// Calibration and live runs share one record: rates measured during calibration
     /// still let the first request after a restart be judged instead of allowed by default.
     private func loadCalibrationIfNeeded(now: Date) {
+        calibrationLoadLock.lock()
+        defer { calibrationLoadLock.unlock() }
         lock.lock()
         let alreadyLoaded = calibrationLoaded
-        calibrationLoaded = true
         lock.unlock()
         guard !alreadyLoaded else { return }
 
         let url = Self.calibrationURL
         guard let data = try? Data(contentsOf: url),
               let file = try? JSONDecoder().decode(CalibrationFile.self, from: data),
-              file.version == 1 else { return }
+              file.version == 1 else {
+            lock.lock()
+            calibrationLoaded = true
+            lock.unlock()
+            return
+        }
         var loaded: [RateKey: [Sample]] = [:]
         for record in file.records {
             let identity = RequestBudgetIdentity(
@@ -624,11 +681,12 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
                     at: at, source: "calibration:" + entry.source)
             }
             guard !entries.isEmpty else { continue }
-            loaded[key] = Array(entries.sorted { $0.at > $1.at }.prefix(Self.sampleWindow))
+            loaded[key] = Array(Self.newestFirst(entries).prefix(Self.sampleWindow))
         }
         lock.lock()
         calibrationSamples = loaded
         if !loaded.isEmpty { evidenceEpoch &+= 1 }
+        calibrationLoaded = true
         lock.unlock()
     }
 
@@ -677,6 +735,8 @@ nonisolated public final class RequestBudgetController: @unchecked Sendable {
     /// persisted calibration record is part of that state — reloading it after
     /// a reset would count samples twice.
     func resetForTesting() {
+        calibrationLoadLock.lock()
+        defer { calibrationLoadLock.unlock() }
         lock.lock()
         samples.removeAll()
         calibrationSamples.removeAll()

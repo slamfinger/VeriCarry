@@ -521,6 +521,178 @@ final class RequestBudgetControllerTests: XCTestCase {
         XCTAssertEqual(withDefault.memoryMatchedTokens, 0)
     }
 
+    // MARK: Ninth review — evidence keys, bounds and deterministic ordering
+
+    /// Identity fields are free text. Concatenating them with `|` made
+    /// `model "m|t" + tokenizer "x"` and `model "m" + tokenizer "t|x"` the same
+    /// observation and refusal-cache slot, so one identity could read (and be
+    /// refused by) another's evidence. Keys are structs now.
+    func testDelimiterInIdentityCannotShareEvidence() {
+        let controller = RequestBudgetController.shared
+        let left = RequestBudgetIdentity(model: "m|t", tokenizer: "x", template: "tpl")
+        let right = RequestBudgetIdentity(model: "m", tokenizer: "t|x", template: "tpl")
+        let digest = "payload-delimiter"
+
+        seedSamples(left, count: 3)
+        XCTAssertEqual(decide(left, tokens: 40_363, digest: digest).kind, .rejectEstimated)
+        let borrowed = decide(right, tokens: 40_363, digest: digest)
+        XCTAssertEqual(
+            borrowed.kind, .insufficientSamples,
+            "an identity without samples of its own must not inherit the left refusal")
+        XCTAssertFalse(borrowed.cached, "a refusal cache hit across identities is evidence leak")
+
+        controller.recordObservedAttempt(
+            identity: left, bucket: "cold", promptDigest: digest,
+            processed: 1_000, total: 2_000, elapsed: 20,
+            requestID: "req-left", completed: true)
+        let borrowedObservation = decide(right, tokens: 2_000, digest: digest)
+        XCTAssertEqual(borrowedObservation.kind, .insufficientSamples)
+        XCTAssertNil(borrowedObservation.priorRequestID, "no borrowed observation")
+        XCTAssertEqual(
+            decide(left, tokens: 2_000, digest: digest).kind, .rejectPriorAttempt,
+            "the observation still belongs to the identity that recorded it")
+    }
+
+    /// A duration that cannot be a prefill time is not evidence. `elapsed: .infinity`
+    /// used to survive `max(0, elapsed)` and then trap in `Int(projected * 1000)`
+    /// on the next decide.
+    func testUnusableObservationElapsedIsNotEvidence() {
+        let controller = RequestBudgetController.shared
+        let identity = makeIdentity()
+        for elapsed in [Double.infinity, -.infinity, .nan, -1, 1e9] {
+            controller.recordObservedAttempt(
+                identity: identity, bucket: "cold", promptDigest: "payload-bad-elapsed",
+                processed: 1_000, total: 2_000, elapsed: elapsed,
+                requestID: "req-bad-elapsed", completed: true)
+            let verdict = decide(identity, tokens: 2_000, digest: "payload-bad-elapsed")
+            XCTAssertEqual(
+                verdict.kind, .insufficientSamples,
+                "elapsed \(elapsed) is not a measured prefill and must not refuse the turn")
+            XCTAssertNil(verdict.priorRequestID)
+        }
+    }
+
+    /// A huge token count saturates the display estimate instead of trapping in
+    /// `Int(estimatedSeconds * 1000)`; the verdict is still a bounded refusal.
+    func testHugeTokenCountSaturatesTheEstimateInsteadOfTrapping() {
+        let identity = makeIdentity()
+        seedSamples(identity, count: 3)
+        let verdict = decide(identity, tokens: Int.max, digest: "payload-int-max")
+        XCTAssertEqual(verdict.kind, .rejectEstimated)
+        XCTAssertEqual(verdict.estimatedPrefillMs, Int.max)
+        XCTAssertGreaterThan(verdict.estimatedPrefillMs, verdict.prefillBudgetMs)
+    }
+
+    func testMillisecondsConversionRoundsAndSaturates() {
+        XCTAssertEqual(RequestBudgetController.milliseconds(seconds: 0), 0)
+        XCTAssertEqual(RequestBudgetController.milliseconds(seconds: -1), 0)
+        XCTAssertEqual(RequestBudgetController.milliseconds(seconds: .nan), 0)
+        XCTAssertEqual(RequestBudgetController.milliseconds(seconds: .infinity), Int.max)
+        XCTAssertEqual(RequestBudgetController.milliseconds(seconds: 1.2345), 1_235)
+        XCTAssertEqual(RequestBudgetController.milliseconds(seconds: 1e30), Int.max)
+    }
+
+    /// The verdict compares the unrounded projection: 45 000.45 ms is over a
+    /// 45 000 ms prefill budget even though the displayed whole-millisecond
+    /// value rounds to the budget itself.
+    func testEstimateJustOverBudgetIsRejectedWithinOneMillisecond() {
+        let identity = makeIdentity()
+        // 2000 tok / 20.0002 s = 99.999 tok/s; 3 samples keep the steady 1.25 margin.
+        seedSamples(identity, count: 3, tokens: 2_000, seconds: 20.0002)
+        // 3600 / 99.999 × 1.25 = 45.00045 s = 45 000.45 ms.
+        let verdict = decide(identity, tokens: 3_600, digest: "payload-sub-ms")
+        XCTAssertEqual(verdict.prefillBudgetMs, 45_000)
+        XCTAssertEqual(verdict.kind, .rejectEstimated, "45 000.45 ms is over budget")
+        XCTAssertEqual(verdict.estimatedPrefillMs, 45_000, "the displayed value is rounded")
+    }
+
+    func testEstimateExactlyAtBudgetAdmits() {
+        let identity = makeIdentity()
+        seedSamples(identity, count: 3, tokens: 2_000, seconds: 20) // 100 tok/s
+        // 3600 / 100 × 1.25 = 45.000 s = exactly 45 000 ms.
+        let verdict = decide(identity, tokens: 3_600, digest: "payload-at-budget")
+        XCTAssertEqual(verdict.prefillBudgetMs, 45_000)
+        XCTAssertEqual(verdict.estimatedPrefillMs, 45_000)
+        XCTAssertEqual(verdict.kind, .admitWithinBudget)
+    }
+
+    /// Equal timestamps used to be ordered by whatever the unstable sort did
+    /// with them. The tie-break is explicit: the slower reading enters the
+    /// window first, so the same evidence set always computes the same rate and
+    /// the rate it computes is the pessimistic one.
+    func testEqualTimestampSamplesKeepTheSlowerReadingsDeterministically() {
+        let controller = RequestBudgetController.shared
+        let identity = makeIdentity()
+        controller.prepare()
+        let at = Date()
+        // 5 slow (100 tok/s) and 5 fast (500 tok/s) samples at the same instant:
+        // the 8-sample window has to drop two of them, and the tie-break says
+        // which.
+        for _ in 0..<5 {
+            controller.recordCalibSampleForTesting(
+                identity: identity, bucket: "cold", tokens: 2_000, seconds: 20, at: at)
+        }
+        for _ in 0..<5 {
+            controller.recordCalibSampleForTesting(
+                identity: identity, bucket: "cold", tokens: 2_000, seconds: 4, at: at)
+        }
+        let first = decide(identity, tokens: 12_000, digest: "payload-tie")
+        XCTAssertEqual(first.samples, 8, "the window keeps 8 of the 10 readings")
+        XCTAssertEqual(
+            first.rateTokPerSecond ?? 0, 100, accuracy: 0.001,
+            "a tied timestamp must not drop the slow readings from the window")
+        XCTAssertEqual(first.kind, .rejectEstimated)
+        for index in 0..<5 {
+            let repeated = decide(identity, tokens: 12_000, digest: "payload-tie-\(index)")
+            XCTAssertEqual(repeated.rateTokPerSecond, first.rateTokPerSecond)
+            XCTAssertEqual(repeated.estimatedPrefillMs, first.estimatedPrefillMs)
+        }
+    }
+
+    /// First decisions racing on the one-time calibration load must all wait for
+    /// the record: the `loaded` flag used to be published before the file was
+    /// read, so a second thread could report `insufficientSamples` for evidence
+    /// that exists on disk.
+    func testConcurrentFirstDecisionsWaitForTheCalibrationLoad() throws {
+        let controller = RequestBudgetController.shared
+        let identity = makeIdentity()
+        let entries = (0..<3).map { index -> String in
+            let at = Date().timeIntervalSince1970 - Double(index)
+            return #"{"tokens":2000,"seconds":8,"at":\#(at),"source":"calibration:test"}"#
+        }.joined(separator: ",")
+        let record = #"{"model":"\#(identity.model)","tokenizer":"\#(identity.tokenizer)","#
+            + #""template":"\#(identity.template)","bucket":"cold","samples":[\#(entries)]}"#
+        let json = #"{"version":1,"records":[\#(record)]}"#
+
+        controller.resetForTesting()
+        let url = RequestBudgetController.calibrationURL
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(json.utf8).write(to: url)
+
+        final class VerdictBox: @unchecked Sendable {
+            private let lock = NSLock()
+            private var values: [RequestBudgetVerdict] = []
+            func append(_ verdict: RequestBudgetVerdict) { lock.withLock { values.append(verdict) } }
+            var snapshot: [RequestBudgetVerdict] { lock.withLock { values } }
+        }
+        let box = VerdictBox()
+        DispatchQueue.concurrentPerform(iterations: 8) { index in
+            let verdict = controller.decide(
+                identity: identity, bucket: "cold",
+                promptDigest: "payload-concurrent-\(index)",
+                tokens: 12_000, budgetMs: 60_000, maxTokens: 4_096)
+            box.append(verdict)
+        }
+        let verdicts = box.snapshot
+        XCTAssertEqual(verdicts.count, 8)
+        for verdict in verdicts {
+            XCTAssertEqual(
+                verdict.kind, .rejectEstimated,
+                "a racing first decision must see the calibration record")
+        }
+    }
+
     // MARK: Digest
 
     func testDigestBindsTheModelAndToleratesAnEmptyTokenRange() {
