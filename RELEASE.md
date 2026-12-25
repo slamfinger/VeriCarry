@@ -12,20 +12,20 @@
 
 本表只记录**已发布**的那一颗产物。主线源码的构建号会继续前进，它与本记录不是同一件事：
 主分支版本号不等于正式发布，发行状态一律以本表为准。构建号在发布之间不连续，是因为中间的
-构建（42–47、49）只在本机用于验证、从未发布。
+构建（42–47、49、57–60）只在本机用于验证、从未发布。
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (56)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-56)（Latest） |
-| tag | `v2.2.8-56` |
-| 文件 | `VeriCarry-v2.2.8-56-3009298a.dmg` |
-| 大小 | 23,695,752 bytes |
-| DMG SHA-256 | `8df16b520df195cd0468b1fe3da9e2f4face385408430cbeeee386ea62206681` |
-| 可执行文件 SHA-256 | `3009298ac0a893301412b59696058aad8e75ec18553c7260ca93ba610408c9ab` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 56` |
+| Release | [VeriCarry v2.2.8 (61)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-61)（Latest） |
+| tag | `v2.2.8-61` |
+| 文件 | `VeriCarry-v2.2.8-61-803eccae.dmg` |
+| 大小 | 23,718,780 bytes |
+| DMG SHA-256 | `674e4ca62c3b2bbc320dc4ba41bd466dcd1effed94eafe4b67a5a7ff942f2949` |
+| 可执行文件 SHA-256 | `803eccaed4a76fbac99ba78dcd88093c33bee5ac986112bf14c6de347be1aa24` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 61` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-56-win-x64.zip`、`VeriCarry-v2.2.8-56-linux-x64.tar.gz`、`vericarry_2.2.8-56_x64-setup.exe`、`vericarry_2.2.8-56_amd64.deb`、`vericarry-2.2.8-56.x86_64.rpm` 与 `VeriCarry-v2.2.8-56-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-56.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-61-win-x64.zip`、`VeriCarry-v2.2.8-61-linux-x64.tar.gz`、`vericarry_2.2.8-61_x64-setup.exe`、`vericarry_2.2.8-61_amd64.deb`、`vericarry-2.2.8-61.x86_64.rpm` 与 `VeriCarry-v2.2.8-61-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-61.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,11 +37,16 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 56 是构建 55 之后的小版本：`MechanicalDigest.commandDigest` 在去空白后的命令不超过
-「头 + 尾」两者之和时直接给出整条命令，不再在 `…` 上下重复同一段；`totalBudget` 成为
-code / markdown / diff / search 的硬顶，超预算回退原文（只在 `lineCap` 被配得比预算宽时
-生效，默认配置行为不变）。规则版本仍为 v4，trace 的 `rule=` 仍读作 `v4`。
-细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里，不在本文复述。
+构建 61 是构建 56 之后发布的累积版本（57–60 是本机候选，从未发布）。三处 HTTP 传输层改动：
+请求头的 64 KiB 上限改为按头文本判、不再把同一次读里的 body 字节算进头（此前会把头文本在
+64 KiB 以内、但定界符跨过上限的合法请求误报 413）；结构化错误体在「有 `error_kind`、无
+`reason_code`」时显式写 JSON `null`；响应头按 key 排序序列化。CI 的 P0/P1 门补进
+`HTTPRequestBoundaryTests` 与 `HTTPChatParamsTests` 两套（86 条），`EXPECTED_CORE_CASES` 461 → 547。
+此外含构建 58 / 59 的复审采纳项：IR 归一化不再在宽数字上 trap、空文本面读作空串、重复
+`custom_tool_call` 改为拒绝；`RequestBudget` 观测与拒绝缓存按结构体作键、非有限耗时不再
+落库、毫秒投影饱和、未取整毫秒判预算；`RuntimeTuning` 拒绝负值 env 覆盖并在 prefill 档
+非法时回退。规则版本仍为 v4，trace 的 `rule=` 仍读作 `v4`。
+细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里（第二十二节），不在本文复述。
 
 ## 本版未包含
 

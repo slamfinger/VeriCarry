@@ -4,14 +4,14 @@
 
 | 项 | 值 |
 | --- | --- |
-| 版本 / 构建号 | 2.2.8 / 56 |
-| 版本性质 | 正式发布（构建 55 之后的小版本：短命令不再头尾重叠、预算硬顶与第五轮审核采纳项） |
+| 版本 / 构建号 | 2.2.8 / 61 |
+| 版本性质 | 正式发布（构建 56 之后发布的累积版本：HTTP 传输层三处修复与第八～十一轮审核采纳项；57–60 是本机候选，未发布） |
 | 分支 / 提交 | `main`；发布时以 tag 指向的提交为准 |
 | 平台 | Apple Silicon macOS 26.4+ |
-| 产物 | `VeriCarry-v2.2.8-56-3009298a.dmg` |
-| 大小 | 23,695,752 bytes |
-| DMG SHA-256 | `8df16b520df195cd0468b1fe3da9e2f4face385408430cbeeee386ea62206681` |
-| 可执行文件 SHA-256 前八位 | `3009298a` |
+| 产物 | `VeriCarry-v2.2.8-61-803eccae.dmg` |
+| 大小 | 23,718,780 bytes |
+| DMG SHA-256 | `674e4ca62c3b2bbc320dc4ba41bd466dcd1effed94eafe4b67a5a7ff942f2949` |
+| 可执行文件 SHA-256 前八位 | `803eccae` |
 | 签名 | ad-hoc，未公证；首次打开需在「系统设置 → 隐私与安全性」放行 |
 
 DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
@@ -22,7 +22,8 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 第十五节写构建 51 相对 50 的变化；第十六节写构建 52 相对 51 的变化；
 第十七节写构建 53 相对 52 的变化；第十八节写构建 54 相对 53 的变化；
 第十九节写构建 55 相对 54 的变化；第二十节写构建 56 相对 55 的变化；
-第二十一节写构建 57 相对 56 的变化。
+第二十一节写构建 57 相对 56 的变化；第二十二节写构建 61 相对 57 的变化
+（构建 58–60 只在本机验证、从未发布，合并写在第二十二节）。
 
 ## 二、一处配置
 
@@ -466,3 +467,74 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
   `/v1/vericarry/search` 200（`status=settled`）；`[READY]` 02:07:57.025。
 - 更完整的读数与边界见
   [`PACK_v2.2.8-build57_20261225.md`](PACK_v2.2.8-build57_20261225.md)。
+
+## 二十二、本构建（61）相对（57）
+
+> 构建 58、59、60 是本机候选，从未单独发布；它们的产品代码改动一并落在本构建里。
+
+### 第八、九轮审核采纳项（构建 58、59）
+
+- 第八轮 gpt-6-luna 复审（main 上 IR 归一化：`IRCanonical` / `IRNorm` / `TurnLifecycle` /
+  `IRAdapters`）采纳 3 条（`27d8777f`）：
+  - Responses / Anthropic 的 `tool_result` 文本面里超过 `Int` 范围的 JSON 数字（如 `1e100`）
+    不再在 `String(Int(number))` 处 trap，原样给出 `1e+100`；
+  - `{"type":"input_text","text":""}` 之类的空文本面读作空串（不再被读成自己的 JSON）；
+  - 同一 `input` 数组里重复的 `custom_tool_call` id 与 `function_call` 一样拒绝
+    （`duplicate custom_tool_call for <id>`）。
+- 第九轮 gpt-6-luna 复审（`RequestBudget` / `RuntimeTuning` / `RequestBudgetTests`）采纳
+  （`3b58a206`、`86528388`、`ec26fb19`）：
+  - 观测与拒绝缓存的键改为结构体（身份字段带 `|` 时不再串槽）；
+  - 非有限 / 荒谬的观测耗时不再落库，极大 token 数给出饱和的拒绝估算（`Int.max`），
+    估算与预算比较用未取整毫秒；等时间戳样本按「慢的先」入窗，p10 不依赖不稳定排序；
+    并发首次判定等校准加载完成；
+  - `RuntimeTuning` 拒绝负值 env 覆盖（负预算 / 负计数回默认、负触发阈值保持关闭、KEEP 负值
+    不生效），`prefillStepTierBounds` / `prefillStepChunks` 畸形时回退默认（64k/96k、2048）；
+  - `RequestBudgetTests` 补进 P0/P1 gate（`ec26fb19`）。
+- 默认配置下判定数学与前一构建一致（`MechanicalDigest.version` 仍为 4，trace `rule=` 仍读作 `v4`）。
+
+### 第十轮审核（构建 60，仅测试）
+
+- 第十轮 gpt-6-luna 复审（答案复用 `HTTPServerAnswerReuse` 与两套 HTTP 测试）：生产代码没有
+  确认到正确性缺陷；采纳 4 条测试缺口（`9088fe28`、`70567494`）：复用计数改按会话、
+  复用开关 `VERICARRY_IS_ANSWER_REUSE=0` 的双线用例、36 000 字符 / 108 000 字节的大答案原样
+  回送、来源失效后仍提交与会话外 `sourceNotValid` 的整事务回滚、空 / 空白答案的
+  `empty_content`。「失效就不该把旧答案发出去」一条被驳回：失效只是状态位翻转，不删行。
+- 构建 60 相对构建 59 无产品代码改动。
+
+### 第十一轮审核采纳项（本构建）
+
+- 第十一轮 gpt-6-luna 复审（main @ `92c3acb3`，HTTP 传输层 `HTTPServerParsing` /
+  `HTTPServerParamExtract` / `HTTPServerConnectionContext` / `HTTPServerSSE` /
+  `HTTPServerResponseHelpers`）采纳 3 条：
+  - `f2b36bcf`：`readRequest` 先找 `CRLFCRLF` 再判头大小（head 文本 ≤ `maxHeaderBytes` = 65536），
+    定界符之后的字节归 `Content-Length` / `maxBodyBytes`。此前是 `append(chunk)` 之后拿整个读
+    缓冲与 64 KiB 比，于是「头文本 65534 字节 + 定界符 4 字节」「头文本正好 65536 字节」
+    「头与较大 body 同一次读进来」三类合法请求都被误报 413。
+  - `1af816fb`：`errorBody` 在 `errorKind` 有值而 `reasonCode` 为 nil 时显式写 JSON `null`
+    （真实调用方是 `ContinuationTerminal.settleWithoutAnchor`）；Darwin 上字节不变，
+    portable Foundation 上不再可能整个响应编不出来。
+  - `e4c1ff71`：`serializeHead` 按 key 排序写出响应头（Dictionary 遍历序按进程 seed，
+    同一响应两次运行字节可能不同）。
+  - 驳回 1 条：Host authority 格式校验 —— `request.authority` 唯一消费者是签名口
+    （`HTTPServerLOCBAuthorization` → `LOCALBHTTPRequestV1.init`，那里
+    `isCanonicalAuthority` 已 fail-closed 校验），未配对路由不读 authority。
+  - 测试 `cc74cfb3`：`HTTPRequestBoundaryTests` 32 → 38 条（head 上界 4 条、错误体 1 条、
+    响应头键序与字节稳定 1 条）；`52239f34`：该套 38 条与 `HTTPChatParamsTests` 48 条补进
+    P0/P1 gate，`EXPECTED_CORE_CASES` 461 → 547。
+- 隔离实跑 86/86（回退三个源文件后 3 条失败）；portable 目标 `VeriCarryHTTPServerTests`
+  41 条（1 skipped）0 失败；push run [`51778735718`](https://github.com/slamfinger/VeriCarry/actions/runs/51778735718)
+  attempt 3 全绿（`GATE|core_verdict|PASS`，547/547）。
+
+### 本包验证
+
+- `hdiutil verify` VALID；`codesign` 读回 adhoc、TeamIdentifier 未设置；Info.plist 为 2.2.8 / 61；
+  包内 24 个文件；可执行文件路径字面量已擦除（`size 75,064,976 -> 75,064,976`）。
+- 安装版真实请求：`/v1/models` 200（26 项）；`/v1/vericarry/env` 200（schema 69）；
+  `/v1/vericarry/is/status` 200（`schema_match=true`、`corrupt_objects=0`、`dangling_references=0`、
+  `object_count=84205`、`preflight.ok=true`）；`/v1/vericarry/search` 200（`status=settled`）；
+  `[READY]` 00:56:14.392。
+- 头大小上限的实机对照（`GET /health` + 填充头，头文本 N 字节后接 `CRLFCRLF`，整包一次发出）：
+  build 60 下 N=65534 → 413（N=65530 → 200）；build 61 下 N=65532 / 65534 / 65536 → 200，
+  N=65537 / 65538 / 65600 → 413。
+- 更完整的读数与边界见
+  [`PACK_v2.2.8-build61_20261226.md`](PACK_v2.2.8-build61_20261226.md)。
