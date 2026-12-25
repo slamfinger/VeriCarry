@@ -9,6 +9,31 @@ import VeriCarryInferenceHost
 nonisolated enum RuntimeTuning {
     static let gibibyte = 1024 * 1024 * 1024
 
+    /// Parses an environment override for a count or budget. `Int("-1")` parses,
+    /// but a negative budget is a typo rather than a setting: nil means "absent
+    /// or invalid" so the caller's default applies instead of the negative
+    /// value reaching eviction / compaction arithmetic.
+    static func parsedNonNegativeEnvInt(_ raw: String?) -> Int? {
+        guard let raw, let value = Int(raw), value >= 0 else { return nil }
+        return value
+    }
+
+    /// Parses an environment override whose documented off switch is `<= 0`
+    /// (a trigger threshold): a negative value clamps to 0 so the trigger stays
+    /// off instead of falling back to a default that would switch it on.
+    static func parsedNonPositiveDisabledEnvInt(_ raw: String?) -> Int? {
+        guard let raw, let value = Int(raw) else { return nil }
+        return max(0, value)
+    }
+
+    private static func envInt(_ name: String, default fallback: Int) -> Int {
+        parsedNonNegativeEnvInt(ProcessInfo.processInfo.environment[name]) ?? fallback
+    }
+
+    private static func envIntDisabledByNonPositive(_ name: String, default fallback: Int) -> Int {
+        parsedNonPositiveDisabledEnvInt(ProcessInfo.processInfo.environment[name]) ?? fallback
+    }
+
     /// Bytes per token, measured from finished turns instead of assumed.
     ///
     /// The byte count covers string leaves only — no JSON punctuation, no chat
@@ -145,6 +170,9 @@ nonisolated enum RuntimeTuning {
     static let liveSessionByteBudgetOverrideBytes: Int? =
         ProcessInfo.processInfo.environment["VERICARRY_LIVE_SESSION_MAX_BYTES"]
             .flatMap(Int.init)
+            // `byteBudget` ignores a non-positive override anyway; drop it at
+            // the parse so "override" means an override that is actually used.
+            .flatMap { $0 > 0 ? $0 : nil }
 
     /// In-memory prefix pool: continuation carrier for a cancelled turn's
     /// engine-provable prefix boundary — the standalone cache from
@@ -160,15 +188,13 @@ nonisolated enum RuntimeTuning {
 
     /// Memory-pool token budget; overflow evicts by LRU, costing time only on the next
     /// cold prefill; it never affects semantic correctness.
-    static let prefixMemoryPoolTokenBudget = Int(
-        ProcessInfo.processInfo.environment["VERICARRY_PREFIX_MEMORY_POOL_MAX_TOKENS"]
-            .flatMap(Int.init) ?? 200_000)
+    static let prefixMemoryPoolTokenBudget =
+        envInt("VERICARRY_PREFIX_MEMORY_POOL_MAX_TOKENS", default: 200_000)
 
     /// Memory-pool byte budget: entries count by snapshot actual `nbytes`, not token
     /// estimates; GDN state-to-KV-row ratio varies with geometry, so estimates lie.
-    static let prefixMemoryPoolByteBudget = Int(
-        ProcessInfo.processInfo.environment["VERICARRY_PREFIX_MEMORY_POOL_MAX_BYTES"]
-            .flatMap(Int.init) ?? 8 * gibibyte)
+    static let prefixMemoryPoolByteBudget =
+        envInt("VERICARRY_PREFIX_MEMORY_POOL_MAX_BYTES", default: 8 * gibibyte)
 
     /// Digest-grounded rolling compaction (research arm).
     /// `VERICARRY_DIGEST_COMPACTION_KEEP=N` (N>0) keeps the latest N covered digests in
@@ -185,6 +211,10 @@ nonisolated enum RuntimeTuning {
     static var digestCompactionKeepRecentOverride: Int? {
         ProcessInfo.processInfo.environment["VERICARRY_DIGEST_COMPACTION_KEEP"]
             .flatMap(Int.init)
+            // N > 0 is the contract, 0 toggles the chain off explicitly; a
+            // negative value is neither and is treated as unset so the
+            // backend declaration applies.
+            .flatMap { $0 >= 0 ? $0 : nil }
     }
 
     /// Final keep resolution: env explicit → backend declaration (sparse/cloud=2,
@@ -197,16 +227,14 @@ nonisolated enum RuntimeTuning {
     /// shortening target. The brief decides whether to look deeper; details live in
     /// digest and raw text. Budget splits evenly across same-topic turn groups.
     static var digestCompactionBudgetChars: Int {
-        Int(ProcessInfo.processInfo.environment["VERICARRY_DIGEST_COMPACTION_BUDGET_CHARS"]
-            .flatMap(Int.init) ?? 4000)
+        envInt("VERICARRY_DIGEST_COMPACTION_BUDGET_CHARS", default: 4000)
     }
 
     /// Turn-count checkpoint. Default 0 disables turn-triggered rebuild; the correct
     /// rebuild point is the moment the agent side compacts context, not an interval
     /// derived from cold-fill rate.
     static var digestCompactionTriggerTurns: Int {
-        Int(ProcessInfo.processInfo.environment["VERICARRY_DIGEST_COMPACTION_TRIGGER_TURNS"]
-            .flatMap(Int.init) ?? 0)
+        envIntDisabledByNonPositive("VERICARRY_DIGEST_COMPACTION_TRIGGER_TURNS", default: 0)
     }
 
     /// Checkpoint in characters of the RENDERED history: question + folded
@@ -214,16 +242,14 @@ nonisolated enum RuntimeTuning {
     /// tail, so the same ~200K fires later than the agent's own context
     /// compaction instead of more often. <=0 disables the trigger.
     static var digestCompactionTriggerChars: Int {
-        Int(ProcessInfo.processInfo.environment["VERICARRY_DIGEST_COMPACTION_TRIGGER_CHARS"]
-            .flatMap(Int.init) ?? 200_000)
+        envIntDisabledByNonPositive("VERICARRY_DIGEST_COMPACTION_TRIGGER_CHARS", default: 200_000)
     }
 
     /// No-anchor baseline (no client-array history matches): the IS index keeps this
     /// many per-turn digest texts and folds the rest into the brief. Independent
     /// of checkpoint interval; it is only the display window for recent turns.
     static var digestCompactionDenseRecent: Int {
-        Int(ProcessInfo.processInfo.environment["VERICARRY_DIGEST_COMPACTION_DENSE_RECENT"]
-            .flatMap(Int.init) ?? 8)
+        envInt("VERICARRY_DIGEST_COMPACTION_DENSE_RECENT", default: 8)
     }
 
     /// Legacy preserves the production bytes; other values are explicit
@@ -242,8 +268,7 @@ nonisolated enum RuntimeTuning {
     /// wall-clock budget, not the prefill budget: generation reserve is deducted by
     /// `RequestBudgetController.prefillBudgetMs`.
     static let requestBudgetMs: Int =
-        ProcessInfo.processInfo.environment["VERICARRY_REQUEST_BUDGET_MS"]
-            .flatMap(Int.init) ?? 60_000
+        envInt("VERICARRY_REQUEST_BUDGET_MS", default: 60_000)
 
     /// Swap-pressure trigger threshold: a machine-wide signal that also counts other
     /// processes, so using it to trigger is conservatively correct. The eviction loop
@@ -254,6 +279,14 @@ nonisolated enum RuntimeTuning {
 
     /// Per-generation KV token limit (official maxKVSize); nil = ctx only.
     static var maxKVSize: Int? = nil
+
+    /// The shallow-tier chunk, used when the configured ladder is empty or its
+    /// entries are not positive sizes.
+    private static let defaultPrefillStepChunk = 2048
+    /// Frozen tier thresholds. A malformed override (fewer than two entries,
+    /// a non-positive threshold, or a non-increasing pair) falls back here
+    /// instead of producing a tier the chunk ladder cannot name.
+    private static let defaultPrefillStepTierBounds = [64_000, 96_000]
 
     /// Prefill step follows the tokens this turn actually prefills, not the
     /// depth of the session. A warm turn under digest substitution prefills only
@@ -266,23 +299,39 @@ nonisolated enum RuntimeTuning {
     /// (54 tok/s) while 1024 holds 173-187 tok/s with flat memory. Thresholds
     /// are frozen (RUNTIME_RELIABILITY_BACKLOG, P3); only the input changed from
     /// context depth to this turn's work.
+    ///
     /// Chunk sizes come from `tuning.prefillStepChunks` (default 2048/1024/512);
-    /// the last entry is the floor for every deeper tier.
-    static func prefillStepSize(prefillTokens: Int) -> Int {
-        let chunks = RuntimeConfig.tuning.prefillStepChunks
-        guard let first = chunks.first else { return 2048 }
-        let tier = prefillStepTier(prefillTokens: prefillTokens)
-        return tier < chunks.count ? chunks[tier] : chunks.last ?? first
+    /// the last entry is the floor for every deeper tier. `bounds` and `chunks`
+    /// are parameters so the malformed-config cases can be tested without
+    /// mutating the shared config store.
+    static func prefillStepSize(
+        prefillTokens: Int,
+        bounds: [Int] = RuntimeConfig.tuning.prefillStepTierBounds,
+        chunks: [Int] = RuntimeConfig.tuning.prefillStepChunks
+    ) -> Int {
+        let tier = prefillStepTier(prefillTokens: prefillTokens, bounds: bounds)
+        let chosen = tier < chunks.count ? chunks[tier] : (chunks.last ?? defaultPrefillStepChunk)
+        // A zero or negative chunk size would reach the engine as "prefill
+        // nothing"; keep the shallow default instead.
+        return chosen > 0 ? chosen : defaultPrefillStepChunk
     }
 
     /// Tier index behind `tuning.prefillStepTierBounds` (default 64k/96k). The
     /// sizing side asks for it to know whether a byte-based estimate could land
-    /// in the wrong tier.
-    static func prefillStepTier(prefillTokens: Int) -> Int {
-        let bounds = RuntimeConfig.tuning.prefillStepTierBounds
-        guard prefillTokens >= bounds.first ?? 64_000 else { return 0 }
-        guard bounds.count > 1, prefillTokens >= bounds[1] else { return 1 }
-        return 2
+    /// in the wrong tier. Only the first two thresholds are read: tier 0 below
+    /// the first, 1 between, 2 at or above the second.
+    static func prefillStepTier(
+        prefillTokens: Int,
+        bounds: [Int] = RuntimeConfig.tuning.prefillStepTierBounds
+    ) -> Int {
+        let configured: [Int]
+        if bounds.count >= 2, bounds[0] > 0, bounds[1] > bounds[0] {
+            configured = [bounds[0], bounds[1]]
+        } else {
+            configured = defaultPrefillStepTierBounds
+        }
+        if prefillTokens < configured[0] { return 0 }
+        return prefillTokens < configured[1] ? 1 : 2
     }
 
     #if DEBUG
