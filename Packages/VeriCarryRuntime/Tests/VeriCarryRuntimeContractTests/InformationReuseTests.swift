@@ -679,6 +679,97 @@ final class InformationReuseTests: XCTestCase {
         XCTAssertEqual(try db.informationReuseEvent(demandID: resolution.demandID), first)
     }
 
+    /// The commit is the linearization point of a served reuse: the source is
+    /// re-read under that write transaction. Invalidation is a status flip,
+    /// not a deletion (R-42 / A7195E7A) — the row still exists and owns its
+    /// state — so the transcript and the reuse event commit together and the
+    /// settled text is served with the risk it carries.
+    func testReusedChatTurnCommitsAfterSourceInvalidation() throws {
+        let resolution = try settleAnsweredTurn()
+        let answer = try XCTUnwrap(try db.answeredDemand(sessionID: "info-a", query: query))
+        _ = try db.invalidateSettlement(answer.answerSettlementID)
+        XCTAssertEqual(try db.settlementValidity(answer.answerSettlementID), "invalid")
+
+        let userID = try db.appendChatMessage(
+            sessionID: "info-a", role: "user", content: query,
+            model: nil, createdAt: Date())
+        let chatTurn = ESISDatabase.ChatTurnCommit(
+            sessionID: "info-a", userMessageID: userID,
+            assistantText: "the exit is north", model: "model-a", createdAt: Date())
+        _ = try db.commitReusedChatTurn(
+            chatTurn, sourceSettlementID: answer.answerSettlementID,
+            sourceStateID: "S-1", demandID: resolution.demandID, query: query)
+
+        let transcript = try db.listChatMessages(sessionID: "info-a")
+        // The settling turn left its own user + assistant rows; the reuse adds
+        // this turn's user row and one assistant row after them.
+        XCTAssertEqual(transcript.count, 4)
+        XCTAssertEqual(transcript.last?.role, "assistant")
+        XCTAssertEqual(transcript.last?.content, "the exit is north")
+        let event = try XCTUnwrap(
+            try db.informationReuseEvent(demandID: resolution.demandID))
+        XCTAssertEqual(event.sourceSettlementID, answer.answerSettlementID)
+        XCTAssertEqual(event.modelCalls, 0)
+    }
+
+    /// A source settlement that is GONE at commit time is different from a
+    /// stale one: the reuse event would name a row that does not exist. The
+    /// whole commit rolls back — the assistant row is not written and the
+    /// user row stays pending — so the wire falls through to generation
+    /// instead of serving text whose source record vanished.
+    func testReusedChatTurnRejectsMissingSourceSettlementAtomically() throws {
+        let resolution = try settleAnsweredTurn()
+        let answer = try XCTUnwrap(try db.answeredDemand(sessionID: "info-a", query: query))
+        let userID = try db.appendChatMessage(
+            sessionID: "info-a", role: "user", content: query,
+            model: nil, createdAt: Date())
+        // DB surgery, not an ES operation: no API path deletes a settlement.
+        try execSQL(
+            "DELETE FROM settlements WHERE settlement_id='\(answer.answerSettlementID)';")
+        XCTAssertNil(try db.settlementReceipt(answer.answerSettlementID))
+        let transcriptBefore = try db.listChatMessages(sessionID: "info-a").count
+
+        let chatTurn = ESISDatabase.ChatTurnCommit(
+            sessionID: "info-a", userMessageID: userID,
+            assistantText: "REUSED-TEXT-MUST-NOT-COMMIT", model: "model-a", createdAt: Date())
+        XCTAssertThrowsError(try db.commitReusedChatTurn(
+            chatTurn, sourceSettlementID: answer.answerSettlementID,
+            sourceStateID: "S-1", demandID: resolution.demandID, query: query)
+        ) { error in
+            XCTAssertEqual(
+                error as? ESISDatabase.InformationReuseError,
+                .sourceNotValid(answer.answerSettlementID))
+        }
+
+        let transcript = try db.listChatMessages(sessionID: "info-a")
+        XCTAssertEqual(transcript.count, transcriptBefore,
+                       "no assistant row survives the rollback")
+        XCTAssertFalse(transcript.contains { $0.content == "REUSED-TEXT-MUST-NOT-COMMIT" })
+        XCTAssertNil(try db.informationReuseEvent(demandID: resolution.demandID))
+    }
+
+    /// A settlement whose content is empty or whitespace-only is not a
+    /// servable answer: the gate reports `empty_content` and the turn
+    /// generates. Both shapes are locked because "non-empty" is decided on
+    /// the trimmed string.
+    func testReusableAnswerRefusesEmptyAndWhitespaceContent() throws {
+        _ = try settleAnsweredTurn()
+        let answer = try XCTUnwrap(try db.answeredDemand(sessionID: "info-a", query: query))
+        for (label, content) in [("empty", ""), ("whitespace", " \n\t ")] {
+            let objectID = try db.writeObject(
+                try JSONSerialization.data(withJSONObject: ["content": content]))
+            try replaceSettlementPayloadObject(
+                settlementID: answer.answerSettlementID, objectID: objectID)
+
+            var misses: [String] = []
+            let reuse = try loop.reusableAnswer(
+                sessionID: "info-a", query: query, identity: identity,
+                onMiss: { misses.append($0) })
+            XCTAssertNil(reuse, label)
+            XCTAssertEqual(misses, ["empty_content"], label)
+        }
+    }
+
     // MARK: - Settlement demand rebind (build21 fix B)
 
     private func execSQL(_ sql: String) throws {
