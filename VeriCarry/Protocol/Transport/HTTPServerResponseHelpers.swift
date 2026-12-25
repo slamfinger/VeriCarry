@@ -212,7 +212,16 @@ extension HTTPServer {
         // supplied, so every legacy error body stays byte-for-byte unchanged.
         if let errorKind {
             error["error_kind"] = errorKind
-            error["reason_code"] = reasonCode as Any
+            // A boxed Optional is not a JSON value on every Foundation the
+            // portable host is built against (the Linux/Windows
+            // JSONSerialization refuses it), and a failed encode makes sendJSON
+            // return silently — the client would get no response at all.
+            // Write the null explicitly; the wire bytes are unchanged.
+            if let reasonCode {
+                error["reason_code"] = reasonCode
+            } else {
+                error["reason_code"] = NSNull()
+            }
         }
         return ["error": error]
     }
