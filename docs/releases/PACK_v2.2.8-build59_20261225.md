@@ -73,7 +73,7 @@ head `f148d90b`，排队中、尚无结果），本记录提交尚未推送。**
   （`14:46:29.195`）。
 - **安装版真实请求**（对 `127.0.0.1:8000`，14:47 前后）：
   - `GET /v1/models` → 200，26 个模型。
-  - `GET /v1/vericarry/env` → 200（`managed_root=/Users/mr.simi/.vericarry`、schema 69）。
+  - `GET /v1/vericarry/env` → 200（`managed_root` 指向本机 `~/.vericarry`、schema 69）。
   - `GET /v1/vericarry/is/status` → 200，`schema_match=true`、`declared_schema_version=69`、
     `corrupt_objects=0`、`dangling_references=0`、`object_count=84092`、`index_entries=107624`、
     `turn_digests=11200`、`settlement_summaries=2908`、`unaddressed_chat_messages=0`、
