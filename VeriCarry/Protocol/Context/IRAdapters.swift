@@ -168,13 +168,19 @@ nonisolated public struct ChatIRAdapter: Sendable {
                 guard let object = part.object, let type = object["type"]?.string else {
                     throw IRAdapterError.malformedMessage("content part is not an object")
                 }
-                guard type == "text" else {
-                    throw IRAdapterError.unsupportedContentPart(type)
+                if type == "text" {
+                    guard let text = object["text"]?.string else {
+                        throw IRAdapterError.missingField("content part text")
+                    }
+                    return .text(text)
                 }
-                guard let text = object["text"]?.string else {
-                    throw IRAdapterError.missingField("content part text")
+                // A part with no consumer here (image_url, input_audio, file, …)
+                // keeps its own slot verbatim: refusing it would 400 a legal
+                // request, dropping it would shift every later element.
+                guard let encoded = Self.canonicalJSON(part) else {
+                    throw IRAdapterError.malformedMessage("content part is not encodable")
                 }
-                return .text(text)
+                return .opaque(encoded)
             }
         case .some:
             throw IRAdapterError.malformedMessage("content is neither string nor array")
@@ -416,26 +422,36 @@ nonisolated public struct ResponsesIRAdapter: Sendable {
         case .some(.string(let text)):
             return [.text(text)]
         case .some(.object(let object)):
-            guard let text = textPart(object) else {
-                throw IRAdapterError.malformedMessage("content part is not text")
+            if let text = textPart(object) { return [.text(text)] }
+            if let type = object["type"]?.string, !Self.isTextType(type) {
+                guard let encoded = ChatIRAdapter.canonicalJSON(.object(object)) else {
+                    throw IRAdapterError.malformedMessage("content part is not encodable")
+                }
+                return [.opaque(encoded)]
             }
-            return [.text(text)]
+            throw IRAdapterError.malformedMessage("content part is not text")
         case .some(.array(let parts)):
             return try parts.map { part in
                 guard let object = part.object else {
                     throw IRAdapterError.malformedMessage("content part is not an object")
                 }
-                guard let text = textPart(object) else {
-                    if let type = object["type"]?.string {
-                        throw IRAdapterError.unsupportedContentPart(type)
+                if let text = textPart(object) { return .text(text) }
+                if let type = object["type"]?.string, !Self.isTextType(type) {
+                    // Image, file, audio, … : kept verbatim in its own slot.
+                    guard let encoded = ChatIRAdapter.canonicalJSON(part) else {
+                        throw IRAdapterError.malformedMessage("content part is not encodable")
                     }
-                    throw IRAdapterError.malformedMessage("content part has no text")
+                    return .opaque(encoded)
                 }
-                return .text(text)
+                throw IRAdapterError.malformedMessage("content part has no text")
             }
         case .some:
             throw IRAdapterError.malformedMessage("content is neither string nor array")
         }
+    }
+
+    private static func isTextType(_ type: String) -> Bool {
+        type == "input_text" || type == "output_text" || type == "text"
     }
 
     /// Text parts in Responses take three type names, and a part with no type is
@@ -591,7 +607,7 @@ nonisolated public struct AnthropicIRAdapter: Sendable {
         var text: [String] = []
         var calls: [IRToolCall] = []
         var results: [(callID: String, text: String)] = []
-        var sawOpaque = false
+        var opaque: [IRContentPart] = []
         for block in blocks {
             guard let part = block.object, let type = part["type"]?.string else {
                 throw IRAdapterError.malformedMessage("content block is not an object")
@@ -619,33 +635,44 @@ nonisolated public struct AnthropicIRAdapter: Sendable {
                 results.append((callID, outputText(part["content"])))
             default:
                 // Images, thinking and provider-specific blocks have no message
-                // layer here; the slot is kept only if nothing else fills it.
-                sawOpaque = true
+                // layer here: each keeps its place in the content as a verbatim
+                // opaque part instead of being dropped with its text.
+                guard let encoded = ChatIRAdapter.canonicalJSON(block) else {
+                    throw IRAdapterError.malformedMessage("content block is not encodable")
+                }
+                opaque.append(.opaque(encoded))
             }
         }
 
         var adapted: [IRMessage] = []
         let joined = text.joined()
         if isAssistant {
-            if !calls.isEmpty || !joined.isEmpty {
+            if !calls.isEmpty || !joined.isEmpty || !opaque.isEmpty {
                 adapted.append(IRMessage(
                     role: .assistant,
-                    content: joined.isEmpty ? nil : [.text(joined)],
+                    content: Self.parts(joined: joined, opaque: opaque),
                     toolCalls: calls.isEmpty ? nil : calls))
             }
         } else {
-            if !joined.isEmpty {
-                adapted.append(IRMessage(role: .user, content: [.text(joined)]))
+            if let content = Self.parts(joined: joined, opaque: opaque) {
+                adapted.append(IRMessage(role: .user, content: content))
             }
             for result in results {
                 adapted.append(IRMessage(
                     role: .tool, content: [.text(result.text)], toolCallID: result.callID))
             }
         }
-        if adapted.isEmpty, sawOpaque {
-            adapted.append(IRMessage(role: .opaque, content: nil, name: "anthropic_block"))
-        }
         return adapted
+    }
+
+    /// Message content from the text blocks and the verbatim opaque blocks: the
+    /// text first (one part), then each opaque part in its own order. nil when
+    /// there is neither (an assistant message that only calls tools).
+    private static func parts(joined: String, opaque: [IRContentPart]) -> [IRContentPart]? {
+        var content: [IRContentPart] = []
+        if !joined.isEmpty { content.append(.text(joined)) }
+        content.append(contentsOf: opaque)
+        return content.isEmpty ? nil : content
     }
 
     /// `system` is a string or a list of text blocks.

@@ -59,13 +59,49 @@ final class TurnDigestRenderingTests: XCTestCase {
                 ]),
             ]))
 
+        // A part array with an image: the text part takes the digest, the image
+        // part stays where it was.
         let image: JSONValue = .object([
             "role": .string("user"),
             "content": .array([
-                .object(["type": .string("image_url"), "text": .string("x")]),
+                .object(["type": .string("text"), "text": .string("look")]),
+                .object(["type": .string("image_url"), "image_url": .object(["url": .string("data:AA")])]),
             ]),
         ])
-        XCTAssertNil(TurnDigestRendering.substitutingElementText(image, with: "[digest]"))
+        let replacedImage = TurnDigestRendering.substitutingElementText(image, with: "[digest]")
+        let imageParts = replacedImage?.object?["content"]?.array
+        XCTAssertEqual(imageParts?.count, 2)
+        XCTAssertEqual(imageParts?[0].object?["text"]?.string, "[digest]")
+        XCTAssertEqual(imageParts?[1].object?["type"]?.string, "image_url")
+        // A media-only array gets the digest in front; a bare number is refused.
+        let mediaOnly: JSONValue = .object([
+            "role": .string("user"),
+            "content": .array([
+                .object(["type": .string("image_url"), "image_url": .object(["url": .string("data:AA")])]),
+            ]),
+        ])
+        XCTAssertEqual(
+            TurnDigestRendering.substitutingElementText(mediaOnly, with: "[d]")?
+                .object?["content"]?.array?.first?.object?["text"]?.string, "[d]")
+        XCTAssertNil(TurnDigestRendering.substitutingElementText(
+            .object(["role": .string("user"), "content": .number(1)]), with: "[digest]"))
+    }
+
+    /// Prefixing keeps a part array a part array: one leading text part, the
+    /// client's own parts behind it, and messageText identical to the string form.
+    func testPrefixingContentKeepsPartsAndSameMessageText() {
+        let stringContent = TurnDigestRendering.prefixingContent(.string("body"), with: "block")
+        XCTAssertEqual(stringContent, .string("block\n\nbody"))
+
+        let array: JSONValue = .array([
+            .object(["type": .string("text"), "text": .string("body")]),
+            .object(["type": .string("image_url"), "image_url": .object(["url": .string("data:AA")])]),
+        ])
+        let prefixed = TurnDigestRendering.prefixingContent(array, with: "block")
+        XCTAssertEqual(prefixed.array?.count, 3)
+        XCTAssertEqual(prefixed.array?.first?.object?["text"]?.string, "block\n\n")
+        XCTAssertEqual(prefixed.messageText, stringContent.messageText)
+        XCTAssertEqual(prefixed.questionText, stringContent.questionText)
     }
 
     func testSubstitutingToolCallArgumentsShrinksOnlyArguments() {

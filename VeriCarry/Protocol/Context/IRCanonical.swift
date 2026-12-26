@@ -21,6 +21,12 @@ nonisolated public enum IRRole: String, Codable, Sendable, Equatable, CaseIterab
 
 nonisolated public enum IRContentPart: Codable, Sendable, Equatable {
     case text(String)
+    /// A part this layer does not model (image, audio, file, thinking, …), kept
+    /// verbatim as canonical JSON text (sortedKeys, compact). It holds its own
+    /// position so an index-anchored rewrite never shifts, the renderers put
+    /// the original object back, and text-only consumers (messageText, digests)
+    /// read the text parts and leave it alone.
+    case opaque(String)
 }
 
 nonisolated public struct IRToolCall: Codable, Equatable, Sendable {

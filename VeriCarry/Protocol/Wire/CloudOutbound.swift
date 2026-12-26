@@ -511,6 +511,10 @@ extension CloudOutbound {
             var text = ""
             var calls = 0
             var results: [Int] = []
+            // Blocks the adapter does not model (image, document, thinking, …)
+            // keep the message itself rendered — as one message whose content
+            // holds them verbatim — so the slot mirrors the adapter there too.
+            var hasOpaque = false
             for (b, rawBlock) in blocks.enumerated() {
                 guard let block = rawBlock as? [String: Any],
                       let type = block["type"] as? String
@@ -526,13 +530,13 @@ extension CloudOutbound {
                     guard block["tool_use_id"] is String else { return [] }
                     results.append(b)
                 default:
-                    continue
+                    hasOpaque = true
                 }
             }
             if isAssistant {
-                if calls > 0 || !text.isEmpty { slots.append(.message(j)) }
+                if calls > 0 || !text.isEmpty || hasOpaque { slots.append(.message(j)) }
             } else {
-                if !text.isEmpty { slots.append(.message(j)) }
+                if !text.isEmpty || hasOpaque { slots.append(.message(j)) }
                 for b in results { slots.append(.block(message: j, block: b)) }
             }
         }
@@ -758,27 +762,36 @@ extension CloudOutbound {
                 out.append(contentsOf: parts)
                 return .array(out)
             }
-            guard parts.allSatisfy(isTextPart) else {
+            // Replacement: the first text part takes the new text, extra text
+            // parts fold into it, and every non-text part (image, document, …)
+            // stays where it was — the same collapse `substitutingElementContent`
+            // applies on the render side.
+            var out: [JSONValue] = []
+            var wrote = false
+            for part in parts {
+                guard var item = part.object else { return nil }
+                if isTextPart(part) {
+                    if !wrote {
+                        item["text"] = .string(newText)
+                        out.append(.object(item))
+                        wrote = true
+                    }
+                } else {
+                    out.append(part)
+                }
+            }
+            if !wrote {
                 // The chat form had no text to replace (a media-only element)
                 // and the render still wrote something — only a prefix can be
                 // meant there, so it lands as one new text part in front.
                 guard baseText.isEmpty, !newText.isEmpty else { return nil }
-                var out: [JSONValue] = [
+                out.insert(
                     .object([
                         "type": .string(textPartType(in: parts, fallback: fallbackType)),
                         "text": .string(newText),
-                    ])
-                ]
-                out.append(contentsOf: parts)
-                return .array(out)
+                    ]), at: 0)
             }
-            guard var first = parts.first?.object else {
-                return .array([.object([
-                    "type": .string(fallbackType), "text": .string(newText),
-                ])])
-            }
-            first["text"] = .string(newText)
-            return .array([.object(first)])
+            return .array(out)
         case .number, .bool:
             return nil
         }

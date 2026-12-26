@@ -97,8 +97,11 @@ extension HTTPServer {
         }
         let body = content.messageText
         guard !body.contains(marker) else { return messages }
-        first["content"] = .string(
-            marker + " note_id: " + noteID + "\n" + claim + "\n\n" + body)
+        // Contract first, the client's own text behind it. A part array keeps its
+        // parts (image, file, …) after the leading contract text part; messageText
+        // is byte-for-byte the string form this used to write.
+        first["content"] = TurnDigestRendering.prefixingContent(
+            content, with: marker + " note_id: " + noteID + "\n" + claim)
         // The anchor is a position, and the log must say what sits there: a
         // system/developer block (the client sent `instructions`), or one of the
         // client's own user blocks — and if it is a user block, whether the
@@ -1113,9 +1116,12 @@ extension HTTPServer {
             guard !text.isEmpty, var object = augmented[index].object,
                 let content = object["content"]
             else { return }
-            // Write back canonical .string: both sides of the injection point must
-            // agree on one form (IS frozen key / engine prefix); multipart converges.
-            object["content"] = .string(text + "\n\n" + content.messageText)
+            // The block goes in front of the message's own text in whatever form
+            // the content already has: a string stays a string, a part array gets
+            // one leading text part and keeps its other parts. Both sides of the
+            // injection point read `messageText`, which is the same bytes either
+            // way (IS frozen key / engine prefix).
+            object["content"] = TurnDigestRendering.prefixingContent(content, with: text)
             augmented[index] = .object(object)
         }
         if contextFreezingEnabled {

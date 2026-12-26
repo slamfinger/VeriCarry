@@ -1054,7 +1054,6 @@ final class HTTPChatParamsTests: XCTestCase {
     func testResponsesNonTextPartsAndUnknownItemsAreRejected() {
         let server = makeServer()
         let unsupportedContent: [Any] = [
-            [["type": "input_image", "image_url": "data:image/png;base64,AA"]],
             [["type": "input_text"]],
             [["type": "input_text", "text": 42]],
             [["type": 42, "text": "hello"]],
@@ -1071,6 +1070,22 @@ final class HTTPChatParamsTests: XCTestCase {
         XCTAssertNil(server.parseResponsesParams([
             "input": [["type": "reasoning", "summary": []]],
         ]))
+    }
+
+    /// A legal attachment (input_image) is no longer a 400: the message parses
+    /// and its rendered chat form keeps the image part beside the text.
+    func testResponsesAcceptsInputImageParts() throws {
+        let server = makeServer()
+        let parsed = try XCTUnwrap(server.parseResponsesParams([
+            "input": [["type": "message", "role": "user", "content": [
+                ["type": "input_text", "text": "看图"],
+                ["type": "input_image", "image_url": "data:image/png;base64,AA"],
+            ]]],
+        ]))
+        let content = parsed.currentInputMessages.first?.object?["content"]
+        XCTAssertEqual(content?.messageText, "看图")
+        XCTAssertEqual(content?.array?.count, 2)
+        XCTAssertEqual(content?.array?[1].object?["type"]?.string, "input_image")
     }
 
     /// End to end: off-list fields (including the Responses `text` codex sends every turn) reach
@@ -1092,7 +1107,7 @@ final class HTTPChatParamsTests: XCTestCase {
             [
                 "input": [[
                     "type": "message", "role": "user",
-                    "content": [["type": "input_image", "image_url": "data:image/png;base64,AA"]],
+                    "content": [["type": "input_text"]],
                 ]],
             ],
             [

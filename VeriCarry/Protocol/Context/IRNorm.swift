@@ -112,6 +112,8 @@ extension IRConversation {
                     switch part {
                     case .text(let text):
                         return .object(["type": .string("text"), "text": .string(text)])
+                    case .opaque(let json):
+                        return Self.decodedPart(json)
                     }
                 })
             } else {
@@ -143,10 +145,12 @@ extension IRConversation {
         messages.compactMap { message in
             guard message.role != .opaque else { return nil }
             var object: [String: JSONValue] = ["role": .string(message.role.rawValue)]
+            // Content is what the message carries: a tool-only assistant turn has
+            // no text surface and has always been sent as an empty string, while a
+            // message that carries a verbatim opaque part (image, document, …)
+            // renders as a content-part array and keeps its text too.
+            object["content"] = Self.renderedContent(message.content)
             if let calls = message.toolCalls, !calls.isEmpty {
-                // An assistant turn that only calls tools has no text surface; the
-                // wire has always sent an empty string rather than null.
-                object["content"] = .string("")
                 object["tool_calls"] = .array(calls.map { call in
                     .object([
                         "id": .string(call.callID),
@@ -157,13 +161,40 @@ extension IRConversation {
                         ]),
                     ])
                 })
-            } else {
-                object["content"] = .string(Self.joinedText(message.content))
             }
             if let callID = message.toolCallID { object["tool_call_id"] = .string(callID) }
             if let name = message.name { object["name"] = .string(name) }
             return .object(object)
         }
+    }
+
+    /// Responses-wire content: a plain string for text-only messages (the shape
+    /// the engine and the stored envelope expect), a part array as soon as an
+    /// opaque part is present so the part is re-emitted where it was.
+    private static func renderedContent(_ parts: [IRContentPart]?) -> JSONValue {
+        guard let parts else { return .string("") }
+        guard parts.contains(where: { part in
+            if case .opaque = part { return true }
+            return false
+        }) else {
+            return .string(joinedText(parts))
+        }
+        return .array(parts.map { part in
+            switch part {
+            case .text(let text):
+                return .object(["type": .string("text"), "text": .string(text)])
+            case .opaque(let json):
+                return decodedPart(json)
+            }
+        })
+    }
+
+    /// The opaque part's canonical JSON text back as a JSON value; a text part
+    /// with that text if the stored text cannot be decoded (never a nil that
+    /// would shift the array).
+    private static func decodedPart(_ json: String) -> JSONValue {
+        (try? JSONDecoder().decode(JSONValue.self, from: Data(json.utf8)))
+            ?? .object(["type": .string("text"), "text": .string(json)])
     }
 
     private static func joinedText(_ parts: [IRContentPart]?) -> String {

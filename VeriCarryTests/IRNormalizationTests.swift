@@ -83,17 +83,27 @@ final class IRNormalizationTests: XCTestCase {
         XCTAssertNotNil(conversation.tools[0].parametersJSON)
     }
 
-    /// Attachments (image part) are outside the minimal set: not silently dropped, and not a
-    /// verdict change — only "this request has no IR semantics"; the caller falls back to wire.
-    func testAttachmentPartYieldsNoIRInsteadOfSilentDrop() throws {
+    /// Attachments (image part) are outside the minimal set but not a parse
+    /// failure: the part keeps its slot as opaque content beside the text, so the
+    /// request still has IR semantics and the attachment is never dropped.
+    func testAttachmentPartBecomesOpaqueContentInsteadOfNoIR() throws {
         let messages = try Self.decode(
             """
             [{"role": "user", "content": [
               {"type": "text", "text": "看图"},
               {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA"}}]}]
             """, as: [JSONValue].self)
-        XCTAssertNil(IRNormalization.chat(messages: messages, tools: nil))
-        XCTAssertNil(IRNormalization.responses(chatFormMessages: messages, tools: nil))
+        let chat = try XCTUnwrap(IRNormalization.chat(messages: messages, tools: nil))
+        XCTAssertEqual(chat.conversation.messages[0].content?.first, .text("看图"))
+        XCTAssertEqual(chat.conversation.messages[0].content?.count, 2)
+        let responses = try XCTUnwrap(
+            IRNormalization.responses(chatFormMessages: messages, tools: nil))
+        XCTAssertEqual(responses.conversation.messages[0].content?.count, 2)
+        // Render keeps the attachment and normalising again is byte-identical.
+        let rendered = chat.conversation.renderChatMessages()
+        let again = try XCTUnwrap(IRNormalization.chat(messages: rendered, tools: nil))
+        XCTAssertEqual(try again.conversation.canonicalBytes(),
+                       try chat.conversation.canonicalBytes())
     }
 
     // MARK: - ② normalisation idempotence

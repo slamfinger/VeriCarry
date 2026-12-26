@@ -28,33 +28,96 @@ enum TurnDigestRendering {
             ? "append" : "diverged")
     }
 
-    /// Text-only: `string` is replaced directly; pure-text parts merge into one.
-    /// Counts, role, tool_calls, positions fixed; rendering stable; non-text parts stay
+    /// Content after placing `prefix` in front of the element's own text.
+    ///
+    /// Every reader downstream (engine prompt, digest keys, render-shape hashes)
+    /// reads `messageText`, which joins text parts and skips the rest, so the
+    /// two shapes say exactly the same thing:
+    /// `.string(prefix + "\n\n" + body)` and a part array led by one text part
+    /// `prefix + "\n\n"`. The array keeps the client's own parts — an image part
+    /// stays where it was — and the string stays a string.
+    static func prefixingContent(_ content: JSONValue, with prefix: String) -> JSONValue {
+        guard case .array(let parts) = content else {
+            return .string(prefix + "\n\n" + content.messageText)
+        }
+        var out: [JSONValue] = [
+            .object([
+                "type": .string(textPartType(in: parts)),
+                "text": .string(prefix + "\n\n"),
+            ])
+        ]
+        out.append(contentsOf: parts)
+        return .array(out)
+    }
+
+    /// The text-part type an array's own text parts use ("text", "input_text",
+    /// "output_text"); "text" when the array has none.
+    static func textPartType(in parts: [JSONValue]) -> String {
+        for part in parts {
+            guard let type = part.object?["type"]?.string else { continue }
+            if type == "text" || type == "input_text" || type == "output_text" {
+                return type
+            }
+        }
+        return "text"
+    }
+
+    /// Content with its text replaced by `digest`: a string stays a string; a
+    /// part array rewrites its first text part in place, drops the extra text
+    /// parts and keeps every non-text part (image, document, …) where it is.
+    /// A part array with no text part gets the digest as a leading text part.
+    /// Nil when the content is neither a string nor an object-part array.
+    static func substitutingElementContent(
+        _ content: JSONValue, with digest: String
+    ) -> JSONValue? {
+        switch content {
+        case .string:
+            return .string(digest)
+        case .array(let parts):
+            var out: [JSONValue] = []
+            var wrote = false
+            for part in parts {
+                guard let item = part.object else { return nil }
+                let type = item["type"]?.string
+                let isText = type == nil
+                    ? item["text"]?.string != nil
+                    : type == "text"
+                if isText {
+                    guard item["text"]?.string != nil else { return nil }
+                    if !wrote {
+                        var first = item
+                        first["text"] = .string(digest)
+                        out.append(.object(first))
+                        wrote = true
+                    }
+                } else {
+                    out.append(part)
+                }
+            }
+            if !wrote {
+                out.insert(
+                    .object(["type": .string("text"), "text": .string(digest)]), at: 0)
+            }
+            return .array(out)
+        default:
+            return nil
+        }
+    }
+
+    /// Element-level substitution: string content is replaced directly, a part
+    /// array merges its text parts into one digest text part.
+    /// Counts, role, tool_calls, positions fixed; non-text parts stay.
     static func substitutingElementText(
         _ message: JSONValue, with digest: String
     ) -> JSONValue? {
         guard var object = message.object, let content = object["content"] else {
             return nil
         }
-        switch content {
-        case .string:
-            object["content"] = .string(digest)
-            return .object(object)
-        case .array(let parts):
-            var head: [String: JSONValue]?
-            for part in parts {
-                guard let item = part.object else { return nil }
-                if let type = item["type"]?.string, type != "text" { return nil }
-                guard item["text"]?.string != nil else { return nil }
-                if head == nil { head = item }
-            }
-            guard var first = head else { return nil }
-            first["text"] = .string(digest)
-            object["content"] = .array([.object(first)])
-            return .object(object)
-        default:
+        guard let replaced = substitutingElementContent(content, with: digest) else {
             return nil
         }
+        object["content"] = replaced
+        return .object(object)
     }
 
     /// Element-key replacement: one mechanical summary per assistant/tool element,

@@ -81,8 +81,10 @@ final class ConsumptionContractAttachTests: XCTestCase {
     }
 
     /// The MCP/hook path renders multipart content; the chat path sends a plain
-    /// string. Both must converge on the canonical string form.
-    func testContractConvergesMultipartContentToString() {
+    /// string. Both say the same thing on `messageText` (the engine and digest
+    /// view), and a multipart content keeps its parts: the contract is one text
+    /// part in front, not a flattening of the array.
+    func testContractPrefixesMultipartContentAndKeepsItsParts() {
         let original: [JSONValue] = [
             .object([
                 "role": .string("system"),
@@ -96,6 +98,36 @@ final class ConsumptionContractAttachTests: XCTestCase {
             original, claim: claim, noteID: "note-1")
         XCTAssertTrue(text(rendered[0]).hasPrefix("[VeriCarry IS 消费协议] note_id: "))
         XCTAssertTrue(text(rendered[0]).hasSuffix("\n\nab"))
+        let parts = rendered[0].object?["content"]?.array
+        XCTAssertEqual(parts?.count, 3, "contract part in front, client parts behind")
+        XCTAssertEqual(parts?[1].object?["text"]?.string, "a")
+        XCTAssertEqual(parts?[2].object?["text"]?.string, "b")
+        // Same text as the string form would produce.
+        let asString = HTTPServer.consumingContractMessages(
+            [.object(["role": .string("system"), "content": .string("ab")])],
+            claim: claim, noteID: "note-1")
+        XCTAssertEqual(text(rendered[0]), text(asString[0]))
+    }
+
+    /// An image part beside the text survives the contract attach.
+    func testContractKeepsAnImagePart() {
+        let original: [JSONValue] = [
+            .object([
+                "role": .string("user"),
+                "content": .array([
+                    .object(["type": .string("text"), "text": .string("看图")]),
+                    .object(["type": .string("image_url"), "image_url": .object([
+                        "url": .string("data:image/png;base64,AA"),
+                    ])]),
+                ]),
+            ])
+        ]
+        let rendered = HTTPServer.consumingContractMessages(
+            original, claim: claim, noteID: "note-1")
+        let parts = rendered[0].object?["content"]?.array
+        XCTAssertEqual(parts?.count, 3)
+        XCTAssertEqual(parts?[2].object?["type"]?.string, "image_url")
+        XCTAssertTrue(text(rendered[0]).hasSuffix("\n\n看图"))
     }
 
     // MARK: - Cloud relay slot filler

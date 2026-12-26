@@ -122,8 +122,12 @@ extension HTTPServer {
             var out = messages
             if !indexText.isEmpty, var need = out[needIndex].object,
                need["role"]?.string == "user" {
-                let body = need["content"]?.string ?? ""
-                need["content"] = .string(indexText + "\n\n" + body)
+                // The question's own text is `messageText`: a multipart content
+                // (text + image) is not a string, and reading it as one read ""
+                // and replaced the whole question with the index.
+                let content = need["content"] ?? .string("")
+                need["content"] = TurnDigestRendering.prefixingContent(
+                    content, with: indexText)
                 out[needIndex] = .object(need)
             }
             for index in 0..<needIndex {
@@ -1033,8 +1037,10 @@ extension HTTPServer {
     /// Rewrite element TEXT in place. Nothing is inserted, deleted, reordered or
     /// re-roled — `out.count == messages.count` and every role/tool_call id is
     /// the client's own — which is what lets the next request anchor on the same
-    /// prefix. Fail-open: an element whose content is not a string (a multimodal
-    /// block array) keeps its bytes rather than having its shape replaced.
+    /// prefix. A part array (multimodal content) is rewritten too: its text
+    /// part takes the replacement and every non-text part stays in place.
+    /// Fail-open: an element whose content is neither (a number, a bare object)
+    /// keeps its bytes rather than having its shape replaced.
     private func renderedInPlace(
         sessionID: String,
         prefixEnd: Int,
@@ -1046,8 +1052,14 @@ extension HTTPServer {
         var out = messages
         for (index, text) in applied where index >= 0 && index < out.count {
             guard var object = out[index].object else { continue }
-            guard object["content"] == nil || object["content"]?.string != nil else { continue }
-            object["content"] = .string(text)
+            guard let content = object["content"] else {
+                object["content"] = .string(text)
+                out[index] = .object(object)
+                continue
+            }
+            guard let replaced = TurnDigestRendering.substitutingElementContent(
+                content, with: text) else { continue }
+            object["content"] = replaced
             out[index] = .object(object)
         }
         RuntimeTraceLogger.shared.trace(TurnDigestRendering.digestSpanTraceLine(

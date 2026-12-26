@@ -161,14 +161,99 @@ final class IRTests: XCTestCase {
         }
         XCTAssertThrowsError(try adapter.adapt(messages: [.object([
             "role": .string("user"),
-            "content": .array([.object(["type": .string("image_url"), "url": .string("https://x")])]),
+            "content": .array([.object(["type": .string("text"), "text": .number(42)])]),
         ])])) { error in
-            XCTAssertEqual(error as? IRAdapterError, .unsupportedContentPart("image_url"))
+            XCTAssertEqual(error as? IRAdapterError, .missingField("content part text"))
         }
         XCTAssertThrowsError(try adapter.adapt(
             messages: [.object(["role": .string("tool"), "content": .string("r")])])) { error in
             XCTAssertEqual(error as? IRAdapterError, .missingField("tool_call_id"))
         }
+    }
+
+    /// An image part is legal input, not a rejection: it keeps its own slot as a
+    /// verbatim opaque part, the text beside it stays text, and rendering puts the
+    /// original object back so normalize → render → normalize is the same bytes.
+    func testImagePartKeepsItsSlotAsOpaqueAndRoundTrips() throws {
+        let messages = try XCTUnwrap(try Self.decode(
+            """
+            [{"role": "user", "content": [
+              {"type": "text", "text": "看图"},
+              {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA"}}]}]
+            """).array ?? [])
+        let conversation = try ChatIRAdapter().adapt(messages: messages)
+        XCTAssertEqual(conversation.messages.count, 1)
+        XCTAssertEqual(conversation.messages[0].content?.count, 2)
+        XCTAssertEqual(conversation.messages[0].content?.first, .text("看图"))
+        let rendered = conversation.renderChatMessages()
+        XCTAssertEqual(rendered[0].object?["content"]?.array?.count, 2)
+        XCTAssertEqual(
+            rendered[0].object?["content"]?.array?[1].object?["type"]?.string, "image_url")
+        XCTAssertEqual(
+            rendered[0].object?["content"]?.messageText, "看图",
+            "the image part carries no engine text")
+        let again = try ChatIRAdapter().adapt(messages: rendered)
+        XCTAssertEqual(try again.canonicalBytes(), try conversation.canonicalBytes())
+        // IRNormalization no longer fails the whole request over an attachment.
+        XCTAssertNotNil(IRNormalization.chat(messages: messages, tools: nil))
+    }
+
+    /// Responses: input_image inside a message content array is kept verbatim on
+    /// the rendered chat-form array; text-only messages still render a string.
+    func testResponsesImagePartSurvivesRendering() throws {
+        let input = try Self.decode(
+            """
+            [{"type": "message", "role": "user", "content": [
+               {"type": "input_text", "text": "看图"},
+               {"type": "input_image", "image_url": "data:image/png;base64,AA"}]},
+             {"type": "message", "role": "user", "content": [
+               {"type": "input_text", "text": "纯文本"}]}]
+            """)
+        let conversation = try ResponsesIRAdapter().adapt(input: input)
+        let rendered = conversation.renderResponsesMessages()
+        XCTAssertEqual(rendered.count, 2)
+        XCTAssertEqual(rendered[0].object?["content"]?.array?.count, 2)
+        XCTAssertEqual(
+            rendered[0].object?["content"]?.array?[1].object?["type"]?.string, "input_image")
+        XCTAssertEqual(rendered[0].object?["content"]?.messageText, "看图")
+        XCTAssertEqual(rendered[1].object?["content"]?.string, "纯文本")
+        // A message that carries both text and tool calls keeps its content.
+        let both = try XCTUnwrap(try Self.decode(
+            """
+            [{"type": "message", "role": "assistant", "content": [
+               {"type": "output_text", "text": "看图结果"}],
+              "tool_calls": [{"id": "call_1", "type": "function",
+                "function": {"name": "lookup", "arguments": "{}"}}]}]
+            """))
+        let withCalls = try ResponsesIRAdapter().adapt(input: both).renderResponsesMessages()
+        XCTAssertEqual(withCalls[0].object?["content"]?.string, "看图结果")
+        XCTAssertEqual(withCalls[0].object?["tool_calls"]?.array?.count, 1)
+    }
+
+    /// Anthropic: an image block next to text is kept as an opaque part rather
+    /// than only flagging the message; a message of image blocks only keeps its slot.
+    func testAnthropicImageBlocksSurvive() throws {
+        let messages = try XCTUnwrap(try Self.decode(
+            """
+            [{"role": "user", "content": [
+               {"type": "text", "text": "看图"},
+               {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AA"}}]}]
+            """).array)
+        let conversation = try AnthropicIRAdapter().adapt(system: nil, messages: messages)
+        XCTAssertEqual(conversation.messages.count, 1)
+        XCTAssertEqual(conversation.messages[0].content?.count, 2)
+        let rendered = conversation.renderResponsesMessages()
+        XCTAssertEqual(
+            rendered[0].object?["content"]?.array?[1].object?["type"]?.string, "image")
+        let imagesOnly = try XCTUnwrap(try Self.decode(
+            """
+            [{"role": "user", "content": [
+               {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AA"}}]}]
+            """).array)
+        let only = try AnthropicIRAdapter().adapt(system: nil, messages: imagesOnly)
+        XCTAssertEqual(only.messages.count, 1)
+        XCTAssertEqual(only.messages[0].role, .user)
+        XCTAssertEqual(only.renderResponsesMessages().count, 1)
     }
 
     func testResponsesAdapterKeepsUnknownItemsAsOpaqueSlots() throws {
@@ -709,8 +794,9 @@ final class IRTests: XCTestCase {
         XCTAssertEqual(conversation.tools.first?.parametersJSON, "{\"type\":\"object\"}")
     }
 
-    /// An image-only message has no text surface; it keeps its slot as opaque
-    /// rather than shifting every later element index.
+    /// An image-only message has no text surface; it keeps its slot — now as a
+    /// user message whose content is the verbatim opaque image part — rather
+    /// than shifting every later element index.
     func testAnthropicAdapterKeepsImageOnlyMessageAsOpaque() throws {
         let conversation = try AnthropicIRAdapter().adapt(
             system: nil,
@@ -723,6 +809,10 @@ final class IRTests: XCTestCase {
                     ]),
                 ]),
             ])])
-        XCTAssertEqual(conversation.messages.map(\.role), [.opaque])
+        XCTAssertEqual(conversation.messages.map(\.role), [.user])
+        XCTAssertEqual(conversation.messages[0].content?.count, 1)
+        XCTAssertEqual(
+            conversation.renderResponsesMessages().first?.object?["content"]?
+                .array?.first?.object?["type"]?.string, "image")
     }
 }

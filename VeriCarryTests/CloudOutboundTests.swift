@@ -401,6 +401,54 @@ final class CloudOutboundTests: XCTestCase {
         XCTAssertNil(out.applying(out.messages))
     }
 
+    /// An image block keeps its message rendered, so the slot mirrors the
+    /// adapter (message 0) and the prefix write-back inserts one text block in
+    /// front of the client's own blocks without touching the image.
+    func testAnthropicImageMessageAlignsAndKeepsItsImageBlock() throws {
+        let json: [String: Any] = [
+            "model": "cloud:route",
+            "messages": [[
+                "role": "user",
+                "content": [
+                    ["type": "text", "text": "look"],
+                    ["type": "image", "source": [
+                        "type": "base64", "media_type": "image/png", "data": "AA",
+                    ]],
+                ],
+            ]],
+        ]
+        XCTAssertEqual(
+            CloudOutbound.anthropicSlots(system: nil, messages: json["messages"]),
+            [.message(0)])
+        let imageBlock: JSONValue = .object([
+            "type": .string("image"),
+            "source": .object([
+                "type": .string("base64"), "media_type": .string("image/png"),
+                "data": .string("AA"),
+            ]),
+        ])
+        let content: JSONValue = .array([
+            .object(["type": .string("text"), "text": .string("look")]),
+            imageBlock,
+        ])
+        let base: [JSONValue] = [.object([
+            "role": .string("user"), "content": content,
+        ])]
+        let rendered: [JSONValue] = [.object([
+            "role": .string("user"),
+            "content": TurnDigestRendering.prefixingContent(content, with: "block"),
+        ])]
+        let out = CloudOutbound.anthropic(json: json, messages: base)
+        let applied = try XCTUnwrap(out.applying(rendered))
+        let messages = try XCTUnwrap(applied.body["messages"] as? [[String: Any]])
+        let blocks = try XCTUnwrap(messages[0]["content"] as? [[String: Any]])
+        XCTAssertEqual(blocks.count, 3)
+        XCTAssertEqual(blocks[0]["type"] as? String, "text")
+        XCTAssertEqual(blocks[0]["text"] as? String, "block\n\n")
+        XCTAssertEqual(blocks[1]["text"] as? String, "look")
+        XCTAssertEqual(blocks[2]["type"] as? String, "image")
+    }
+
     /// `/v1/messages` writes the contract into `system` before the turn parses
     /// the body. The render sees that marker and leaves the block alone, and
     /// the write-back must not add a second copy.
