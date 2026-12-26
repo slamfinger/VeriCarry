@@ -92,10 +92,16 @@
   - 只跑 CI 新增选中的两类：25 条（17+8），0 失败、0 跳过、隔离非干扰干净
     （`build/test-isolation` 最新 `build65-cilist-1`，`"passed": true`）。
   - CI：push run [`51949971033`](https://github.com/slamfinger/VeriCarry/actions/runs/51949971033)
-    （head `9d8cd0a8`）attempt 1 里 8 个 job success，3 个 macOS job（LOCALB core package tests、
-    macOS targeted tests、macOS answer-reuse regressions）因 `xcode-27` hosted runner 未获配被
-    `cancelled`，`gh run rerun --failed` 后 attempt 2 里 LOCALB 已 success、另两个仍在排队
-    （写就时状态，以 run 页为准）。
+    （head `9d8cd0a8`）attempt 1：9 个 job success、1 skipped，3 个 macOS job（LOCALB core package
+    tests、macOS targeted tests、macOS answer-reuse regressions）因 `xcode-27` hosted runner 未获配被
+    `cancelled`；`gh run rerun --failed` 后 attempt 2 里 LOCALB core package tests 转 success，另两个
+    仍在排队时被下一次推送取代，run 收为 `cancelled`（`cancelled: 2, success: 10, skipped: 1`）。
+  - push run [`51955708078`](https://github.com/slamfinger/VeriCarry/actions/runs/51955708078)
+    （head `76b4ab01`，含 `8c9b58b1` 的车道改动）的 `macOS P0/P1 HTTP and MCP tests` 已 success，
+    gate 读数 `core_expected_cases=572` / `executed=572 passed=572 failed=0 skipped=0`、
+    `localb_secure 28/28`、`overall_verdict=PASS`；日志里 `CloudOutboundTests` 17 条、
+    `ConsumptionContractAttachTests` 8 条全部 passed —— 这两类此前在 CI 上一条都没跑过。
+    该 run 其余 macOS job 写就时仍在排队（以 run 页为准）。
 - **发现并补上的一个洞**：`9d8cd0a8` 新增的 `CloudOutboundTests` 与改过断言的
   `ConsumptionContractAttachTests` **都不在 CI 的固定选类列表里** —— 也就是说上一轮的断言
   改动在 CI 上从来没跑过。`8c9b58b1` 把两类加进 `core_files` 与两处 `-only-testing`，派生步
