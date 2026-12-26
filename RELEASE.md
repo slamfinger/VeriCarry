@@ -12,20 +12,20 @@
 
 本表只记录**已发布**的那一颗产物。主线源码的构建号会继续前进，它与本记录不是同一件事：
 主分支版本号不等于正式发布，发行状态一律以本表为准。构建号在发布之间不连续，是因为中间的
-构建（42–47、49、57–60）只在本机用于验证、从未发布。
+构建（42–47、49、57–60、63–65）只在本机用于验证、从未发布。
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (62)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-62)（Latest） |
-| tag | `v2.2.8-62` |
-| 文件 | `VeriCarry-v2.2.8-62-94e25cb5.dmg` |
-| 大小 | 23,709,794 bytes |
-| DMG SHA-256 | `47164f59a2dfc7628ffbd2da67d93a6bf4d4b1f8780fd1e813ad4bdbd7efec52` |
-| 可执行文件 SHA-256 | `94e25cb54810faf532d3a7aca751347576468b4f82d315434e3467cab1eae1ea` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 62` |
+| Release | [VeriCarry v2.2.8 (66)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-66)（Latest） |
+| tag | `v2.2.8-66` |
+| 文件 | `VeriCarry-v2.2.8-66-eae5b808.dmg` |
+| 大小 | 23,780,054 bytes |
+| DMG SHA-256 | `f28bba6f45833c082813fcf0528a24e196cd14b2e377695c1f481d074bfc7ff2` |
+| 可执行文件 SHA-256 | `eae5b808d1be3a48490d2efe3ed0837980ff856a4f953d2f07f93a821823d4b9` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 66` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-62-win-x64.zip`、`VeriCarry-v2.2.8-62-linux-x64.tar.gz`、`vericarry_2.2.8-62_x64-setup.exe`、`vericarry_2.2.8-62_amd64.deb`、`vericarry-2.2.8-62.x86_64.rpm` 与 `VeriCarry-v2.2.8-62-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-62.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-66-win-x64.zip`、`VeriCarry-v2.2.8-66-linux-x64.tar.gz`、`vericarry_2.2.8-66_x64-setup.exe`、`vericarry_2.2.8-66_amd64.deb`、`vericarry-2.2.8-66.x86_64.rpm` 与 `VeriCarry-v2.2.8-66-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-66.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,15 +37,16 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 62 是构建 61 之后发布的增量版本（58–60 是本机候选，从未发布；61 仍是上一发布）。三处
-ES/IS 结算依赖读写的修复：`settlementDependencies` 的前缀查询按字符而不是 UTF-8 字节取长度
-（多字节结算 id 此前读回空列表）；上游闭包、失效闭包与依赖去重查询都显式 `ORDER BY`
-（不再把数组顺序交给查询计划）；一条结算可声明的依赖条数封顶 256，超限整体拒绝不截断
-（`dependencies` 数组来自 `vericarry_es_settle` 请求体，此前只受 16 MiB 包体约束）。
-测试 `SettlementConsumptionTests` 14 → 17 条；隔离契约包 784/784 通过。构建 61 含的全部改动
-（HTTP 头上限按定界符判、`reason_code` 缺省写 `null`、响应头按键排序、IR 归一化、
-`RequestBudget` / `RuntimeTuning` 等）仍在包内。规则版本仍为 v4，trace 的 `rule=` 仍读作 `v4`。
-细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里（第二十二节），不在本文复述。
+构建 66 是构建 62 之后发布的增量版本（63–65 是本机候选，从未发布；62 仍是上一发布）。
+四处消费协议的命名空间与输入边界修复（第十五/十六轮 gpt-6-luna 审核采纳项）：
+note_id 前缀读按调用方命名空间过滤（注册 Client 此前可凭 8 位前缀读 owner/他 Client 的
+note 全文；owner 保留 legacy 无 scope 行的兼容）；reconcile 非空坏 body 拒绝并 400
+（此前静默按默认全量执行回 200）；聊天工具桥恢复 Client 会话命名空间前缀（MCP 门面删除时
+丢失的规则——注册 Client 此前可写 owner 会话轮次、更正 owner 聊天行）；chat multipart
+relay 的契约挂载补 marker 幂等守卫（此前可累积重复契约）。新增 5 个测试类 31 条；
+隔离契约包 796/796、根包全量 893/893、CI 三平台全绿。构建 62 含的全部改动（结算依赖
+前缀按字符、闭包有序、依赖上界 256 等）仍在包内。规则版本仍为 v4，trace 的 `rule=` 仍读作 `v4`。
+细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里（第二十四节），不在本文复述。
 
 ## 本版未包含
 

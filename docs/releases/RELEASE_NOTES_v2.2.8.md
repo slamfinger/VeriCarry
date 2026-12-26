@@ -4,14 +4,14 @@
 
 | 项 | 值 |
 | --- | --- |
-| 版本 / 构建号 | 2.2.8 / 62 |
-| 版本性质 | 正式发布（构建 61 之后的增量版本：ES/IS 结算依赖读写的三处修复与第十二轮审核采纳项；61 已发布，58–60 是本机候选，未发布） |
+| 版本 / 构建号 | 2.2.8 / 66 |
+| 版本性质 | 正式发布（构建 62 之后的增量版本：第十五/十六轮审核采纳项——消费协议路由与聊天工具桥的命名空间边界修复；62 已发布，63–65 是本机候选，未发布） |
 | 分支 / 提交 | `main`；发布时以 tag 指向的提交为准 |
 | 平台 | Apple Silicon macOS 26.4+ |
-| 产物 | `VeriCarry-v2.2.8-62-94e25cb5.dmg` |
-| 大小 | 23,709,794 bytes |
-| DMG SHA-256 | `47164f59a2dfc7628ffbd2da67d93a6bf4d4b1f8780fd1e813ad4bdbd7efec52` |
-| 可执行文件 SHA-256 前八位 | `94e25cb5` |
+| 产物 | `VeriCarry-v2.2.8-66-eae5b808.dmg` |
+| 大小 | 23,780,054 bytes |
+| DMG SHA-256 | `f28bba6f45833c082813fcf0528a24e196cd14b2e377695c1f481d074bfc7ff2` |
+| 可执行文件 SHA-256 前八位 | `eae5b808` |
 | 签名 | ad-hoc，未公证；首次打开需在「系统设置 → 隐私与安全性」放行 |
 
 DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
@@ -24,7 +24,8 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 第十九节写构建 55 相对 54 的变化；第二十节写构建 56 相对 55 的变化；
 第二十一节写构建 57 相对 56 的变化；第二十二节写构建 61 相对 57 的变化
 （构建 58–60 只在本机验证、从未发布，合并写在第二十二节）；第二十三节写构建 62
-相对 61 的变化。
+相对 61 的变化；第二十四节写构建 66 相对 62 的变化（构建 63–65 只在本机验证、
+从未发布）。
 
 ## 二、一处配置
 
@@ -581,3 +582,75 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
   （走的就是本轮改过的那条前缀 SQL）；`[READY]` 02:37:29.793。
 - 更完整的读数与边界见
   [`PACK_v2.2.8-build62_20261226.md`](PACK_v2.2.8-build62_20261226.md)。
+
+## 二十四、本构建（66）相对（62）
+
+构建 63–65 只在本机验证、从未发布（第十三/十四轮审核与云端出站写回重实现在其内，
+读数见各自的 PACK 记录）。本构建是 62 之后的下一颗发布件，含第十五/十六轮
+gpt-6-luna 审核采纳项，全部是消费协议的命名空间与输入边界修复：
+
+### 第十五轮采纳项（/v1/vericarry/* 路由层 + LOCALB 门 + 身份边界）
+
+- `9180c9bc`：`GET /v1/vericarry/notes?note_id=<前缀>` 此前只按 note_id 匹配，注册 LAN
+  Client 可凭 8 位前缀读 owner/他 Client 的 note 全文（kind 路径早已按 scope 隔离）。
+  `ESISProjectNotes.projectNotesMatching` 增加必填 `scope`，SQL 过滤 `kind@scope`；
+  owner 兼读 legacy 无 scope 行，与 settlement 读侧的兼容规则同口径（生产库 3665 行
+  note 中 1 行 legacy）。
+- `691637d9`：`POST /v1/vericarry/is/reconcile` 非空但解析失败/非对象/字段错类型的 body
+  此前静默按默认 category=work 全量执行并回 200。抽出纯函数 `reconcileArguments`，
+  坏 body 与错类型字段 400 INVALID_BODY；空 body 仍为默认。
+- `f9ee2e31`：身份解析矩阵（loopback owner/占位/注册/未注册、远端明文拒绝、TLS Bearer）
+  与 settlement 可见性（owner legacy-NULL 例外、不存在与不可见同答）此前全仓零测试，
+  补 `VericarryIdentityBoundaryTests` 12 条。
+- 驳回 1 条：「db 句柄未显式 close = 泄漏」——`ESISDatabase` 的 deinit 与 close 共享
+  一次性关闭（`ESISDatabase.swift:348-349`），ARC 出作用域即关，无泄漏路径。
+
+### 第十六轮采纳项（聊天信息轮装配层 + 工具桥 + 契约 relay）
+
+- `d293ed42`：聊天工具桥跨命名空间写回归。`26ce7751` 曾在 MCP 门面给 `session_id` 加
+  身份前缀后再分发；`05e76772` 删除门面时把包装一并删掉，HTTP 桥原样透传——注册
+  Client 可写 owner 会话轮次、更正 owner 聊天行。`runChatTool` 的 round/correct 两入口
+  统一 `scopedClientSessionID`（与模型 API 同规则，owner 字节不变）：provider 提示读
+  未加前缀的名字；request_id 查到他命名空间时重扫后无行可改，按 unknownMessage 拒绝。
+- `8ae988ce`：chat wire multipart system 的契约挂载不查 marker，relay 可累积重复契约；
+  补与 anthropic multipart 同形的幂等守卫。
+- 驳回 1 条：「prepareInfoTurnDegrading 捕获过宽」——降级是文档明示设计，adopt 的行写入
+  是最后一个可抛 DB 操作，成功后到 return 无可抛路径，半完成状态不存在。
+
+### 测试与验证
+
+- 新增 5 个测试类 31 条：`ProjectNoteScopeTests` 4、`VericarryReconcileArgumentsTests` 7、
+  `VericarryIdentityBoundaryTests` 12、`ChatToolNamespaceTests` 7、`ConsumeContractRelayTests` 5。
+  回退验证：第十五轮旧行为 shim 9 处断言失败；第十六轮旧代码 8 条失败（含跨命名空间
+  更正「did not throw」直接确证旧代码可越权写）。
+- `30822933`（仅测试）：`ChatToolNamespaceTests` 的 Linux 编译修复——`client` 属性在
+  corelibs 上遮蔽嵌套 URLProtocol stub 的 `client`，且 URLSession/URLProtocol 在
+  FoundationNetworking 模块。生产代码零改动。
+- 根包全量 `swift test` 893/893（10 个 bundle）。CI run
+  [51968078301](https://github.com/slamfinger/VeriCarry/actions/runs/51968078301)
+  attempt 2 conclusion=success：macOS P0/P1 `core 572/572 + localb_secure 28/28`、
+  隔离契约 `796/796`（792→796）、LOCALB core `73/73`、Ubuntu 与 Windows cross-platform
+  全绿——5 个新测试类三平台均有 CI 通过读数。attempt 1 的 Ubuntu 编译失败即上述测试
+  兼容问题；LOCALB core cancelled（xcode-27 runner 未获配）与 Windows collection 的
+  gha-setup-swift 失败为基础设施，`--failed` 重跑转绿。
+
+### 本包验证
+
+- `hdiutil verify` VALID；`codesign` 读回 adhoc、TeamIdentifier 未设置；Info.plist 为
+  2.2.8 / 66；包内 24 个文件、0 sqlite/jsonl/log；可执行文件路径字面量已等长擦除
+  （`size 75,147,744 -> 75,147,744`，家目录前缀与用户名各 3,212 处，无残留）。
+- 装机 `/Applications/VeriCarry.app`（旧 65 留 `.bak-20261226-232002`），PID 49738，
+  `[READY]` 23:20:03.450。安装版真实请求：`/v1/models` 200（26 项）；`/v1/vericarry/env`
+  200（schema 69）；`/v1/vericarry/is/status` 200（`schema_match=true`、`corrupt_objects=0`、
+  `dangling_references=0`、`preflight.ok=true`）；**修复行为实机确证**：reconcile 坏 body
+  `{not json` → 400 INVALID_BODY（build 65 对同一请求回 200 并执行），owner legacy note
+  `406796E9` 前缀读仍回 kind=guardrail 原 note。
+- 更完整的读数与边界见
+  [`PACK_v2.2.8-build66_20261226.md`](PACK_v2.2.8-build66_20261226.md)。
+
+### 未证明的边界（本构建）
+
+- 命名空间修复没有真实 LAN Client 流量读数：越权与修复的证据是单测 + 回退验证，
+  没有在装机件上起第二个 TLS Client 实发请求；relay 幂等同样只有单测证据。
+- 装机件上的 note 前缀修复只验了 owner 侧 legacy 兼容；client 侧隔离由单测覆盖。
+- 未做全新机器零配置首启与第三方环境；ad-hoc 签名、未公证。
