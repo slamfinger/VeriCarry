@@ -228,7 +228,8 @@ extension HTTPServer {
         do {
             var notes: [[String: Any]] = []
             if !prefix.isEmpty {
-                for note in try db.projectNotesMatching(prefix: prefix, limit: 5) {
+                let scope = context.clientIdentityID ?? ESISDatabase.ownerNamespace
+                for note in try db.projectNotesMatching(prefix: prefix, scope: scope, limit: 5) {
                     notes.append(Self.projectNoteBody(note))
                 }
             } else {

@@ -298,8 +298,11 @@ extension ESISDatabase {
 
     /// Read judgements by note_id prefix (`GET /v1/vericarry/notes?note_id=…`). Prefix matching lets
     /// a caller open the original with only the first 8 chars; newest first.
+    /// Notes are namespaced by `kind@scope`, so a prefix hit must also belong to the
+    /// caller's scope; the Owner additionally keeps the legacy unscoped rows, the
+    /// same compatibility rule settlement reads use.
     public func projectNotesMatching(
-        prefix: String, limit: Int = 5
+        prefix: String, scope: String, limit: Int = 5
     ) throws -> [ProjectNote] {
         let trimmed = prefix.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
@@ -307,11 +310,15 @@ extension ESISDatabase {
         SELECT note_id, kind, claim, supersedes, object_id, recorded_at
           FROM project_notes
          WHERE note_id LIKE ? ESCAPE '\\'
+           AND (kind LIKE ? ESCAPE '\\' OR (? = ? AND instr(kind, '@') = 0))
          ORDER BY rowid DESC LIMIT ?;
         """)
         defer { sqlite3_finalize(stmt) }
         try bind(stmt, 1, Self.likeEscaped(trimmed.uppercased()) + "%")
-        try bind(stmt, 2, Int64(max(limit, 1)))
+        try bind(stmt, 2, "%@" + Self.likeEscaped(scope))
+        try bind(stmt, 3, scope)
+        try bind(stmt, 4, Self.ownerNamespace)
+        try bind(stmt, 5, Int64(max(limit, 1)))
         var notes: [ProjectNote] = []
         while try stepRowOrDone(stmt) { notes.append(projectNote(from: stmt)) }
         return notes
