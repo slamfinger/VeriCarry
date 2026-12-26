@@ -654,3 +654,53 @@ gpt-6-luna 审核采纳项，全部是消费协议的命名空间与输入边界
   没有在装机件上起第二个 TLS Client 实发请求；relay 幂等同样只有单测证据。
 - 装机件上的 note 前缀修复只验了 owner 侧 legacy 兼容；client 侧隔离由单测覆盖。
 - 未做全新机器零配置首启与第三方环境；ad-hoc 签名、未公证。
+
+## 二十五、本构建（67）相对（66）
+
+本构建只有一件行为改动：**一次性建库 v69，1–69 迁移阶梯退役**（`890861d7`）。
+owner 裁定（2026-12-27）：只有本机一个数据库（已在 schema 69），无外部 pre-69 库
+需要升级。
+
+### 改了什么
+
+- 删除 `ESISDatabaseMigrationsV1ThroughV23/V24ThroughV46/V47ThroughV69` 三文件
+  （约 1,925 行）；新增 `ESISDatabaseCurrentSchema.swift`（843 行）：从阶梯终态逐字
+  捕获的 `currentSchemaV69`（全部表/索引/触发器/视图 + 69 行迁移账，原 checksum 字符串
+  保留），`createCurrentSchemaV69` 单事务建库（表按字母序有前向引用，FK OFF 建表、
+  恢复 FK ON、`foreign_key_check` 必须为空才收口）。
+- `runMigrations`：v0 → 一次性建库；0<v<69 → `DatabaseError.migrationMismatch` 明确
+  拒收（政策性拒绝，不是 SQL 故障；不会静默重建、不会部分升级）；v69 → 幂等维护；
+  v>69 → 先判 ahead 只读兼容、**再跳过 freelist/VACUUM**——旧二进制不再重写它只
+  部分理解的新库（咨询采纳项，回滚路径真正只读）。
+- 咨询 gpt-6-luna（rounds turn 158）：采纳 ahead 先判、FTS5 影子表排除、
+  `migrationMismatch`、FK 检查、失败回滚原子性测试；驳回「有路径 `try?` 吞掉迁移
+  错误」（5 个调用点均 `try` 直传）。
+
+### 等价性怎么证的（删阶梯之前）
+
+- 三方对比：git worktree 实跑 HEAD `6d8866c1` 旧阶梯建库 vs 新代码一次性建库，
+  规范化 dump **逐字节一致**（54 产品表 + 4 FTS5 影子表 / 53 索引 / 39 触发器 /
+  3 视图 / 69 行账；全量 SHA256 `a3f22813…bad4`）。
+- 产品对象指纹（排除引擎生成的 FTS5 影子表，跨 SQLite 版本稳定）
+  `5c1382e2…1ef2` 钉入 `SchemaBaselineEquivalenceTests`；另有 pre-69 拒收、
+  失败回滚原子性（中途失败无半成品、无账本盖章）、幂等重开共 4 条。
+- 本机真库差异全部可解释：`simigo-*` 旧账名前缀（`schemaVersion()` 只读
+  MAX(version)）；SimiGo 遗留产品表 VeriCarry 零引用；`space_turns` 等为运行时
+  懒建（`CREATE IF NOT EXISTS`/`ALTER`），不属于阶梯终态，无捕获遗漏。
+
+### 测试与验证
+
+- 根包全量 `swift test` **947/947**（10 个 bundle；HTTPServer 1 skip 为既有跳过项）。
+  隔离契约 796 → 778：逐版本升级测试随阶梯退役，新增基线钉扎 4 条。
+- `release_manifest.py check` PASS（791 inputs / 7 exclusions）；`ruling_landings` PASS。
+- 装机件实机：已在 69 的真库被新二进制**幂等打开**（`/v1/models` 200、
+  `env.database.schema_version=69`、`is/status` `preflight.ok=true`、
+  `corrupt_objects=0`、`dangling_references=0`）；真库未动。
+- 更完整的读数与边界见
+  [`PACK_v2.2.8-build67_20261227.md`](PACK_v2.2.8-build67_20261227.md)。
+
+### 未证明的边界（本构建）
+
+- 一次性建库路径未在装机件上对全新空库实跑（等价性由测试与三方 dump 对比证明）；
+  pre-69 拒收无实机流量读数（owner 裁定无此类库，单测兜底）。
+- 未做全新机器零配置首启与第三方环境；ad-hoc 签名、未公证。
