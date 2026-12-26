@@ -381,8 +381,16 @@
       "output": "Packages/VeriCarryCollection/Tests/VeriCarryCollectionTests/TurnAccumulatorTests.swift"
     },
     {
+      "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/ChatToolNamespaceTests.swift",
+      "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/ChatToolNamespaceTests.swift"
+    },
+    {
       "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/CloudModelProbeOutcomeTests.swift",
       "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/CloudModelProbeOutcomeTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/ConsumeContractRelayTests.swift",
+      "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/ConsumeContractRelayTests.swift"
     },
     {
       "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/EngineInstallerTests.swift",
@@ -419,6 +427,14 @@
     {
       "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/TLSTestClient.swift",
       "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/TLSTestClient.swift"
+    },
+    {
+      "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/VericarryIdentityBoundaryTests.swift",
+      "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/VericarryIdentityBoundaryTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/VericarryReconcileArgumentsTests.swift",
+      "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/VericarryReconcileArgumentsTests.swift"
     },
     {
       "path": "Packages/VeriCarryHeadless/Sources/VeriCarryHeadless/HeadlessConfig.swift",
@@ -1119,6 +1135,10 @@
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ProjectNoteEpochTests.swift",
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ProjectNoteEpochTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ProjectNoteScopeTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ProjectNoteScopeTests.swift"
     },
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/RefusalSideEffectTests.swift",
