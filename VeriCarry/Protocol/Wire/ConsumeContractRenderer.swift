@@ -72,6 +72,11 @@ enum ConsumptionContractRenderer {
                     }
                     first["content"] = block + "\n\n" + text
                 } else if let parts = first["content"] as? [[String: Any]] {
+                    guard !parts.contains(where: {
+                        ($0["text"] as? String)?.contains(marker) == true
+                    }) else {
+                        return RelayResult(body: json, trace: nil)
+                    }
                     first["content"] = [["type": "text", "text": block]] + parts
                 } else {
                     first["content"] = block
