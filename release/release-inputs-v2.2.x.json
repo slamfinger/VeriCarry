@@ -1053,6 +1053,10 @@
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationCitationEdgeTests.swift"
     },
     {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationDemandChainBoundaryTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationDemandChainBoundaryTests.swift"
+    },
+    {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopCommitConcurrencyTests.swift",
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationLoopCommitConcurrencyTests.swift"
     },
