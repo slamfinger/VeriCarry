@@ -11,10 +11,13 @@ extension HTTPServer {
 
     // MARK: - Chat Completions / Streaming
 
-    /// A chat-wire cloud model is relayed, not translated: the client's own body
-    /// goes upstream and the provider's own events come back. Returns true when
-    /// the request was a cloud route (relayed or refused); false means the local
-    /// engine still owns the turn.
+    /// A chat-wire cloud model is relayed, not translated: the client's own
+    /// request is the base, the host renders its message array (consumption
+    /// contract, IS block, digest substitution, folded tool legs) and
+    /// `CloudOutbound` writes that text back onto the client's items, and the
+    /// provider's own events come back. Returns true when the request was a
+    /// cloud route (relayed or refused); false means the local engine still owns
+    /// the turn.
     func dispatchChatPassthrough(
         _ json: [String: Any],
         headers: [String: String],
@@ -45,7 +48,7 @@ extension HTTPServer {
                 status: 400, on: context.connection, context: context)
             return true
         }
-        let outbound = Self.carryingContract(json, wire: .chat)
+        let outbound = CloudOutbound.chat(json: json, messages: turn.messages)
         if (json["stream"] as? Bool) == true {
             await relayStreamingTurn(
                 outbound, route: route, dialect: .chat, style: .chat,

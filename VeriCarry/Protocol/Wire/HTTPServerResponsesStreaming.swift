@@ -62,9 +62,13 @@ extension HTTPServer {
 
     // MARK: - Responses / Streaming
 
-    /// Same-wire relay. The client's own request goes upstream, the upstream's own
-    /// events come back byte for byte, and the turn is settled from a read-only tap
-    /// on those events. Nothing is decoded into another protocol and re-encoded.
+    /// Same-wire relay. The client's own request is the base: the host renders
+    /// its message array (consumption contract, IS block, digest substitution,
+    /// folded tool legs) and `CloudOutbound` writes that text back onto the
+    /// client's `input` items, so the upstream sees the client's wire and the
+    /// host's render. The upstream's own events come back byte for byte and the
+    /// turn is settled from a read-only tap on those events. Nothing is decoded
+    /// into another protocol and re-encoded.
     func handleResponsesPassthrough(
         _ json: [String: Any],
         route: PassthroughRoute,
@@ -122,7 +126,7 @@ extension HTTPServer {
             }
 
             guard var request = try? Self.passthroughRequest(
-                json: json, profile: route.profile, apiKey: route.apiKey)
+                json: sink.outbound, profile: route.profile, apiKey: route.apiKey)
             else {
                 sendPassthroughFailure(context: context, message: "云端凭证不可用")
                 closeStream(context)
@@ -168,11 +172,12 @@ extension HTTPServer {
         }
     }
 
-    /// The request body is the client's own object, re-serialized only so the wire
-    /// table can decide the path. Field-by-field rebuilding is what lost `custom`.
-    /// `model` is the one field rewritten: the client names a VeriCarry route, the
-    /// upstream knows only its own name, so forwarding the route verbatim asked a
-    /// provider for a model it never published.
+    /// The body arrives as the client's own object with the host's render already
+    /// written back onto its message items (`CloudOutbound`), so it is
+    /// re-serialized rather than rebuilt: field-by-field rebuilding is what lost
+    /// `custom`. `model` is the one field rewritten here: the client names a
+    /// VeriCarry route, the upstream knows only its own name, so forwarding the
+    /// route verbatim asked a provider for a model it never published.
     static func passthroughRequest(
         json: [String: Any],
         profile: CloudAPIProfile,
@@ -336,9 +341,11 @@ extension HTTPServer {
             return
         }
 
-        // A same-wire upstream receives the client's own request and returns its own
-        // events. VeriCarry writes those bytes through untouched and reads only what the
-        // ledger needs, so no field can be lost by decoding it into another shape.
+        // A same-wire upstream receives the client's own request with the host's
+        // render written back onto its items (`CloudOutbound`) and returns its own
+        // events. VeriCarry writes those response bytes through untouched and reads
+        // only what the ledger needs, so no field can be lost by decoding the
+        // response into another shape.
         // The resolved id, not the raw field: `cloud:` prefixed names and the
         // `local` alias reach the route table under their normalized form.
         if let requested = requestedModelID(from: json),

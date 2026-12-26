@@ -98,10 +98,12 @@ final class ConsumptionContractAttachTests: XCTestCase {
         XCTAssertTrue(text(rendered[0]).hasSuffix("\n\nab"))
     }
 
-    // MARK: - Cloud relay
+    // MARK: - Cloud relay slot filler
 
-    /// A relayed body carries the contract in its own system slot; the client's
-    /// text stays behind it and no message is added.
+    /// The slot filler a cloud turn falls back to when the host's render did not
+    /// carry the contract itself (IS degraded, write-back switched off or
+    /// misaligned): the contract goes into the wire's own system slot, the
+    /// client's text stays behind it and no message is added.
     func testRelayContractGoesToTheWireSystemSlot() {
         let responses: [String: Any] = [
             "input": [["role": "user", "content": "hi"]],
@@ -135,8 +137,9 @@ final class ConsumptionContractAttachTests: XCTestCase {
             "[VeriCarry IS 消费协议] note_id: note-1\n\(claim)\n\nchat system")
     }
 
-    /// A chat body with no system message gets one, because the wire has no other
-    /// slot the upstream model reads as instructions.
+    /// The chat filler inserts a system message only when the client sent none,
+    /// because the wire has no other slot the upstream model reads as
+    /// instructions.
     func testRelayContractInsertsASystemMessageOnlyWhenChatHasNone() {
         let chat: [String: Any] = ["messages": [["role": "user", "content": "hi"]]]
         let body = HTTPServer.carryingContract(

@@ -3,8 +3,9 @@ import XCTest
 
 @testable import VeriCarry
 
-/// A chat-wire upstream is relayed, not translated: these tests pin that the
-/// relay reads only the facts the ledger needs and forwards the rest untouched.
+/// A chat-wire upstream is relayed, not translated: the client's own request is
+/// the base and the response bytes are forwarded unchanged. These tests pin the
+/// response side; `CloudOutboundTests` pin the request write-back.
 final class ChatPassthroughTests: XCTestCase {
     private var session: URLSession!
 

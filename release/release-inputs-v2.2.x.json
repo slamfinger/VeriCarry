@@ -1829,6 +1829,10 @@
       "output": "VeriCarry/Protocol/Wire/ChatInfoRules.swift"
     },
     {
+      "path": "VeriCarry/Protocol/Wire/CloudOutbound.swift",
+      "output": "VeriCarry/Protocol/Wire/CloudOutbound.swift"
+    },
+    {
       "path": "VeriCarry/Protocol/Wire/ConsumeContractRenderer.swift",
       "output": "VeriCarry/Protocol/Wire/ConsumeContractRenderer.swift"
     },
@@ -2135,6 +2139,10 @@
     {
       "path": "VeriCarryTests/CloudAPIWireTests.swift",
       "output": "VeriCarryTests/CloudAPIWireTests.swift"
+    },
+    {
+      "path": "VeriCarryTests/CloudOutboundTests.swift",
+      "output": "VeriCarryTests/CloudOutboundTests.swift"
     },
     {
       "path": "VeriCarryTests/CompletionsBoundaryHTTPTests.swift",

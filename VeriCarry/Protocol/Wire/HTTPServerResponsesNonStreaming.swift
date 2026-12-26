@@ -92,7 +92,9 @@ extension HTTPServer {
         }
 
         // A same-wire upstream answers the whole body itself; the client's own
-        // request goes up and the provider's own body comes back byte for byte.
+        // request goes up with the host's render written back onto its `input`
+        // items (see `CloudOutbound`), and the provider's own body comes back
+        // byte for byte.
         if let route = passthroughProfileProvider?(
             parsed.config.requestedModelID ?? modelId) {
             guard route.profile.wire == .responses else {
@@ -113,7 +115,6 @@ extension HTTPServer {
                 endpoint: "responses", context: context
             ) { sink in
                 await forwardWholeBody(
-                    json: HTTPServer.carryingContract(json, wire: .responses),
                     route: route,
                     summarize: ResponsesPassthrough.summarizeResponsesBody,
                     style: .responses, context: context, sink: sink)

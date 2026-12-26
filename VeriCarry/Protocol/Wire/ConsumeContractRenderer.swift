@@ -8,11 +8,15 @@ enum ConsumptionContractWire {
 
 /// Pure cloud-relay contract mounting, lifted out of the HTTPServer extension.
 ///
-/// A cloud route forwards the client's own body upstream, so the contract has
-/// to be written into that body's system slot or the upstream model never sees
-/// it: `instructions` (responses), `system` (anthropic), or the leading
-/// `system` message (chat). The slot's text is replaced with contract +
-/// original, and the client's own request stays as it was on its side.
+/// Writes the contract into the wire's own system slot: `instructions`
+/// (responses), `system` (anthropic), or the leading `system` message (chat).
+/// The slot's text is replaced with contract + original, and the client's own
+/// request stays as it was on its side.
+///
+/// The slot filler is the fallback for a cloud turn whose render did not carry
+/// the contract itself (see `HTTPServer.carryingContract`); the render's own
+/// attach plus `CloudOutbound`'s write-back is what put it on the request the
+/// upstream normally receives.
 enum ConsumptionContractRenderer {
     static let marker = "[VeriCarry IS 消费协议]"
 

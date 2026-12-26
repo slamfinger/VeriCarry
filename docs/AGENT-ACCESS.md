@@ -51,7 +51,7 @@
 | `POST /v1/completions`、`/completions` | **声明的兼容旁路** | 不做 ES 前置、不做 IS 复用、不写结算；wire 上始终带 `vericarry: {"managed": false, "reason": "legacy_text_completions"}` |
 | `GET /v1/models`、`GET /v1/models/<id>` | 只读 | 列模型；列表响应顶层带 `vericarry` 自举声明（§2.1.1） |
 
-**2026-12-21 复核补充**：`POST /v1/messages`（Anthropic Messages surface）现在也是受管入口——`HTTPServerAnthropic.swift` 用同一组 IR 适配器读请求，Cloud profile 声明 `anthropic` wire 时原样转发，本地模型用同一词汇作答（旧文「不支持 Anthropic 原生 wire」已过时，见 §4 表）。Agent 直接读写 IS/ES 的 HTTP 面是 `/v1/vericarry/*`：`search`、`is/object`、`is/status`、`es/consume`、`chats/rounds`、`es/settle`、`roots`、`notes`、`brief` 等；`/mcp` 自 2026-12-12 起固定返回 `410 mcp_retired`。
+**2026-12-21 复核补充**：`POST /v1/messages`（Anthropic Messages surface）现在也是受管入口——`HTTPServerAnthropic.swift` 用同一组 IR 适配器读请求，Cloud profile 声明 `anthropic` wire 时以客户端请求为底稿、把宿主渲染结果（消费合同 / IS 块 / digest 替换 / 折叠腿，见 `CloudOutbound`）写回其 content blocks 后转发，本地模型用同一词汇作答（旧文「不支持 Anthropic 原生 wire」已过时，见 §4 表）。Agent 直接读写 IS/ES 的 HTTP 面是 `/v1/vericarry/*`：`search`、`is/object`、`is/status`、`es/consume`、`chats/rounds`、`es/settle`、`roots`、`notes`、`brief` 等；`/mcp` 自 2026-12-12 起固定返回 `410 mcp_retired`。
 
 `/v1/completions` 的旁路是声明行为而非遗漏：它的 prompt 是续写文本，不是信息需求。
 把 `managed=false` 写进响应体，使这个边界可从外部核验。

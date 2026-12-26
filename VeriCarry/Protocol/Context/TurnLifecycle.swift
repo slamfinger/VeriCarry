@@ -4,8 +4,9 @@ import VeriCarryRuntimeContract
 import VeriCarryInferenceHost
 #endif
 
-/// What one generation turn offers a wire adapter: the turn record, the way bytes
-/// reach the client, and the way the answer is settled.
+/// What one generation turn offers a wire adapter: the turn record, the host's
+/// rendered message array, the body that goes upstream, the way bytes reach the
+/// client, and the way the answer is settled.
 ///
 /// An adapter that speaks a wire implements only the protocol — how the request is
 /// formed and how the answer is read back. Admission, identity, IS preparation and
@@ -13,6 +14,15 @@ import VeriCarryInferenceHost
 /// local chat translator) does not re-implement them.
 struct TurnSink {
     let turn: HTTPServer.InformationTurn?
+    /// The chat-form message array after the host's render: consumption contract,
+    /// IS block, digest substitution and folded tool legs. A local adapter
+    /// generates from this (it is what the engine must see); a cloud relay writes
+    /// its text back onto the client's own request (see `CloudOutbound`).
+    let rendered: [JSONValue]
+    /// The request body for the upstream: the client's own request with that
+    /// render written back onto its items, or the client's own body when the
+    /// path has no cloud render.
+    let outbound: [String: Any]
     /// Sends bytes to the client unchanged. `false` means the peer is gone; the
     /// adapter should stop but must keep settling what it already produced.
     let emit: (Data) -> Bool
@@ -57,6 +67,7 @@ extension HTTPServer {
                 parsed: parsed, json: json, headers: headers),
             endpoint: endpoint,
             context: context,
+            outbound: CloudOutbound.responses(json: json, parsed: parsed),
             body: body)
     }
 
@@ -78,6 +89,7 @@ extension HTTPServer {
         informationScope: String?,
         endpoint: String,
         context: ConnectionContext,
+        outbound: CloudOutbound? = nil,
         body: (TurnSink) async -> TurnOutcome
     ) async {
         var pendingTurn: HTTPServer.InformationTurn?
@@ -109,29 +121,33 @@ extension HTTPServer {
             clientRequestId: resolveClientRequestId(from: json, headers: headers))
         await context.registerLifecycle()
 
+        var prepared: (messages: [JSONValue], turn: HTTPServer.InformationTurn?)?
         do {
             // Same contract as every local generation path: a failed IS read
             // must not reject a turn that can still be generated. The relay
-            // forwards the client's own bytes and only settles from them, so
-            // an unreadable IS means "this turn has no IS turn to settle", not
-            // "this turn may not run". Without this wrapper a demand refusal
-            // (invalidTransition / retrievalSettlementUnavailable) would leave
-            // this path as the one place where a 409 killed the whole turn.
-            let information = try Self.prepareInfoTurnDegrading(messages) {
+            // degrades to the client's own array and fills only the consumption
+            // contract, so an unreadable IS means "this turn has no IS turn to
+            // settle", not "this turn may not run". Without this wrapper a
+            // demand refusal (invalidTransition /
+            // retrievalSettlementUnavailable) would leave this path as the one
+            // place where a 409 killed the whole turn.
+            let input = outbound?.messages ?? messages
+            let information = try Self.prepareInfoTurnDegrading(input) {
                 try prepareInfoTurn(
                     json: json,
                     headers: headers,
                     agentId: agentId,
-                    messages: messages,
+                    messages: input,
                     sessionID: informationScope,
                     queryOverride: Self.lastGenuineUserText(currentInput)
-                        ?? Self.lastGenuineUserText(messages),
+                        ?? Self.lastGenuineUserText(input),
                     clientIdentityID: context.clientIdentityID
                         ?? ESISDatabase.ownerNamespace,
                     toolChoice: toolChoice,
                     tools: tools,
                     toolCont: toolCont)
             }
+            prepared = information
             pendingTurn = information.turn
         } catch {
             let failure = Self.clientFacingFailure(error)
@@ -149,8 +165,16 @@ extension HTTPServer {
         }
 
         let turn = pendingTurn
+        // The render reaches the upstream here: the client's own request with
+        // the rendered message text written back onto its items. Local paths
+        // pass no view and keep their own body.
+        let rendered = prepared?.messages ?? messages
+        let upstream = Self.cloudOutboundBody(
+            outbound, rendered: rendered, clientBody: json)
         let sink = TurnSink(
             turn: turn,
+            rendered: rendered,
+            outbound: upstream,
             emit: { [context, self] data in
                 guard !context.closed else { return false }
                 // The transport's own raw writer, so this chunk cannot interleave

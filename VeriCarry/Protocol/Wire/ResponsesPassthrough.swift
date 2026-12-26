@@ -6,10 +6,12 @@ import VeriCarryInferenceHost
 import FoundationNetworking
 #endif
 
-/// Forwards a client request to an upstream that speaks the same wire and writes the
-/// upstream's bytes back unchanged. It re-encodes nothing: the only things it reads
-/// are the facts the ledger needs — which output items the model produced, and whether
-/// the response reached a terminal state.
+/// Sends the request body it is handed to an upstream that speaks the same wire
+/// and writes the upstream's bytes back unchanged. The request body is the
+/// client's own with the host's render written back onto it (`CloudOutbound`);
+/// nothing of the response is re-encoded: the only things this layer reads are
+/// the facts the ledger needs — which output items the model produced, and
+/// whether the response reached a terminal state.
 ///
 /// This exists because a provider that answers `/responses` natively must not be
 /// decoded into an internal shape and re-encoded as Chat Completions first; every

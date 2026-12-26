@@ -135,11 +135,20 @@ extension HTTPServer {
 
     typealias ContractRelayWire = ConsumptionContractWire
 
-    /// A cloud route forwards the client's own body upstream, so the contract has
-    /// to be written into that body's system slot or the upstream model never sees
-    /// it: `instructions` (responses), `system` (anthropic), or the leading
-    /// `system` message (chat). The slot's text is replaced with contract +
-    /// original; the client's own request stays as it was on its side.
+    /// Writes the contract into the wire's own system slot: `instructions`
+    /// (responses), `system` (anthropic), or the leading `system` message
+    /// (chat). The slot's text is replaced with contract + original; the
+    /// client's own request stays as it was on its side.
+    ///
+    /// This is the path a cloud turn takes when the host's render did not carry
+    /// the contract itself: the render (see `renderInformationTurn` →
+    /// `consumingContractMessages`) normally attaches it to the client's first
+    /// instruction block and `CloudOutbound` writes that back, so the contract
+    /// rides the same text the local engine sees. This slot filler stays for
+    /// the turns where the render never ran — IS degraded to the client's own
+    /// array, a side call, write-back switched off or misaligned — and for the
+    /// route-level attach on `/v1/responses` and `/v1/messages` that gives the
+    /// adapter a system block at index 0.
     static func carryingContract(
         _ json: [String: Any], wire: ContractRelayWire
     ) -> [String: Any] {

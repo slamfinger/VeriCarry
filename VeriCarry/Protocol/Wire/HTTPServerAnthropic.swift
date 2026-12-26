@@ -8,8 +8,10 @@ import VeriCarryInferenceHost
 /// It is a wire, not a second server: a request is read once through the IR (the
 /// same adapters the chat and Responses surfaces use), the host half runs through
 /// `withHostTurn`, and only the bytes change. A cloud profile that declares the
-/// `anthropic` wire receives the client's own request and returns its own events
-/// untouched; a local model answers in the same vocabulary from chat-shaped output.
+/// `anthropic` wire receives the client's own request with the host's render
+/// written back onto its content blocks (`CloudOutbound`), and returns its own
+/// events untouched; a local model answers in the same vocabulary from
+/// chat-shaped output.
 extension HTTPServer {
     func handleAnthropicMessages(
         _ json: [String: Any],
@@ -47,7 +49,7 @@ extension HTTPServer {
                 return
             }
             let turn = anthropicHostTurn(json, headers: headers, context: context)
-            let outbound = HTTPServer.carryingContract(json, wire: .anthropic)
+            let outbound = CloudOutbound.anthropic(json: json, messages: turn.messages)
             if (json["stream"] as? Bool) == true {
                 await relayStreamingTurn(
                     outbound, route: route, dialect: .anthropic, style: .anthropic,
@@ -100,15 +102,16 @@ extension HTTPServer {
         ) { sink in
             if streaming {
                 return await self.answerAnthropicStreaming(
-                    turn: turn, context: context, sink: sink)
+                    turn: turn, messages: sink.rendered, context: context, sink: sink)
             }
             return await self.answerAnthropicWhole(
-                turn: turn, context: context, sink: sink)
+                turn: turn, messages: sink.rendered, context: context, sink: sink)
         }
     }
 
     private func answerAnthropicStreaming(
         turn: WireTurn,
+        messages: [JSONValue],
         context: ConnectionContext,
         sink: TurnSink
     ) async -> TurnOutcome {
@@ -136,7 +139,7 @@ extension HTTPServer {
                 turn.agentId,
                 turn.sessionId,
                 turn.logicalBranchId,
-                turn.messages,
+                messages,
                 turn.tools,
                 turn.config,
                 { text in
@@ -165,6 +168,7 @@ extension HTTPServer {
 
     private func answerAnthropicWhole(
         turn: WireTurn,
+        messages: [JSONValue],
         context: ConnectionContext,
         sink: TurnSink
     ) async -> TurnOutcome {
@@ -179,7 +183,7 @@ extension HTTPServer {
                 turn.agentId,
                 turn.sessionId,
                 turn.logicalBranchId,
-                turn.messages,
+                messages,
                 turn.tools,
                 turn.config,
                 { _ in },
@@ -216,9 +220,11 @@ extension HTTPServer {
 // MARK: - Request reading
 
 extension HTTPServer {
-    /// Cloud relay admits the client's own body; reading it through IR is a
-    /// ledger convenience, so an unreadable shape falls back to an empty history
-    /// instead of refusing a request the upstream may still accept.
+    /// Cloud relay admits the client's own body and sends the host's render
+    /// written back onto its blocks (`CloudOutbound`); reading it through IR is
+    /// both the render's input and a ledger convenience, so an unreadable shape
+    /// falls back to an empty history instead of refusing a request the
+    /// upstream may still accept.
     func anthropicHostTurn(
         _ json: [String: Any],
         headers: [String: String],

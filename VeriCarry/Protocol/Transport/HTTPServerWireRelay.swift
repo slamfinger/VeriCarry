@@ -44,11 +44,14 @@ extension HTTPServer {
         }
     }
 
-    /// Same-wire relay: the client's request goes upstream as it arrived, the
-    /// upstream's events come back byte for byte, and the turn is settled from a
-    /// read-only tap on those events.
+    /// Same-wire relay. The client's own request is the base: the host renders
+    /// its message array (consumption contract, IS block, digest substitution,
+    /// folded tool legs) and `CloudOutbound` writes that text back onto the
+    /// client's items, so the upstream sees the client's wire and the host's
+    /// render. The upstream's events come back byte for byte and the turn is
+    /// settled from a read-only tap on those events.
     func relayStreamingTurn(
-        _ json: [String: Any],
+        _ outbound: CloudOutbound,
         route: PassthroughRoute,
         dialect: ResponsesPassthrough.Dialect,
         style: RelayStyle,
@@ -57,19 +60,20 @@ extension HTTPServer {
         context: ConnectionContext
     ) async {
         await withHostTurn(
-            json: json, headers: headers,
+            json: outbound.body, headers: headers,
             modelID: turn.modelID,
             agentId: turn.agentId,
             sessionId: turn.sessionId,
             logicalBranchId: turn.logicalBranchId,
-            messages: turn.messages,
+            messages: outbound.messages,
             currentInput: turn.messages,
             tools: turn.tools,
             toolChoice: turn.toolChoice,
             toolCont: turn.toolCont,
             informationScope: Self.informationScope(
-                agentId: turn.agentId, messages: turn.messages),
-            endpoint: endpointName(for: style), context: context
+                agentId: turn.agentId, messages: outbound.messages),
+            endpoint: endpointName(for: style), context: context,
+            outbound: outbound
         ) { sink in
             var responseHeaders = corsHeaders()
             responseHeaders["Content-Type"] = "text/event-stream; charset=utf-8"
@@ -82,7 +86,7 @@ extension HTTPServer {
             else { return .failed("stream_head_refused") }
 
             guard var request = try? Self.passthroughRequest(
-                json: json, profile: route.profile, apiKey: route.apiKey)
+                json: sink.outbound, profile: route.profile, apiKey: route.apiKey)
             else {
                 _ = sink.emit(style.streamError("云端凭证不可用"))
                 closeStream(context)
@@ -118,10 +122,11 @@ extension HTTPServer {
         }
     }
 
-    /// Non-streaming relay: one upstream body forwarded unchanged, then
-    /// summarized from the message object it already is.
+    /// Non-streaming relay: one upstream body — the client's own request with
+    /// the host's render written back onto it — then summarized from the
+    /// message object it already is.
     func relayWholeBodyTurn(
-        _ json: [String: Any],
+        _ outbound: CloudOutbound,
         route: PassthroughRoute,
         summarize: (Data) -> ResponsesPassthrough.Summary,
         style: RelayStyle,
@@ -130,30 +135,31 @@ extension HTTPServer {
         context: ConnectionContext
     ) async {
         await withHostTurn(
-            json: json, headers: headers,
+            json: outbound.body, headers: headers,
             modelID: turn.modelID,
             agentId: turn.agentId,
             sessionId: turn.sessionId,
             logicalBranchId: turn.logicalBranchId,
-            messages: turn.messages,
+            messages: outbound.messages,
             currentInput: turn.messages,
             tools: turn.tools,
             toolChoice: turn.toolChoice,
             toolCont: turn.toolCont,
             informationScope: Self.informationScope(
-                agentId: turn.agentId, messages: turn.messages),
-            endpoint: endpointName(for: style), context: context
+                agentId: turn.agentId, messages: outbound.messages),
+            endpoint: endpointName(for: style), context: context,
+            outbound: outbound
         ) { sink in
             await forwardWholeBody(
-                json: json, route: route, summarize: summarize,
+                route: route, summarize: summarize,
                 style: style, context: context, sink: sink)
         }
     }
 
-    /// One upstream body forwarded unchanged, then summarized from the message
-    /// object it already is. Shared by every wire that answers in one body.
+    /// One upstream body — the client's request with the host's render written
+    /// back onto it — then summarized from the message object it already is.
+    /// Shared by every wire that answers in one body.
     func forwardWholeBody(
-        json: [String: Any],
         route: PassthroughRoute,
         summarize: (Data) -> ResponsesPassthrough.Summary,
         style: RelayStyle,
@@ -161,7 +167,7 @@ extension HTTPServer {
         sink: TurnSink
     ) async -> TurnOutcome {
         guard var request = try? Self.passthroughRequest(
-            json: json, profile: route.profile, apiKey: route.apiKey)
+            json: sink.outbound, profile: route.profile, apiKey: route.apiKey)
         else {
             sendRelayError(
                 style: style, message: "云端凭证不可用",
