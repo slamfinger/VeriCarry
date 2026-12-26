@@ -305,11 +305,20 @@ extension ESISDatabase {
                                     relativePath: String, kind: String?, size: Int64?,
                                     modifiedAt: String?, contentDigest: String?,
                                     status: String = "present") throws -> Bool {
-        let previous = try externalFileDigest(rootID: rootID, relativePath: relativePath)
-        try indexExternalFile(rootID: rootID, category: category, relativePath: relativePath,
-                              kind: kind, size: size, modifiedAt: modifiedAt,
-                              contentDigest: contentDigest, status: status)
-        return previous != contentDigest
+        // Previous digest, index write and the "changed" verdict are ONE
+        // serialized unit. Reading the old digest outside the write transaction
+        // lets two connections both observe D0: A writes D1, B reads D0, writes
+        // D2 and still reports "changed" against a state that is no longer the
+        // one it replaced — or, with B writing D0 back, "unchanged" for a real
+        // rewrite. Inside BEGIN IMMEDIATE the comparison names the row this
+        // call actually replaced.
+        try transactionResult {
+            let previous = try externalFileDigest(rootID: rootID, relativePath: relativePath)
+            try indexExternalFile(rootID: rootID, category: category, relativePath: relativePath,
+                                  kind: kind, size: size, modifiedAt: modifiedAt,
+                                  contentDigest: contentDigest, status: status)
+            return previous != contentDigest
+        }
     }
 
     /// Link a settlement to the external work file its IS value was derived from,
