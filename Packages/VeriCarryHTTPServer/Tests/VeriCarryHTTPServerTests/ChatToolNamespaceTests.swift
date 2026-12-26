@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import XCTest
 import VeriCarryRuntimeContract
 @testable import VeriCarryHTTPServer
@@ -11,8 +14,8 @@ import VeriCarryRuntimeContract
 final class ChatToolNamespaceTests: XCTestCase {
 
     private var url: URL!
-    private let client = String(repeating: "a", count: 64)
-    private var scopedPrefix: String { "mcp-\(client)-" }
+    private let clientID = String(repeating: "a", count: 64)
+    private var scopedPrefix: String { "mcp-\(clientID)-" }
 
     /// The digest scheduler must never reach a live endpoint from a test.
     private final class NoNetworkProtocol: URLProtocol {
@@ -81,7 +84,7 @@ final class ChatToolNamespaceTests: XCTestCase {
     }
 
     func testClientRoundLandsInItsNamespaceAndKeepsProviderHint() throws {
-        let reply = try round(session: "codex-test", request: "r1", as: client)
+        let reply = try round(session: "codex-test", request: "r1", as: clientID)
         XCTAssertEqual(reply["session_id"] as? String, scopedPrefix + "codex-test")
         XCTAssertEqual(reply["provider"] as? String, "codex")
         XCTAssertEqual(try provenance(session: scopedPrefix + "codex-test", request: "r1"), 2)
@@ -96,16 +99,16 @@ final class ChatToolNamespaceTests: XCTestCase {
     }
 
     func testClientRoundWithoutSessionUsesTheScopedDerivedName() throws {
-        let reply = try round(session: nil, request: "r3", as: client)
+        let reply = try round(session: nil, request: "r3", as: clientID)
         XCTAssertEqual(
             reply["session_id"] as? String,
-            scopedPrefix + "rounds-" + client.prefix(8))
+            scopedPrefix + "rounds-" + clientID.prefix(8))
     }
 
     func testClientCannotCorrectAnOwnerRoundByName() throws {
         _ = try round(session: "codex-owner", request: "ro", as: nil)
         XCTAssertThrowsError(
-            try correct(session: "codex-owner", request: "ro", as: client))
+            try correct(session: "codex-owner", request: "ro", as: clientID))
         // The Owner's rows are untouched: both sides still stand.
         XCTAssertEqual(try provenance(session: "codex-owner", request: "ro"), 2)
     }
@@ -114,19 +117,19 @@ final class ChatToolNamespaceTests: XCTestCase {
         _ = try round(session: "codex-owner", request: "ro2", as: nil)
         // No session named: the lookup finds the Owner session, the namespace
         // rule re-scopes it, and no row exists there.
-        XCTAssertThrowsError(try correct(session: nil, request: "ro2", as: client))
+        XCTAssertThrowsError(try correct(session: nil, request: "ro2", as: clientID))
         XCTAssertEqual(try provenance(session: "codex-owner", request: "ro2"), 2)
     }
 
     func testClientCorrectsItsOwnRoundUnderTheUnscopedName() throws {
-        _ = try round(session: "mine", request: "rc", as: client)
-        let reply = try correct(session: "mine", request: "rc", as: client)
+        _ = try round(session: "mine", request: "rc", as: clientID)
+        let reply = try correct(session: "mine", request: "rc", as: clientID)
         XCTAssertEqual(reply["session_id"] as? String, scopedPrefix + "mine")
     }
 
     func testClientCorrectsItsOwnRoundByRequestId() throws {
-        _ = try round(session: "mine", request: "rc2", as: client)
-        let reply = try correct(session: nil, request: "rc2", as: client)
+        _ = try round(session: "mine", request: "rc2", as: clientID)
+        let reply = try correct(session: nil, request: "rc2", as: clientID)
         XCTAssertEqual(reply["session_id"] as? String, scopedPrefix + "mine")
     }
 }
