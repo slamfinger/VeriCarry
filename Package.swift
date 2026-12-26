@@ -359,7 +359,12 @@ let package = Package(
                 "VeriCarryRuntimeContract",
                 .product(name: "CSQLite", package: "CSQLite"),
             ],
-            path: "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests"
+            path: "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests",
+            // The format-swap fixtures are read straight from the source tree via
+            // #filePath (ESISFormatSwapProbeTests), not from Bundle.module, so they
+            // are not build inputs. Exclude them to silence SwiftPM's "unhandled
+            // files" warning; the files stay on disk where #filePath points.
+            exclude: ["Fixtures/format-swap"]
         ),
         .testTarget(
             name: "ExternalBrainTests",
