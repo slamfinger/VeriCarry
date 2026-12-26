@@ -541,6 +541,11 @@ extension ESISDatabase {
         clientIdentityID: String?, requestIdentity: String?, query: String,
         retainingDemandID: String?
     ) throws {
+        // No request identity means no request chain to retire inside. With
+        // NULL on both sides `request_identity IS ?` matches every other
+        // identity-less row, so two unrelated calls would retire each other's
+        // resolutions. Leave the chain alone instead of guessing.
+        guard let requestIdentity, !requestIdentity.isEmpty else { return }
         try execBinding("""
         UPDATE information_demands SET state='SUPERSEDED'
         WHERE (
@@ -580,6 +585,13 @@ extension ESISDatabase {
     /// so a demand an answer already advanced keeps its state. A superseded row
     /// was never advanced — the supersede pass only touches RESOLVED rows — so
     /// no advancement depends on the row that leaves the head.
+    ///
+    /// The caller's scope must be the one the row was written in (same
+    /// client/continuity/session priority and the same request identity as
+    /// `supersedeResolvedDemandsTx`): a demand id is content-addressed and
+    /// therefore guessable, and flipping another scope's row would move that
+    /// scope's demand chain, not this caller's. A mismatch is `false` — no
+    /// state changed, nothing superseded.
     @discardableResult
     public func reinstateSupersededDemand(
         demandID: String, sessionID: String?, continuityID: String? = nil,
@@ -591,19 +603,57 @@ extension ESISDatabase {
             guard let existing = try informationDemand(demandID: demandID),
                   existing.state == "SUPERSEDED", existing.query == query
             else { return false }
-            try supersedeResolvedDemandsTx(
+            guard try demandBelongsToScope(
                 demandID: demandID, sessionID: sessionID,
                 continuityID: continuityID, clientIdentityID: clientIdentityID,
-                requestIdentity: requestIdentity, query: query,
-                retainingDemandID: retainingDemandID)
+                requestIdentity: requestIdentity)
+            else { return false }
             let reinstated = try execBinding("""
             UPDATE information_demands SET state='RESOLVED'
             WHERE demand_id=? AND state='SUPERSEDED';
             """) { stmt in
                 try bind(stmt, 1, demandID)
             }
-            return reinstated == 1
+            guard reinstated == 1 else { return false }
+            // Only a row this caller actually reinstated may retire the head
+            // that displaced it; a failed reinstate leaves the chain untouched.
+            try supersedeResolvedDemandsTx(
+                demandID: demandID, sessionID: sessionID,
+                continuityID: continuityID, clientIdentityID: clientIdentityID,
+                requestIdentity: requestIdentity, query: query,
+                retainingDemandID: retainingDemandID)
+            return true
         }
+    }
+
+    /// Whether the stored demand sits in the caller's request chain, using the
+    /// same identity priority `supersedeResolvedDemandsTx` matches on: the
+    /// client identity when the row carries one, else the continuity id, else
+    /// the session id; and the request identity must be the caller's (NULL only
+    /// matches NULL, as SQL `IS` does).
+    private func demandBelongsToScope(
+        demandID: String, sessionID: String?, continuityID: String?,
+        clientIdentityID: String?, requestIdentity: String?
+    ) throws -> Bool {
+        let stmt = try prepare("""
+        SELECT client_identity_id, continuity_id, session_id, request_identity
+          FROM information_demands WHERE demand_id=?;
+        """)
+        defer { sqlite3_finalize(stmt) }
+        try bind(stmt, 1, demandID)
+        guard try stepRowOrDone(stmt) else { return false }
+        func text(_ index: Int32) -> String? {
+            sqlite3_column_text(stmt, index).map { String(cString: $0) }
+        }
+        let scopeMatches: Bool
+        if let stored = text(0) {
+            scopeMatches = stored == clientIdentityID
+        } else if let stored = text(1) {
+            scopeMatches = stored == continuityID
+        } else {
+            scopeMatches = text(2) == sessionID
+        }
+        return scopeMatches && text(3) == requestIdentity
     }
 
     /// Caller owns the transaction. Records the successful population for
