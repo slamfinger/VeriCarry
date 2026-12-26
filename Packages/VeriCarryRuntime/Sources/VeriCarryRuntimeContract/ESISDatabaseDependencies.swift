@@ -2,6 +2,15 @@ import Foundation
 import CSQLite
 
 extension ESISDatabase {
+    /// Hard ceiling on the size of one dependency closure. Invalidation walks
+    /// the closure and appends one validity event (plus a bridged-demand
+    /// update) per member inside one write transaction, so the closure is the
+    /// unit of work. Measured on the live library 2026-12-26: the largest
+    /// closure holds 1376 settlements (64 above 1024, none above 2048), so this
+    /// bound keeps ~3x headroom. Over the bound is refused — the caller's
+    /// transaction rolls back with nothing invalidated — never truncated.
+    public static let maximumDependencyClosure = 4096
+
     // MARK: - G2 dual-source dependency + local invalidation behavior
     //
     // The IS layer must do more than pass integrity_check: it has to carry TWO
@@ -788,8 +797,16 @@ extension ESISDatabase {
 
     /// Transitive dependents of a seed settlement set: the seeds themselves plus
     /// every settlement that (directly or indirectly) depends on them.
-    func transitiveDependents(seeds: [String]) throws -> [String] {
+    ///
+    /// Refuses, never truncates: a truncated closure would leave a dependent
+    /// marked valid after the source it rests on changed. Callers run inside
+    /// their own write transaction, so the refusal rolls the whole invalidation
+    /// back and no validity event is left behind.
+    func transitiveDependents(
+        seeds: [String], limit: Int = ESISDatabase.maximumDependencyClosure
+    ) throws -> [String] {
         guard !seeds.isEmpty else { return [] }
+        let cap = max(0, limit)
         let joined = seeds
             .map { "'\($0.replacingOccurrences(of: "'", with: "''"))'" }
             .joined(separator: ",")
@@ -817,6 +834,10 @@ extension ESISDatabase {
                 throw DatabaseError.sql("transitiveDependents: NULL identifier")
             }
             out.append(String(cString: c))
+            if out.count > cap {
+                throw DatabaseError.sql(
+                    "transitiveDependents: dependency closure exceeds \(cap) settlements")
+            }
         }
         return out
     }
