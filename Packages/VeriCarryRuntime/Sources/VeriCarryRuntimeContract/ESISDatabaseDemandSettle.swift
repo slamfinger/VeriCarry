@@ -34,6 +34,10 @@ extension ESISDatabase {
         case producerSettlementUnavailable(String)
         case advancementConflict(
             demandID: String, existingSettlementID: String, requestedSettlementID: String)
+        /// The demand row is bound to another execution state than the one the
+        /// advancing settlement was written for.
+        case demandStateMismatch(
+            demandID: String, demandStateID: String, settlementStateID: String)
     }
 
     /// The settlement that most recently answered this exact question in this

@@ -388,6 +388,13 @@ extension ESISDatabase {
                       existing.clientIdentityID == write.clientIdentityID,
                       write.clientIdentityID != nil || write.continuityID != nil
                         || existing.sessionID == write.sessionID,
+                      // The root scope and chat scope are part of the
+                      // evaluation, not decoration: a replay that names a
+                      // different one would be acknowledged while the row kept
+                      // the scope it was first written with.
+                      existing.rootIDs.map({ Set($0) }) == Set(write.rootIDs),
+                      try retrievalIncludeChat(demandID: write.demandID)
+                        == write.includeChat,
                       existing.inputDigest == write.inputDigest,
                       existingPayload == write.payload else {
                     throw InformationDemandError.retrievalPayloadConflict(
@@ -531,6 +538,18 @@ extension ESISDatabase {
         return InformationRetrievalCommit(
             retrievalSettlementID: settlementID,
             resultSHA256: resultSHA, resultObjectID: resultObjectID)
+    }
+
+    /// The chat-scope flag stored with this demand's retrieval settlement, or
+    /// nil when no such row exists. Used to refuse a replay that claims a
+    /// different scope than the one the stored evaluation recorded.
+    private func retrievalIncludeChat(demandID: String) throws -> Bool? {
+        let stmt = try prepare(
+            "SELECT include_chat FROM retrieval_settlements WHERE demand_id=?;")
+        defer { sqlite3_finalize(stmt) }
+        try bind(stmt, 1, demandID)
+        guard try stepRowOrDone(stmt) else { return nil }
+        return sqlite3_column_int64(stmt, 0) != 0
     }
 
     /// Retire every other RESOLVED resolution of this question in this request
@@ -841,6 +860,23 @@ extension ESISDatabase {
                 reason: "file-byte-observation")
         }
 
+        // An item-level claim is all-or-nothing. A caller that names an item
+        // but leaves one of its fields out used to fall through to the weaker
+        // file-level binding below, silently dropping the item identity, its
+        // content and its invalidation edge. Refuse the partial claim instead;
+        // only a binding with no item metadata at all is the legacy form.
+        let declaresItem = binding.itemKey != nil || binding.itemKeyword != nil
+            || binding.itemContent != nil || binding.itemLocator != nil
+        if declaresItem {
+            guard let itemKey = binding.itemKey, !itemKey.isEmpty,
+                  let itemKeyword = binding.itemKeyword, !itemKeyword.isEmpty,
+                  let itemContent = binding.itemContent, !itemContent.isEmpty,
+                  let itemLocator = binding.itemLocator, !itemLocator.isEmpty else {
+                throw DatabaseError.sql(
+                    "recordInformationRetrieval: incomplete source item metadata for "
+                        + "\(binding.rootID)/\(binding.relativePath)")
+            }
+        }
         if let itemKey = binding.itemKey,
            let itemKeyword = binding.itemKeyword,
            let itemContent = binding.itemContent,
@@ -1069,6 +1105,15 @@ extension ESISDatabase {
 
         guard let demand = try informationDemand(demandID: write.demandID) else {
             throw InformationDemandError.missingDemand(write.demandID)
+        }
+        // A demand written for one execution state is not advanced by another
+        // state's settlement: the advancement row and its edges would tie the
+        // demand to a state that never asked it. A demand with no state (the
+        // wire paths resolve without one) stays advanceable by any state.
+        if let demandState = demand.stateID, demandState != write.stateID {
+            throw InformationDemandError.demandStateMismatch(
+                demandID: write.demandID, demandStateID: demandState,
+                settlementStateID: write.stateID)
         }
         guard demand.retrievalSettlementID == write.retrievalSettlementID else {
             throw InformationDemandError.retrievalBindingMismatch(
