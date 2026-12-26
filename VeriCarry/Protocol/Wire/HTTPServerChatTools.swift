@@ -23,8 +23,16 @@ extension HTTPServer {
             // Session is a name, not a credential: a client that cannot name its
             // own scope still gets its round recorded under the identity it
             // authenticated with, and the reply says which name was used.
-            let sessionID = try strictOptionalString(arguments, "session_id")
+            // The deleted MCP facade used to namespace session_id before
+            // dispatch (26ce7751); the HTTP door must keep that rule, or a
+            // Client names an Owner session and writes into its memory. The
+            // provider hint is read from the name the caller gave, before the
+            // opaque client-identity prefix is added.
+            let namedSessionID = try strictOptionalString(arguments, "session_id")
                 ?? Self.derivedSessionID(clientIdentityID: clientIdentityID)
+            let sessionID = Self.scopedClientSessionID(
+                namedSessionID,
+                clientIdentityID: clientIdentityID ?? ESISDatabase.ownerNamespace)
             let requestID = try requiredString(arguments, "request_id")
             let userText = try requiredString(arguments, "user")
             let assistantText = try requiredString(arguments, "assistant")
@@ -50,7 +58,7 @@ extension HTTPServer {
             if let declared = declaredProvider {
                 provider = declared
             } else {
-                provider = Self.providerHint(forSessionID: sessionID) ?? "unknown"
+                provider = Self.providerHint(forSessionID: namedSessionID) ?? "unknown"
             }
             let createdAt = Date()
             let db = try openESISDatabase(databaseURL)
@@ -130,9 +138,16 @@ extension HTTPServer {
             let reason = try requiredString(arguments, "reason")
             let actor = try requiredString(arguments, "actor")
             let db = try openESISDatabase(databaseURL)
-            let sessionID = try requestedSessionID
+            // Same namespace rule as the round write: a Client's correction
+            // lands in its own scope. A request-id lookup that resolves to
+            // another namespace is re-scoped here, finds no row there, and
+            // refuses — the name never authorizes a cross-namespace write.
+            let resolvedSessionID = try requestedSessionID
                 ?? db.chatSessionID(requestID: requestID, role: role)
                 ?? Self.derivedSessionID(clientIdentityID: clientIdentityID)
+            let sessionID = Self.scopedClientSessionID(
+                resolvedSessionID,
+                clientIdentityID: clientIdentityID ?? ESISDatabase.ownerNamespace)
             let correction = try db.correctChatMessage(
                 sessionID: sessionID, requestID: requestID, role: role,
                 correctedText: text, reason: reason, actor: actor)
