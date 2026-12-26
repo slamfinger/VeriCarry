@@ -92,20 +92,6 @@ final class TopicSemanticGenesisTests: XCTestCase {
             """), 4)
     }
 
-    func testMigrationRepairIsIdempotentAtTheHead() throws {
-        let (url, db) = try open()
-        defer { db.close(); cleanup(url) }
-        // Repairing a record only re-runs migrations after the deleted row, so
-        // the deleted row has to be the head.
-        let head = ESISDatabase.currentSchemaVersion
-        try db.rawExec("DELETE FROM schema_migrations WHERE version=\(head);")
-        try db.runMigrations()
-        XCTAssertEqual(try db.count("schema_migrations WHERE version=\(head)"), 1)
-        XCTAssertEqual(try db.count("""
-            sqlite_master WHERE type='table' AND name='turn_memory'
-            """), 1, "rerunning the head must not perturb what it created")
-    }
-
     // MARK: - Mid-filter labels
 
     func testGreetingRecordsSemanticsWithoutCreatingATopic() async throws {

@@ -629,6 +629,10 @@
       "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseCoreHelpers.swift"
     },
     {
+      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseCurrentSchema.swift",
+      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseCurrentSchema.swift"
+    },
+    {
       "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseDemandSettle.swift",
       "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseDemandSettle.swift"
     },
@@ -655,18 +659,6 @@
     {
       "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseManagedCont.swift",
       "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseManagedCont.swift"
-    },
-    {
-      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseMigrationsV1ThroughV23.swift",
-      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseMigrationsV1ThroughV23.swift"
-    },
-    {
-      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseMigrationsV24ThroughV46.swift",
-      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseMigrationsV24ThroughV46.swift"
-    },
-    {
-      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseMigrationsV47ThroughV69.swift",
-      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseMigrationsV47ThroughV69.swift"
     },
     {
       "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseRoomCloseout.swift",
@@ -1151,6 +1143,10 @@
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/RetrievalRelevanceGateTests.swift",
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/RetrievalRelevanceGateTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/SchemaBaselineEquivalenceTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/SchemaBaselineEquivalenceTests.swift"
     },
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/SettlementAuthorityTests.swift",

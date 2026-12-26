@@ -17,11 +17,12 @@
 - **ContinuityContract.swift**（165）— 续接契约类型。
 - **DeclarativeResult.swift**（770）— 原生结果契约：SettlementAuthority 验证＋NativeSHA256（canImport fallback）。
 - **DirectoryManifestExport.swift**（258）— 目录清单导出。
-- **ESISDatabase.swift**（1,406）— ES/IS 主库：schema 常量与迁移协调器 `runMigrations`（migrationLock、freelist/VACUUM 维护、迁移头校验）；v1–v69 gate 搬到三个迁移扩展，其余领域写读已在独立扩展。
+- **ESISDatabase.swift**（693）— ES/IS 主库：schema 常量与建库协调器 `runMigrations`（migrationLock、一次性建库、pre-69 拒收、ahead 只读兼容、freelist/VACUUM 维护、迁移头校验）；v1–v69 阶梯已退役（owner 裁定 2026-12-27），其余领域写读已在独立扩展。
 - **ESISDatabaseAnswerReuse.swift**（1,140）— 信息复用与检索记录扩展：InformationReuseEvent/Error、commitReusedChatTurn、recordInformationReuse、recordInformationRetrieval、informationRetrievalPayload、recordInformationAdvancement、reinstateSupersededDemand 与 commitChatTurnWithSettle。
 - **ESISDatabaseCarrier.swift**（238）— IS 物理载体与依赖区间扩展：CarrierReport、IndexEntry/DependencyEntry、readObject、resolveIndexIdentity 及双时钟依赖区间。
 - **ESISDatabaseChatSession.swift**（351）— 会话链接与客户端身份扩展：insertChatSessionLink、currentChatStateID、latestUserQuestionText、执行状态身份查询、MCP/客户端身份注册与撤销、ClientExecutionState(s)、chatSessionIDs、结算身份查询、连续性绑定与 discardExecutionState。
 - **ESISDatabaseCoreHelpers.swift**（259）— 事务/语句/绑定助手扩展：rawExec、begin/commit/rollback、transaction/transactionResult、count、prepare/bind/execBinding/reset/stepRowOrDone、生产者身份绑定与 as-of 快照引用。
+- **ESISDatabaseCurrentSchema.swift**（843）— 现行 schema v69 唯一权威：从退役阶梯终态逐字捕获的 `currentSchemaV69`（全部表/索引/触发器/视图＋69 行迁移账）与 `createCurrentSchemaV69`（单事务、FK OFF 建表、恢复 FK ON、foreign_key_check 收口）。
 - **ESISDatabaseDemandSettle.swift**（255）— ES demand / IS 结算缝扩展：InformationDemandRow、demand 生命周期读取与状态推进。
 - **ESISDatabaseDependencies.swift**（1,143）— 双源依赖与本地失效：外部来源位置事件、来源依赖链接、依赖边、失效闭包、有效性事件、风险提示与结算风险报告。
 - **ESISDatabaseExternalFiles.swift**（288）— 外部根/文件索引扩展：upsertRoot、markRootScanned、indexExternalFile、importDirectoryNames、ensureSpaceForRoot、外部文件标题读写、indexAgentSession、ExternalFileRow 与 listExternalFiles。
@@ -29,9 +30,6 @@
 - **ESISDatabaseGraphAuthority.swift**（364）— 图读写权威扩展：GraphState 等读权威形状、readGraph/writeGraph 往返。
 - **ESISDatabaseLegacyGraph.swift**（234）— 旧 JSON 图导入扩展：LegacyGraphDocument、LegacyImportOutcome、importLegacyGraph 与 verifyReadBack。
 - **ESISDatabaseManagedCont.swift**（328）— 受管续接扩展：payload digest、幂等键、ManagedContinuationPlan/Commit、commitManagedContinuation、续接依赖/文件绑定/结算边、settlementBindings 与 latestSettlementID。
-- **ESISDatabaseMigrationsV1ThroughV23.swift**（369）— 迁移 v1–v23 扩展：`migrateV1ThroughV23IfNeeded`，逐版本保留原有 gate、SQL 与独立事务。
-- **ESISDatabaseMigrationsV24ThroughV46.swift**（706）— 迁移 v24–v46 扩展：`migrateV24ThroughV46IfNeeded`，逐版本保留原有 gate、SQL 与独立事务。
-- **ESISDatabaseMigrationsV47ThroughV69.swift**（850）— 迁移 v47–v69 扩展：`migrateV47ThroughV69IfNeeded`，逐版本保留原有 gate、SQL 与独立事务。
 - **ESISDatabaseRoomCloseout.swift**（602）— 一次性房间关闭与回填：RoomRule/TurnKey/TurnSpaceReport、房间规则编译匹配、resolveRoom、ensureRoomSchema、turn 证据与 digest 助手、assignTurnSpace 与 reconcileSessionAssignments。
 - **ESISDatabaseRoots.swift**（277）— 外部根扩展：removeRoot（含 detach 快照与失效闭包）、检索范围匹配 retrievalScopeIncludesRoot、listRoots、rootLocatorSnapshot 与 captureRootFiles。
 - **ESISDatabaseSettleConsume.swift**（386）— 结算消费扩展：SettlementConsumptionPlan、recordSettleConsume、复用声明、settlementConsumption(s) 读取与 SettlementConsumptionRow。

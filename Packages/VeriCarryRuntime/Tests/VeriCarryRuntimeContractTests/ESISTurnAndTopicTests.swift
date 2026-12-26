@@ -292,37 +292,6 @@ final class ESISTurnAndTopicTests: ESISDatabaseTestCase {
         XCTAssertEqual(try db.turnDispositions(sessionID: "early-aux").first?.canonicalTurnIndex, 1)
     }
 
-    func testLegacyClientTurnIndexesArePreservedButExcludedFromLedger() throws {
-        let (url, db) = try open("l63-legacy")
-        defer { db.close(); cleanup(url) }
-        try db.rawExec("""
-            INSERT INTO chat_turn_ledger(session_id, turn_index, request_id, seen_at)
-            VALUES ('codex-01a1dbc5-feb8-7851-b8b8-9ffff000d986', 20261134,
-                    'polluted-request', '2026-11-29T00:00:00Z');
-            DELETE FROM schema_migrations WHERE version>=57;
-            DROP TABLE turn_dispositions;
-            """)
-        try db.runMigrations()
-        let ledger = try db.turnLedger(
-            sessionID: "codex-01a1dbc5-feb8-7851-b8b8-9ffff000d986")
-        XCTAssertEqual(ledger.highest, 0)
-        XCTAssertEqual(ledger.entered, 0)
-        XCTAssertEqual(ledger.missing, [])
-        XCTAssertEqual(try db.count("chat_turn_ledger"), 1)
-        let disposition = try db.scalarCount("""
-            SELECT COUNT(*) FROM turn_dispositions
-             WHERE disposition='legacy_turn_index'
-               AND session_id='codex-01a1dbc5-feb8-7851-b8b8-9ffff000d986'
-               AND source_turn_index=20261134;
-            """)
-        XCTAssertEqual(disposition, 1)
-        let allocated = try db.settleLiveTurn(
-            sessionID: "codex-01a1dbc5-feb8-7851-b8b8-9ffff000d986",
-            requestID: "clean-request", question: "new question", answer: "new answer",
-            declaredAux: false, transcriptAuxiliary: false)
-        XCTAssertEqual(allocated.turnIndex, 1)
-    }
-
     // MARK: - Canonical demand-input collision regressions
     func testCanonicalDemandInputSeparatesDelimiterCollisionAndPreservesLegacyEncoding() throws {
         let digestA = NativeSHA256.hexDigest(Data("alpha".utf8))

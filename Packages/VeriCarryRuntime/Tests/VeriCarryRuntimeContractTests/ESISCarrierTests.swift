@@ -340,67 +340,6 @@ final class ESISCarrierTests: XCTestCase {
 
     // MARK: - Upgrade from a pre-carrier (v7) database
 
-    func testV8BackfillMovesLegacyInlinePayloads() throws {
-        let (url, db) = try open("backfill")
-        // Seed inline rows the way a v7 database wrote them, then roll the
-        // migration head back so the v8 backfill runs on this same file.
-        try rawExec(url, """
-        INSERT INTO roots(root_id, category, display_name, locator_type, status, created_at, last_scanned_at)
-            VALUES('work','work',NULL,'path','present','2026-11-06T00:00:00Z','2026-11-06T00:00:00Z');
-        INSERT INTO file_contents(root_id, relative_path, content_sha256, content, settled_at)
-            VALUES('work','a.md','stale-digest','legacy file','2026-11-06T00:00:00Z');
-        INSERT INTO external_files(
-            root_id, relative_path, kind, size, modified_at, content_digest,
-            indexed_at, last_seen_at, status)
-            VALUES('work','a.md','md',11,NULL,'stale-digest','2026-11-06T00:00:00Z','2026-11-06T00:00:00Z','present');
-        INSERT INTO chat_messages(session_id, role, content, model, content_sha256, created_at)
-            VALUES('s','user','legacy chat',NULL,'stale-digest','2026-11-06T00:00:00Z');
-        INSERT INTO retrieval_settlements(
-            demand_id, query, root_ids, inputs_digest, result_sha256, result_json,
-            hit_count, status, settled_at)
-            VALUES('d','q','work','i','stale-digest',
-                   '[{"rootID":"work","relativePath":"a.md","lineNo":1,"lineText":"legacy file"}]',
-                   1,'valid','2026-11-06T00:00:00Z');
-        INSERT INTO settlements(
-            settlement_id, state_id, schema_version, payload, payload_digest, signature,
-            contract_version, settled_at, validation_status)
-            VALUES('11111111-1111-1111-1111-111111111111', NULL, 'v1', X'7061796C6F6164',
-                   'stale-digest', NULL, 'v', '2026-11-06T00:00:00Z', 'VALID');
-        DELETE FROM schema_migrations WHERE version >= 8;
-        """)
-        XCTAssertEqual(try db.schemaVersion(), 7)
-
-        try db.runMigrations()
-        // v8 backfill re-applies on top of the rolled-back head, then the chain
-        // runs through to the current head.
-        XCTAssertEqual(try db.schemaVersion(), ESISDatabase.currentSchemaVersion)
-
-        let report = try db.carrierReport(deepVerify: true)
-        XCTAssertEqual(report.unaddressedFileContents, 0)
-        XCTAssertEqual(report.unaddressedChatMessages, 0)
-        XCTAssertEqual(report.unaddressedRetrievalResults, 0)
-        XCTAssertEqual(report.unaddressedSettlements, 0)
-        XCTAssertEqual(report.inlineLegacyPayloads, 0)
-        XCTAssertEqual(report.danglingReferences, 0)
-        XCTAssertEqual(report.corruptObjects, 0)
-        XCTAssertEqual(report.objectCount, 6)  // payload + summary + the v50 digest carrier object
-        XCTAssertEqual(report.dependencyEntries, 2,
-                       "file backfill appends a provenance revision (v8) and the v50 backfill appends one more")
-
-        XCTAssertEqual(try db.searchSettledContent(query: "legacy").first?.relativePath, "a.md")
-        XCTAssertEqual(try db.listChatMessages(sessionID: "s").first?.content, "legacy chat")
-        XCTAssertEqual(String(data: try db.readSettlementReceipts().first!.payload,
-                              encoding: .utf8), "payload")
-        let demand = try XCTUnwrap(db.resolveIndexIdentity("demand:d"))
-        let hits = try JSONDecoder().decode([ESISDatabase.ContentHit].self,
-                                            from: try db.readObject(demand.objectID))
-        XCTAssertEqual(hits.first?.lineText, "legacy file")
-        XCTAssertEqual(try db.resolveIndexIdentity("file:work/a.md")?.objectID,
-                       try db.externalFileDigest(rootID: "work", relativePath: "a.md"))
-        db.close()
-        cleanup(url)
-    }
-
     // MARK: - Demand results
 
     func testDemandCacheDoesNotReuseAStalePhysicalLocatorResult() throws {
@@ -757,39 +696,6 @@ final class ESISCarrierTests: XCTestCase {
         XCTAssertTrue(try db.integrityCheck())
     }
 
-    /// v29: wipe demand-input candidate rows once, keep other reasons, reinstall the
-    /// append-only trigger — cleanup is explicit maintenance, not removing protection.
-    func testMigrationTwentyNineDropsOnlyDemandInputCandidates() throws {
-        let (url, db) = try open("v29-drop-candidates")
-        defer { cleanup(url) }
-        db.close()
-
-        var handle: OpaquePointer?
-        XCTAssertEqual(sqlite3_open(url.path, &handle), SQLITE_OK)
-        var message: UnsafeMutablePointer<CChar>?
-        let seed = """
-        INSERT INTO is_dependency_entries(
-            dependency_id, content_address, revision, reason, recorded_at)
-        VALUES('demand:d1 -> file:a', 'aa', 1, 'demand-input', '2026-11-11T00:00:00Z'),
-              ('demand:d1 -> file:b', 'bb', 1, 'demand-input', '2026-11-11T00:00:00Z'),
-              ('file:a', 'aa', 1, 'content-settle', '2026-11-11T00:00:00Z');
-        DELETE FROM schema_migrations WHERE version >= 29;
-        """
-        XCTAssertEqual(sqlite3_exec(handle, seed, nil, nil, &message), SQLITE_OK,
-                       message.map { String(cString: $0) } ?? "")
-        sqlite3_close(handle)
-
-        let reopened = try ESISDatabase(url: url)
-        defer { reopened.close() }
-        try reopened.runMigrations()
-        XCTAssertEqual(try reopened.count("is_dependency_entries"), 1,
-                       "只留 content-settle 那一条")
-        XCTAssertEqual(
-            try rawText(url, "SELECT reason FROM is_dependency_entries;"), "content-settle")
-        XCTAssertThrowsError(try rawExec(url, "DELETE FROM is_dependency_entries;"),
-                             "清理之后 append-only 触发器必须还在")
-    }
-
     /// v30: the query column stores only the question's opening (200 chars); the full text
     /// lives in the digest object. Rows on disk get shorter; reads still return the full question.
     func testLongSummaryQueryIsShortenedOnDiskAndRestoredOnRead() throws {
@@ -827,48 +733,6 @@ final class ESISCarrierTests: XCTestCase {
         XCTAssertTrue(summary.queryTruncated)
         let cited = try db.citableSettlementSummaries(sessionID: "elsewhere")
         XCTAssertEqual(cited.first?.query, longQuery)
-    }
-
-    /// v30 migration: existing long queries get truncated and marked; short ones untouched.
-    func testMigrationThirtyShortensExistingQueryRows() throws {
-        let (url, db) = try open("v30-migrate")
-        defer { cleanup(url) }
-        db.close()
-
-        let long = String(repeating: "长问题", count: 300)
-        var handle: OpaquePointer?
-        XCTAssertEqual(sqlite3_open(url.path, &handle), SQLITE_OK)
-        var message: UnsafeMutablePointer<CChar>?
-        let seed = """
-        INSERT INTO settlement_summaries(
-            settlement_id, session_id, query, summary, summary_sha256,
-            summary_object_id, source_payload_digest, created_at)
-        VALUES('s-long', 's', '\(long)', 'ok', 'h',
-               '\(String(repeating: "a", count: 64))', 'd', '2026-11-11T00:00:00Z'),
-              ('s-short', 's', '短问题', 'ok', 'h',
-               '\(String(repeating: "b", count: 64))', 'd', '2026-11-11T00:00:01Z');
-        DELETE FROM schema_migrations WHERE version >= 30;
-        """
-        XCTAssertEqual(sqlite3_exec(handle, seed, nil, nil, &message), SQLITE_OK,
-                       message.map { String(cString: $0) } ?? "")
-        sqlite3_close(handle)
-
-        let reopened = try ESISDatabase(url: url)
-        defer { reopened.close() }
-        try reopened.runMigrations()
-        XCTAssertEqual(
-            try rawText(url, "SELECT LENGTH(query) FROM settlement_summaries WHERE settlement_id='s-long';"),
-            "200")
-        XCTAssertEqual(
-            try rawText(url, "SELECT query_truncated FROM settlement_summaries WHERE settlement_id='s-long';"),
-            "1")
-        XCTAssertEqual(
-            try rawText(url, "SELECT query FROM settlement_summaries WHERE settlement_id='s-short';"),
-            "短问题",
-            "短问题不动，也不打标记")
-        XCTAssertEqual(
-            try rawText(url, "SELECT query_truncated FROM settlement_summaries WHERE settlement_id='s-short';"),
-            "0")
     }
 
     /// v31: one turn's digest writes one digest row + one word set; rewriting the same turn
@@ -940,40 +804,6 @@ final class ESISCarrierTests: XCTestCase {
         XCTAssertThrowsError(
             try db.recordTurnDigest(sessionID: "s", turnIndex: 2, digest: "   ", keywords: "x"),
             "空摘要不许落库")
-    }
-
-    /// v31 migration: build the three helper tables; rows with a title are marked filename,
-    /// rows without a title are not (placeholder and real titles must stay distinguishable).
-    func testMigrationThirtyOneCreatesTurnDigestTables() throws {
-        let (url, db) = try open("v31-migrate")
-        defer { cleanup(url) }
-        db.close()
-
-        try rawExec(url, """
-        DROP TABLE IF EXISTS turn_keywords;
-        DROP TABLE IF EXISTS keywords;
-        DROP TABLE IF EXISTS turn_digests;
-        ALTER TABLE external_files DROP COLUMN title_source;
-        INSERT INTO roots(root_id, category, display_name, locator_type, status)
-            VALUES('work','work',NULL,'path','present');
-        INSERT INTO external_files(root_id, relative_path, title, status)
-            VALUES('work','a.md','甲文件','present'),
-                  ('work','b.md',NULL,'present');
-        DELETE FROM schema_migrations WHERE version >= 31;
-        """)
-
-        let reopened = try ESISDatabase(url: url)
-        defer { reopened.close() }
-        try reopened.runMigrations()
-        XCTAssertEqual(try reopened.schemaVersion(), ESISDatabase.currentSchemaVersion)
-        XCTAssertEqual(try reopened.count("turn_digests"), 0)
-        XCTAssertEqual(try reopened.count("keywords"), 0)
-        XCTAssertEqual(
-            try rawText(url, "SELECT title_source FROM external_files WHERE relative_path='a.md';"),
-            "filename")
-        XCTAssertEqual(
-            try rawText(url, "SELECT COALESCE(title_source,'-') FROM external_files WHERE relative_path='b.md';"),
-            "-", "没标题的行不该被标成 filename")
     }
 
     /// v32: the same bytes settled under two spaces must have identical edge addresses, only
@@ -1594,32 +1424,6 @@ final class ESISCarrierTests: XCTestCase {
         XCTAssertEqual(try db.turnsWithThinKeywordsCount(), 1)
         XCTAssertEqual(try db.turnsWithThinKeywords().count, 1)
         XCTAssertEqual(try db.turnsWithThinKeywords().first?.turnIndex, 2)
-    }
-
-    /// v32 migration: one space per existing root; title = last path segment, marked placeholder.
-    func testMigrationThirtyTwoBackfillsOneSpacePerRoot() throws {
-        let (url, db) = try open("v32-migrate")
-        defer { cleanup(url) }
-        db.close()
-
-        try rawExec(url, """
-        INSERT INTO roots(root_id, category, display_name, locator_type, status)
-            VALUES('work-a','work','/srv/Desktop/项目甲','path','present'),
-                  ('work-b','work','/srv/Desktop/项目乙','path','present');
-        DELETE FROM schema_migrations WHERE version >= 32;
-        DROP TABLE spaces;
-        """)
-
-        let reopened = try ESISDatabase(url: url)
-        defer { reopened.close() }
-        try reopened.runMigrations()
-        XCTAssertEqual(try reopened.schemaVersion(), ESISDatabase.currentSchemaVersion)
-        XCTAssertEqual(try reopened.count("spaces"), 2)
-        XCTAssertEqual(try reopened.listSpaces().map(\.title).sorted(),
-                       ["项目乙", "项目甲"])
-        let space = try XCTUnwrap(try reopened.space(forRoot: "work-a"))
-        XCTAssertEqual(space.titleSource, "filename", "占位标题，人还没改过")
-        XCTAssertEqual(space.kind, "directory")
     }
 
     /// A: whoever adds the directory fixes the space identity; title defaults to folder name.
