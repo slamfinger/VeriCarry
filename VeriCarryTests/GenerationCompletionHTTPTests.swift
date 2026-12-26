@@ -48,6 +48,7 @@ final class GenerationCompletionHTTPTests: XCTestCase {
         private var _generate = 0
         nonisolated(unsafe) var text = ""
         nonisolated(unsafe) var completion: GenerationCompletion = .complete
+        nonisolated(unsafe) var usage: GenerationUsageReport?
         func bump() { lock.withLock { _generate += 1 } }
         var generate: Int { lock.withLock { _generate } }
     }
@@ -163,7 +164,7 @@ final class GenerationCompletionHTTPTests: XCTestCase {
                 if sessionId != "vericarry-turn-digest" { stub.bump() }
                 onChunk(stub.text)
                 return GenerationResult(
-                    text: stub.text, usage: nil, completion: stub.completion)
+                    text: stub.text, usage: stub.usage, completion: stub.completion)
             },
             forkBranchHandler: { _, _, _, target in
                 SessionCacheMetadata(
@@ -521,6 +522,39 @@ final class GenerationCompletionHTTPTests: XCTestCase {
     }
 
     // MARK: - 5) The streaming chat wire carries the same verdict
+
+    /// OpenAI's chat.completion always carries usage; the engine's counts were
+    /// dropped on the non-streaming wire (only the stream's include_usage chunk
+    /// ever emitted them).
+    @MainActor
+    func testChatNonStreamingCarriesUsage() async throws {
+        let session = "completion-chat-usage-\(UUID().uuidString)"
+        try await withServer {
+            stub.completion = .complete
+            stub.text = "USAGE-1"
+            stub.usage = GenerationUsageReport(
+                promptTokens: 12, generationTokens: 5, cachedPromptTokens: 4)
+            let withUsage = try await dispatch(
+                chatBody(session: session, input: "report usage"),
+                path: "/v1/chat/completions")
+            XCTAssertEqual(withUsage.status, 200)
+            let usage = try XCTUnwrap(withUsage.body["usage"] as? [String: Any])
+            XCTAssertEqual(usage["prompt_tokens"] as? Int, 12)
+            XCTAssertEqual(usage["completion_tokens"] as? Int, 5)
+            XCTAssertEqual(usage["total_tokens"] as? Int, 17)
+            XCTAssertEqual(
+                (usage["prompt_tokens_details"] as? [String: Any])?["cached_tokens"] as? Int, 4)
+
+            // No counts from the engine → no usage key: the shape is unchanged.
+            stub.usage = nil
+            stub.text = "USAGE-2"
+            let bare = try await dispatch(
+                chatBody(session: session, input: "report usage again"),
+                path: "/v1/chat/completions")
+            XCTAssertEqual(bare.status, 200)
+            XCTAssertNil(bare.body["usage"])
+        }
+    }
 
     @MainActor
     func testCappedChatStreamTerminatesWithLength() async throws {

@@ -408,6 +408,12 @@ extension HTTPServer {
                 reasoningTruncated: reasoning.truncated,
                 config: config
             )
+            // OpenAI's chat.completion always carries usage; the streaming wire
+            // only sends it on include_usage, which is why only that wire had it.
+            // Absent when the engine reported no counts (a stub or a cancelled report).
+            if let usage = result.usage {
+                responseBody["usage"] = Self.chatUsagePayload(usage)
+            }
 
             if keepalive.committed {
                 sendDeferredJSONTerminal(
@@ -526,30 +532,36 @@ extension HTTPServer {
     /// Non-streaming long-silence keepalive handle shared by three handlers: the
     /// generation finisher calls settle() (idempotent); final send reads committed to
     /// choose normal path (error status preserved) or bare JSON after 200 headers.
+    ///
+    /// One lock owns the choice between "the handler writes the whole response"
+    /// and "the timer committed the 200 head first": the timer claims the head
+    /// AND enqueues it in the same critical section `settle()` reads, and both
+    /// head and terminal ride the connection's serial send queue. Otherwise a
+    /// generation finishing at the 240 s boundary could let the handler enqueue
+    /// its full response before the timer's head was enqueued (head printed
+    /// after the body), or after the timer's guard but before its commit (two
+    /// heads on one response).
     final class NonStreamingKeepalive {
 
-        private let settled: Locked<Bool>
-
-        private let headCommitted: Locked<Bool>
+        /// 0 waiting · 1 head committed by the timer · 2 settled by the handler first
+        private let state: Locked<Int>
 
         private let task: Task<Void, Never>
 
         init(
-            settled: Locked<Bool>,
-            headCommitted: Locked<Bool>,
+            state: Locked<Int>,
             task: Task<Void, Never>
         ) {
-            self.settled = settled
-            self.headCommitted = headCommitted
+            self.state = state
             self.task = task
         }
 
         var committed: Bool {
-            headCommitted.value
+            state.value == 1
         }
 
         func settle() {
-            settled.mutate { $0 = true }
+            state.mutate { if $0 == 0 { $0 = 2 } }
             task.cancel()
         }
     }
@@ -574,8 +586,7 @@ extension HTTPServer {
         context: ConnectionContext
     ) -> NonStreamingKeepalive {
 
-        let settled = Locked(false)
-        let headCommitted = Locked(false)
+        let state = Locked(0)
 
         let task = Task { [weak self, weak context] in
             try? await Task.sleep(
@@ -586,15 +597,22 @@ extension HTTPServer {
                 !Task.isCancelled,
                 let self,
                 let context,
-                !context.closed,
-                !settled.value
+                !context.closed
             else {
                 return
             }
 
-            headCommitted.mutate { $0 = true }
-
-            self.sendDeferredJSONHead(context: context)
+            // Claim and enqueue the head under the handle's lock (sendQueue.async
+            // never blocks): a handler settling concurrently either sees
+            // committed and queues its terminal behind this head on the same
+            // serial queue, or settles first and this claim fails.
+            let claimed = state.mutateReturning { value -> Bool in
+                guard value == 0 else { return false }
+                value = 1
+                self.sendDeferredJSONHead(context: context)
+                return true
+            }
+            guard claimed else { return }
 
             while !Task.isCancelled {
                 try? await Task.sleep(
@@ -604,7 +622,7 @@ extension HTTPServer {
                 guard
                     !Task.isCancelled,
                     !context.closed,
-                    !settled.value
+                    state.value == 1
                 else {
                     return
                 }
@@ -618,8 +636,7 @@ extension HTTPServer {
         }
 
         return NonStreamingKeepalive(
-            settled: settled,
-            headCommitted: headCommitted,
+            state: state,
             task: task
         )
     }
@@ -679,12 +696,13 @@ extension HTTPServer {
         let head = Self.serializeHead(
             status: 200, reason: "OK", headers: headers, close: false)
 
-        context.sendWireChunk(Data(head.utf8), isComplete: false) {
-            [weak self, weak context] error in
-            guard let self, let context, let error else { return }
-            self.terminateForClientGone(context)
-            _ = error
-        }
+        // Same serial send queue as the terminal body (sendRaw → enqueueSend),
+        // so a claimed head can never be overtaken by the JSON body.
+        sendRaw(
+            Data(head.utf8),
+            context: context,
+            close: false
+        )
     }
 
     /// keepalive-mode final send: headers committed, full JSON body sent directly
