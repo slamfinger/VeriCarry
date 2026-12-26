@@ -99,18 +99,14 @@ extension HTTPServer {
     func handleVericarryReconcile(
         _ request: HTTPRequest, context: ConnectionContext
     ) async throws {
-        var category = "work"
-        var maxAge: Double = 0
-        if !request.body.isEmpty,
-            let object = try? JSONSerialization.jsonObject(with: request.body)
-                as? [String: Any]
-        {
-            if let value = object["category"] as? String, !value.isEmpty {
-                category = value
-            }
-            if let value = object["max_age_seconds"] as? Double, value > 0 {
-                maxAge = value
-            }
+        let arguments: (category: String, maxAgeSeconds: Double)
+        do {
+            arguments = try Self.reconcileArguments(request.body)
+        } catch {
+            sendJSON(
+                ["error": "INVALID_BODY", "detail": String(describing: error)],
+                status: 400, on: context.connection, context: context)
+            return
         }
         guard let db = try? ESISDatabase(
             url: ManagedPaths.databaseURL, createIfNeeded: false)
@@ -122,10 +118,10 @@ extension HTTPServer {
         }
         do {
             let result = try db.reconcileRegisteredRoots(
-                category: category, minAgeSeconds: maxAge)
+                category: arguments.category, minAgeSeconds: arguments.maxAgeSeconds)
             sendJSON(
                 [
-                    "category": category,
+                    "category": arguments.category,
                     "root_count": result.rootCount,
                     "settled_roots": result.settledRoots,
                     "fresh_roots": result.freshRoots,
@@ -144,5 +140,37 @@ extension HTTPServer {
                 ["error": "RECONCILE_FAILED", "detail": "\(error)"],
                 status: 500, on: context.connection, context: context)
         }
+    }
+
+    /// An absent body means the defaults; a present body must be a JSON object
+    /// with well-typed fields. A malformed body must not silently run the
+    /// default reconcile while the caller believes its parameters applied.
+    static func reconcileArguments(
+        _ body: Data
+    ) throws -> (category: String, maxAgeSeconds: Double) {
+        var category = "work"
+        var maxAge: Double = 0
+        guard !body.isEmpty else { return (category, maxAge) }
+        guard let object = try? JSONSerialization.jsonObject(with: body)
+            as? [String: Any]
+        else {
+            throw InformationToolError.invalidArguments(
+                "a JSON object is required when a body is present")
+        }
+        if let value = object["category"] {
+            guard let text = value as? String, !text.isEmpty else {
+                throw InformationToolError.invalidArguments(
+                    "category must be a non-empty string")
+            }
+            category = text
+        }
+        if let value = object["max_age_seconds"] {
+            guard let number = value as? Double, number >= 0 else {
+                throw InformationToolError.invalidArguments(
+                    "max_age_seconds must be a number >= 0")
+            }
+            maxAge = number
+        }
+        return (category, maxAge)
     }
 }
