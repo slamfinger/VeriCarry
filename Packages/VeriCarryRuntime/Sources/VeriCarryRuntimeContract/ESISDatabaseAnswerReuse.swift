@@ -738,7 +738,8 @@ extension ESISDatabase {
         let oldItems = try prepare("""
         SELECT source_item_id, item_key
           FROM external_source_items
-         WHERE dependency_id=? AND substr(item_key,1,?)=?;
+         WHERE dependency_id=? AND substr(item_key,1,?)=?
+         ORDER BY source_item_id;
         """)
         defer { sqlite3_finalize(oldItems) }
         try bind(oldItems, 1, dependencyID)
