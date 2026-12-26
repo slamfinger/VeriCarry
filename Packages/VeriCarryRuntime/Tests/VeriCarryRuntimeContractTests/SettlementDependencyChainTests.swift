@@ -128,4 +128,35 @@ final class SettlementDependencyChainTests: XCTestCase {
         XCTAssertEqual(try f.db.settlementValidity(b), "invalid")
         XCTAssertEqual(try f.db.settlementValidity(c), "invalid")
     }
+
+    /// A closure larger than the bound is refused, not truncated, and the refusal
+    /// leaves no partial invalidation behind: B owns S0..S4 (5 members), so the
+    /// closure of S0 is exactly 5.
+    func testClosureAboveTheBoundIsRefusedWithoutPartialInvalidation() throws {
+        let f = try makeFixture("bound")
+        defer { cleanup(f) }
+
+        let ids = try (0..<5).map { try makeSource(f, linkFile: false, state: "B\($0)") }
+        for i in 1..<ids.count {
+            try f.db.addDependency(fromSettlement: ids[i], toSettlement: ids[i - 1])
+        }
+
+        XCTAssertEqual(try f.db.transitiveDependents(seeds: [ids[0]], limit: 5).count, 5,
+                       "闭包含种子自身：刚好等于上限要受理")
+        XCTAssertThrowsError(try f.db.transitiveDependents(seeds: [ids[0]], limit: 4)) { error in
+            XCTAssertTrue("\(error)".contains("dependency closure exceeds 4"), "\(error)")
+        }
+        XCTAssertEqual(
+            try f.db.transitiveDependents(seeds: [ids[0]]).count, 5,
+            "默认上限之内的链不受影响")
+
+        // 拒绝发生在写失效之前：同一事务里闭包超限 → 整笔回滚，一行都不该被改成 invalid。
+        XCTAssertThrowsError(try f.db.transactionResult {
+            let closure = try f.db.transitiveDependents(seeds: [ids[0]], limit: 2)
+            try f.db.markSettlesInvalidTx(closure, cause: "test-bound")
+        })
+        for id in ids {
+            XCTAssertEqual(try f.db.settlementValidity(id), "valid")
+        }
+    }
 }
