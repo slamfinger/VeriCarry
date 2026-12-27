@@ -704,3 +704,44 @@ owner 裁定（2026-12-27）：只有本机一个数据库（已在 schema 69）
 - 一次性建库路径未在装机件上对全新空库实跑（等价性由测试与三方 dump 对比证明）；
   pre-69 拒收无实机流量读数（owner 裁定无此类库，单测兜底）。
 - 未做全新机器零配置首启与第三方环境；ad-hoc 签名、未公证。
+
+## 二十六、本构建（68）相对（67）
+
+两轮审计的修复（第十七轮多模态、第十八轮非流式应答层）＋一条 CI 车道补挂。
+
+### 改了什么
+
+- 内容部件（part）与多模态形态（`db98820a`）：非文本内容部件穿过 IR 规范化/适配、
+  前缀挂接、digest 替换与云端出站写回四段链路（4 类 6 处）；此前它们在这些路径上被
+  抹成纯文本。
+- 非流式 `/v1/chat/completions` 带上 `usage`（`5ebfb018`）：`result.usage` 非空时按
+  OpenAI 形状输出，含缓存计数则带 `prompt_tokens_details.cached_tokens`；引擎没给计数就
+  不加键。
+- 非流式 keepalive 的 240 s 边界竞态（`5ebfb018`）：`NonStreamingKeepalive` 改为单一
+  `Locked<Int>`（0 等待 / 1 定时器已占头 / 2 处理器先结算），定时器在同一临界区内占头并把
+  头入队（`sendRaw` → 串行 `sendQueue`），`settle()` 置 2；头与终态体同队。
+- CI（`b4808f50`）：`GenerationCompletionHTTPTests/testChatNonStreamingCarriesUsage` 挂进
+  macOS answer-reuse 隔离车道（`--expected-cases` 6→7）；此前该回归不被任何车道选中。
+- 仅测试（`354a5fc4`）：format-swap 夹具排除出 contract 测试 target。
+
+### 咨询与核对
+
+- 第十七轮咨询 gpt-6-luna（high）：采纳 tool_calls + content 渲染修复、canonical-JSON
+  往返不变量、「`MLXSessionOps.makeChatMessages` 保持纯文本（只在 wire 层保留）」；
+  逐条核对代码后落地。
+- 第十八轮咨询 gpt-6-luna（high）：唯一发现＝非流式缺 `usage`（核对成立，行号无误）；
+  它没看出 keepalive 的 TOCTOU（题面点了 keepalive 时序），由自读代码补上。
+
+### 测试与验证
+
+- CI push run `52020848810`（head `b4808f50`）**completed success**：12 success + 1 skipped；
+  隔离车道 `Executed 7 tests, with 0 failures`，含
+  `testChatNonStreamingCarriesUsage passed (1.033 seconds)`。
+- 打包与装机读数（DMG 身份、擦除、签名、卷内版本、装机后 200 读数）见
+  [`PACK_v2.2.8-build68_20261227.md`](PACK_v2.2.8-build68_20261227.md)。
+
+### 未证明的边界（本构建）
+
+- 两处修复与多模态保留都没有装机件上的真实模型/真实图片流量读数；证据是隔离车道、
+  单测与代码读数。
+- 未打 tag、未发 Release；ad-hoc 签名、未公证。
