@@ -150,9 +150,22 @@ extension HTTPServer {
                     _ = sink.emit(encoder.mutateReturning { $0.toolCall(call) })
                 },
                 { _ in })
+            let stopReason = hadTools.value
+                ? "tool_use" : AnthropicStopReason.normal(result.completion)
+            guard let stopReason else {
+                // Cancelled / unconfirmed: no Anthropic stop_reason names this,
+                // so the stream ends with an error event instead of a
+                // message_delta that would read as a finished answer.
+                _ = sink.emit(AnthropicStreamEncoder.errorEvent(
+                    "api_error", AnthropicStopReason.unnamed(result.completion)))
+                sink.settle(result.text, result.completion, hadTools.value)
+                closeStream(context)
+                return .failed(
+                    "generation_" + AnthropicStopReason.unnamed(result.completion))
+            }
             _ = sink.emit(encoder.mutateReturning {
                 $0.finish(
-                    stopReason: hadTools.value ? "tool_use" : "end_turn",
+                    stopReason: stopReason,
                     outputTokens: result.usage?.generationTokens ?? 0)
             })
             sink.settle(result.text, result.completion, hadTools.value)
@@ -189,11 +202,22 @@ extension HTTPServer {
                 { _ in },
                 { call in toolCalls.mutate { $0.append(call) } },
                 { _ in })
+            let stopReason = toolCalls.value.isEmpty
+                ? AnthropicStopReason.normal(result.completion) : "tool_use"
+            guard let stopReason else {
+                sink.settle(result.text, result.completion, !toolCalls.value.isEmpty)
+                sendAnthropicError(
+                    "api_error", AnthropicStopReason.unnamed(result.completion),
+                    status: 502, context: context)
+                return .failed(
+                    "generation_" + AnthropicStopReason.unnamed(result.completion))
+            }
             let body = AnthropicMessageBody.message(
                 modelID: turn.modelID,
                 messageID: "msg_" + UUID().uuidString.lowercased(),
                 text: result.text,
                 toolCalls: toolCalls.value,
+                stopReason: stopReason,
                 promptTokens: result.usage?.promptTokens,
                 outputTokens: result.usage?.generationTokens)
             guard !context.closed,
@@ -283,9 +307,14 @@ extension HTTPServer {
         }
         let tools = ir.conversation.tools.isEmpty
             ? nil : ir.conversation.renderChatTools()
-        guard let toolChoice = Self.anthropicToolChoice(json["tool_choice"]),
-              isToolChoiceSelectionValid(toolChoice, tools: tools)
-        else {
+        guard let toolChoice = Self.anthropicToolChoice(json["tool_choice"]) else {
+            sendAnthropicError(
+                "invalid_request_error",
+                "tool_choice must be an object with a known type",
+                status: 400, context: context)
+            return nil
+        }
+        guard isToolChoiceSelectionValid(toolChoice, tools: tools) else {
             sendAnthropicError(
                 "invalid_request_error", "tool_choice does not match tools",
                 status: 400, context: context)

@@ -86,6 +86,7 @@ final class AnthropicMessagesTests: XCTestCase {
             messageID: "msg_3",
             text: "done",
             toolCalls: [ParsedToolCall(id: "toolu_3", name: "grep", arguments: ["q": .string("x")])],
+            stopReason: "tool_use",
             promptTokens: 11,
             outputTokens: 5)
         let content = try XCTUnwrap(body["content"] as? [[String: Any]])
@@ -95,6 +96,26 @@ final class AnthropicMessagesTests: XCTestCase {
         XCTAssertEqual((content[1]["input"] as? [String: Any])?["q"] as? String, "x")
         XCTAssertEqual(body["stop_reason"] as? String, "tool_use")
         XCTAssertEqual((body["usage"] as? [String: Any])?["input_tokens"] as? Int, 11)
+    }
+
+    func testStopReasonFollowsTheCompletionVerdict() {
+        XCTAssertEqual(AnthropicStopReason.normal(.complete), "end_turn")
+        XCTAssertEqual(AnthropicStopReason.normal(.capped), "max_tokens")
+        // No Anthropic code names a cancelled or unconfirmed generation; they
+        // must not borrow end_turn or max_tokens.
+        XCTAssertNil(AnthropicStopReason.normal(.cancelled))
+        XCTAssertNil(AnthropicStopReason.normal(.unconfirmed))
+        XCTAssertEqual(AnthropicStopReason.unnamed(.cancelled), "generation_cancelled")
+        XCTAssertEqual(AnthropicStopReason.unnamed(.unconfirmed), "generation_unconfirmed")
+    }
+
+    func testNonStreamingBodyCarriesTheMappedStopReason() {
+        let capped = AnthropicMessageBody.message(
+            modelID: "local", messageID: "msg_5", text: "cut",
+            toolCalls: [], stopReason: "max_tokens",
+            promptTokens: 3, outputTokens: 2)
+        XCTAssertEqual(capped["stop_reason"] as? String, "max_tokens")
+        XCTAssertEqual((capped["usage"] as? [String: Any])?["output_tokens"] as? Int, 2)
     }
 
     // MARK: - Upstream relay

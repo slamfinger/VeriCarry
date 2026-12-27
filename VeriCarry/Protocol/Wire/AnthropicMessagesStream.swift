@@ -28,6 +28,9 @@ nonisolated struct AnthropicStreamEncoder {
         self.messageID = messageID
     }
 
+    /// `inputTokens` is the prompt count. A local generation reports it only
+    /// when it ends, so the streaming local path can only say 0 here; the
+    /// whole-body path carries the real count (`AnthropicMessageBody`).
     mutating func start(inputTokens: Int = 0) -> Data {
         guard !started else { return Data() }
         started = true
@@ -148,6 +151,29 @@ nonisolated private func anthropicFrame(_ type: String, _ object: [String: Any])
     return out
 }
 
+/// Anthropic's own word for how a turn ended, from the completion verdict.
+///
+/// Only `.complete` may say `end_turn`; a budget-capped answer says
+/// `max_tokens` (Anthropic's code for "did not finish"). Anthropic has no code
+/// for a cancelled or unconfirmed generation, and neither may borrow
+/// `end_turn` (a client would read the answer as complete) or `max_tokens` (a
+/// cause that did not happen): `normal` returns nil there and the caller ends
+/// with an error event / an api_error instead of a finished message.
+nonisolated enum AnthropicStopReason {
+    static func normal(_ completion: GenerationCompletion) -> String? {
+        switch completion {
+        case .complete: return "end_turn"
+        case .capped: return "max_tokens"
+        case .cancelled, .unconfirmed: return nil
+        }
+    }
+
+    /// The name an unfinished turn carries in the error it ends with.
+    static func unnamed(_ completion: GenerationCompletion) -> String {
+        completion.incompleteReason ?? "generation_incomplete"
+    }
+}
+
 /// The non-streaming counterpart: one message object built from the same facts.
 nonisolated enum AnthropicMessageBody {
     static func message(
@@ -155,6 +181,7 @@ nonisolated enum AnthropicMessageBody {
         messageID: String,
         text: String,
         toolCalls: [ParsedToolCall],
+        stopReason: String,
         promptTokens: Int?,
         outputTokens: Int?
     ) -> [String: Any] {
@@ -179,7 +206,7 @@ nonisolated enum AnthropicMessageBody {
             "role": "assistant",
             "model": modelID,
             "content": content,
-            "stop_reason": toolCalls.isEmpty ? "end_turn" : "tool_use",
+            "stop_reason": stopReason,
             "stop_sequence": NSNull(),
             "usage": [
                 "input_tokens": promptTokens ?? 0,
