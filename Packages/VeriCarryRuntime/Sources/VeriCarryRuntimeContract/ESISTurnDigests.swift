@@ -624,6 +624,9 @@ extension ESISDatabase {
             || digest.hasPrefix("问题：Your task is to create a detailed summary of the conversation so far")
             || digest.hasPrefix("问题：Your task is to create a detailed summary of this conversation")
             || digest.hasPrefix("问题：This session is being continued from a previous conversation")
+            // Claude Code stands an authorship notice in front of the summary
+            // when the compacted conversation read someone else's artifact.
+            || digest.hasPrefix("问题：<artifact-content-authored-by-others/>")
     }
 
     /// Folded reuse turns (identical Q+A source) are one round seen twice; the

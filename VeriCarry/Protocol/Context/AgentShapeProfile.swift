@@ -48,7 +48,29 @@ nonisolated final class AgentShapeTable: Sendable {
     func isNonQuestion(_ text: String) -> Bool {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return false }
-        return Self.nonQuestionOpeners.contains { body.hasPrefix($0) }
+        if Self.nonQuestionOpeners.contains(where: { body.hasPrefix($0) }) { return true }
+        // Claude Code can stand an authorship notice line-in-front of its own
+        // summary (`<artifact-content-authored-by-others/>` plus one notice
+        // line; its own summary pattern allows the pair on either side of the
+        // summary). The notice is the harness speaking, so it is dropped
+        // before an opener is looked for.
+        let stripped = Self.strippingHarnessNotice(body)
+        return stripped != body
+            && Self.nonQuestionOpeners.contains { stripped.hasPrefix($0) }
+    }
+
+    /// Drops Claude Code's optional `artifact-content-authored-by-others`
+    /// notice: the tag line and the one notice line behind it.
+    static func strippingHarnessNotice(_ body: String) -> String {
+        let tag = "<artifact-content-authored-by-others/>"
+        guard body.hasPrefix(tag) else { return body }
+        var rest = body.dropFirst(tag.count)
+        // the tag line's own line break, then the notice line behind it
+        if rest.hasPrefix("\r\n") { rest = rest.dropFirst(2) }
+        else if rest.hasPrefix("\n") { rest = rest.dropFirst() }
+        guard let newline = rest.firstIndex(of: "\n") else { return "" }
+        return String(rest[rest.index(after: newline)...])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// True when the text opens the client's compaction request.
