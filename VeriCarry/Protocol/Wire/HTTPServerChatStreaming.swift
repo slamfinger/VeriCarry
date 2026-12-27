@@ -134,6 +134,12 @@ extension HTTPServer {
         ) = parsed
         
         let requestModelID = config.requestedModelID ?? modelId
+        // One spelling for every chunk of this stream. `requestModelID` can be
+        // the listener's own pseudo-route (`modelId`) when the request named no
+        // model; echoing it teaches the client a name no round can route to.
+        // `reportedModelID` answers with what actually serves (or `local`), and
+        // keeps a client-named model as asked.
+        let reportedModel = reportedModelID(requestModelID)
         guard !usesLocalSnapshotFeatures(
             json, requestedModelID: requestModelID) else {
             sendError(
@@ -375,7 +381,7 @@ extension HTTPServer {
                 "id": responseId,
                 "object": "chat.completion.chunk",
                 "created": created,
-                "model": requestModelID,
+                "model": reportedModel,
                 "choices": [[
                     "index": 0,
                     "delta": [String: Any](),
@@ -443,7 +449,7 @@ extension HTTPServer {
                             "object":
                                 "chat.completion.chunk",
                             "created": created,
-                            "model": self.reportedModelID(),
+                            "model": reportedModel,
                             "choices": [[
                                 "index": 0,
                                 "delta": [
@@ -481,7 +487,7 @@ extension HTTPServer {
                             "object":
                                 "chat.completion.chunk",
                             "created": created,
-                            "model": self.reportedModelID(),
+                            "model": reportedModel,
                             "choices": [[
                                 "index": 0,
                                 "delta": [
@@ -523,7 +529,7 @@ extension HTTPServer {
                             "object":
                                 "chat.completion.chunk",
                             "created": created,
-                            "model": self.reportedModelID(),
+                            "model": reportedModel,
                             "choices": [[
                                 "index": 0,
                                 "delta": [
@@ -569,7 +575,7 @@ extension HTTPServer {
                 "object":
                     "chat.completion.chunk",
                 "created": created,
-                "model": requestModelID,
+                "model": reportedModel,
                 "choices": [[
                     "index": 0,
                     "delta": [String: Any](),
@@ -597,7 +603,7 @@ extension HTTPServer {
                         "id": responseId,
                         "object": "chat.completion.chunk",
                         "created": created,
-                        "model": requestModelID,
+                        "model": reportedModel,
                         "choices": [],
                         "usage": Self.chatUsagePayload(usage),
                     ],

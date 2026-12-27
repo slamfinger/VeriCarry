@@ -586,6 +586,47 @@ final class GenerationCompletionHTTPTests: XCTestCase {
         }
     }
 
+    /// One stream answers with one model name. The live chunks used to say
+    /// `reportedModelID()` while the terminal and usage chunks echoed
+    /// `requestModelID` — the listener's own pseudo-route when the request
+    /// named no model.
+    @MainActor
+    func testChatStreamingChunksShareOneModelName() async throws {
+        let session = "completion-chat-model-\(UUID().uuidString)"
+        try await withServer {
+            stub.completion = .complete
+            stub.text = "MODEL-ONE"
+            stub.usage = GenerationUsageReport(
+                promptTokens: 3, generationTokens: 2, cachedPromptTokens: 0)
+            var body = chatBody(session: session, input: "who answers", stream: true)
+            body.removeValue(forKey: "model")
+            body["stream_options"] = ["include_usage": true]
+            let turn = try await dispatch(body, path: "/v1/chat/completions")
+            XCTAssertEqual(turn.status, 200, turn.sse)
+            let models = Self.chunkModels(in: turn.sse)
+            XCTAssertFalse(models.isEmpty, "no chat.completion.chunk events: \(turn.sse)")
+            XCTAssertEqual(
+                Set(models).count, 1,
+                "one stream answers with one model name: \(models)")
+            XCTAssertNotEqual(
+                models.first, "generation-completion-http-test",
+                "the listener's pseudo-route is not a name a client can send back: \(turn.sse)")
+        }
+    }
+
+    /// Every `data:` chunk object's `model`, in order (heartbeat, delta,
+    /// terminal, usage).
+    private static func chunkModels(in sse: String) -> [String] {
+        sse.split(separator: "\n").compactMap { line -> String? in
+            guard line.hasPrefix("data: {") else { return nil }
+            let payload = line.dropFirst("data: ".count)
+            guard let data = payload.data(using: .utf8),
+                  let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            else { return nil }
+            return object["model"] as? String
+        }
+    }
+
     // MARK: - 6) Completions keeps its boundary and stops claiming stop
 
     @MainActor
