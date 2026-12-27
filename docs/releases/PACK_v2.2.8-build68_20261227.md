@@ -5,8 +5,9 @@
 **状态**：`main` 上的本机候选构建记录。**打包时点** `main` 在 `782253f2`
 （第十七/十八轮修复 + CI 车道补挂 + bump 68），其前 `b4808f50` 的 push run
 [`52020848810`](https://github.com/slamfinger/VeriCarry/actions/runs/52020848810)
-completed **success**。**未打 tag、未发 Release**；`RELEASE.md` 仍记录已发布的
-build 67。当前发布状态一律以 git 历史、远端与 `RELEASE.md` 为准。
+completed **success**。打包时点未打 tag；本次发布在同一窗口完成：tag `v2.2.8-68` 打在
+含本记录的发布提交上，资产与签名见 `RELEASE.md`。当前发布状态一律以 git 历史、远端
+与 `RELEASE.md` 为准。
 
 ## 产物
 
@@ -84,7 +85,7 @@ build 67。当前发布状态一律以 git 历史、远端与 `RELEASE.md` 为�
 
 ## 未证 / 边界
 
-- **未打 tag、未发 Release**：无跨平台便携资产；`RELEASE.md` 仍停在 build 67。
+- **便携资产不在本记录的证据里**：win zip / linux tar.gz / setup.exe / deb / rpm 与 SHA256SUMS 由 Release 发布触发的 CI 车道产出，本记录的读数只覆盖 DMG。
 - **两处修复没有装机件上的真实流量读数**：非流式 `usage` 与 keepalive 240 s 边界都只在
   单测/隔离车道（stub 引擎）与代码读数下有证据；未用真模型对装机件发一次非流式 chat 完成。
 - **多模态修复（第十七轮）的证据是隔离车道 157/0 + 50/0 与单测**，未在装机件上带真实

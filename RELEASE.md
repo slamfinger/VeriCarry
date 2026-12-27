@@ -16,16 +16,16 @@
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (67)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-67)（Latest） |
-| tag | `v2.2.8-67` |
-| 文件 | `VeriCarry-v2.2.8-67-214dd0f8.dmg` |
-| 大小 | 23,692,927 bytes |
-| DMG SHA-256 | `53db7e112214e5deeee62f0755886b7df589e74bbf1ec4f81d3f351b6f7183a8` |
-| 可执行文件 SHA-256 | `214dd0f84c5ded0140315375635b80e0269ebe5d2a3795b33b68e72ecb5855d2` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 67` |
+| Release | [VeriCarry v2.2.8 (68)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-68)（Latest） |
+| tag | `v2.2.8-68` |
+| 文件 | `VeriCarry-v2.2.8-68-a5fca400.dmg` |
+| 大小 | 23,691,285 bytes |
+| DMG SHA-256 | `99798d7b9c4ec01833b63e203a9251e97e17e0158008d8dcd24fa9ab89d4d4b1` |
+| 可执行文件 SHA-256 | `a5fca400a1b19473f812b15e72bd13a92a0fabc789681b19dae67d0453b64b05` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 68` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-67-win-x64.zip`、`VeriCarry-v2.2.8-67-linux-x64.tar.gz`、`vericarry_2.2.8-67_x64-setup.exe`、`vericarry_2.2.8-67_amd64.deb`、`vericarry-2.2.8-67.x86_64.rpm` 与 `VeriCarry-v2.2.8-67-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-67.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-68-win-x64.zip`、`VeriCarry-v2.2.8-68-linux-x64.tar.gz`、`vericarry_2.2.8-68_x64-setup.exe`、`vericarry_2.2.8-68_amd64.deb`、`vericarry-2.2.8-68.x86_64.rpm` 与 `VeriCarry-v2.2.8-68-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-68.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,15 +37,15 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 67 是构建 66 之后发布的增量版本，只有一件行为改动：**一次性建库 v69，1–69 迁移
-阶梯退役**（owner 裁定 2026-12-27：只有本机一个数据库、已在 schema 69，无外部 pre-69
-库需要升级）。新库从阶梯终态逐字捕获的现行 schema 单事务一次性建成（FK 收口检查）；
-旧于 69 的库被明确拒绝（`migrationMismatch`，不静默重建、不部分升级）；旧二进制遇到
-新库先判 ahead 只读兼容、不再先 VACUUM。删阶梯前做了三方等价性对比（旧阶梯实跑 ==
-一次性建库，逐字节一致），产品对象黄金指纹钉入测试。根包全量 947/947（隔离契约 778，
-逐版本升级测试随阶梯退役、新增基线钉扎 4 条）。构建 66 含的全部命名空间与输入边界
-修复仍在包内。规则版本仍为 v4，trace 的 `rule=` 仍读作 `v4`。
-细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里（第二十五节），不在本文复述。
+构建 68 是构建 67 之后发布的增量版本，含两轮审计的修复：**非文本内容部件（图片等）**
+在 IR 规范化/适配、前缀挂接、digest 替换与云端出站写回四段链路里保留（此前在这几处被
+抹成纯文本）；**非流式 `/v1/chat/completions`** 在引擎给出计数时按 OpenAI 形状输出
+`usage`（含缓存计数则带 `prompt_tokens_details.cached_tokens`，无计数不加键）；**非流式
+keepalive 的 240 s 边界竞态**改成单一状态互斥（定时器占头与处理器结算互斥，头与终态体
+同走串行发送队列）；CI 把 `testChatNonStreamingCarriesUsage` 挂进 macOS answer-reuse
+隔离车道（期望用例 6→7，此前该回归不被任何车道选中）。构建 67 的一次性建库 v69
+（1–69 迁移阶梯退役）与构建 66 的命名空间/输入边界修复仍在包内。规则版本仍为 v4。
+细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里（第二十六节），不在本文复述。
 
 ## 本版未包含
 
@@ -67,3 +67,4 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
   Windows NSIS 安装器与 Linux deb / rpm 安装器；仍缺 GGUF 分支与更新检查。
   见 `docs/decisions/ADR_PORTABLE_SHELL_20261215.md`。
 - 流式失败轮顺序修复的现场复现：本机 5 次运行都没有触发原竞态，证据是 CI 转绿。
+- 构建 68 两处修复与多模态保留没有装机件上的真实流量读数：证据是隔离车道（157/0、50/0、7/0）、单测与代码读数，未用真模型/真图片对装机件各发一次请求。
