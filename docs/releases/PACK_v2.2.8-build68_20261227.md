@@ -51,7 +51,7 @@ completed **success**。打包时点未打 tag；本次发布在同一窗口完�
   → `PASS: release manifest complete -- 792 input(s), 7 exclusion record(s),
   799 candidate(s) accounted, no directory glob, every record hash-checked against the tree`。
 - **打包核对**：`tools/make_release_dmg.sh`（无参自建 Release，`ENABLE_CODE_COVERAGE=NO`）
-  退出 0；`redact_binary_paths.py` 对 `/Users/` 与 `mr.simi` 各 3,208 处等长擦除
+  退出 0；`redact_binary_paths.py` 对家目录前缀与用户名各 3,208 处等长擦除
   （`size 75,008,224 -> 75,008,224`），`leftover forbidden literals: none`，随后 adhoc
   重签；`hdiutil verify` → `checksum of "…VeriCarry-v2.2.8-68-a5fca400.dmg" is VALID`；
   `codesign -dv` 读回 `flags=0x2(adhoc)`、`Signature=adhoc`、`TeamIdentifier=not set`；
