@@ -104,7 +104,7 @@ extension HTTPServer {
                 await forwardWholeBody(
                     route: route,
                     summarize: ResponsesPassthrough.summarizeResponsesBody,
-                    style: .responses, context: context, sink: sink)
+                    style: .responses, headers: headers, context: context, sink: sink)
             }
             return
         }

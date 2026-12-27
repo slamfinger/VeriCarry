@@ -859,6 +859,16 @@ extension HTTPServer {
             "[Earlier turn t\(matchedRuns[turn - 1])]"
         }
         var replacements: [Int: String] = [:]
+        // A `system` / `developer` entry inside a turn is the client's own
+        // standing material (Claude Code's environment block and runtime
+        // reminders), not a settled leg of the turn: folding it into a
+        // pointer would rewrite bytes the client rescans and drop content the
+        // digest never stood in for. It keeps its bytes and its index; the
+        // pointer and the header go to the foldable elements around it.
+        func isFoldable(_ index: Int) -> Bool {
+            let role = original[index].object?["role"]?.string
+            return role != "system" && role != "developer"
+        }
         // Fold one turn in place: the question stays, everything after it up to
         // the next question becomes a pointer, and the last element carries the
         // digest. A round with no reply has no digest, so it is NOT folded: its
@@ -867,10 +877,16 @@ extension HTTPServer {
         func foldTurn(_ turn: Int, header: String?) {
             let start = genuineStarts[turn - 1]
             let end = spanEnd(after: turn)
-            guard end > start + 1 else { return }
+            let foldable = ((start + 1)..<end).filter(isFoldable)
+            guard let last = foldable.last else { return }
             let pointer = turnPointer(turn)
-            for index in (start + 1)..<end { replacements[index] = pointer }
-            if let header { replacements[end - 1] = header }
+            for index in foldable {
+                if index == last, let header {
+                    replacements[index] = header
+                } else {
+                    replacements[index] = pointer
+                }
+            }
         }
         /// Empty digest = nothing to stand in for the turn. Keep it raw.
         func hasDigest(_ turn: Int) -> Bool {
@@ -987,8 +1003,10 @@ extension HTTPServer {
                     foldTurn(turn, header: nil)
                 }
                 let end = spanEnd(after: split)
-                if let brief, end > genuineStarts[split - 1] + 1 {
-                    replacements[end - 1] = "[Compacted turns t1..t\(split) brief] \(brief)"
+                if let brief, end > genuineStarts[split - 1] + 1,
+                   let last = ((genuineStarts[split - 1] + 1)..<end)
+                    .reversed().first(where: isFoldable) {
+                    replacements[last] = "[Compacted turns t1..t\(split) brief] \(brief)"
                 }
             }
             if boundary > split {

@@ -68,6 +68,10 @@ extension HTTPServer {
             endpoint: endpoint,
             context: context,
             outbound: CloudOutbound.responses(json: json, parsed: parsed),
+            reuse: { [self] reuse, _ in
+                serveResponsesReuse(
+                    reuse, parsed: parsed, json: json, context: context)
+            },
             body: body)
     }
 
@@ -90,6 +94,7 @@ extension HTTPServer {
         endpoint: String,
         context: ConnectionContext,
         outbound: CloudOutbound? = nil,
+        reuse: ((ReusableAnswer, InformationTurn) -> Bool)? = nil,
         body: (TurnSink) async -> TurnOutcome
     ) async {
         var pendingTurn: HTTPServer.InformationTurn?
@@ -165,6 +170,20 @@ extension HTTPServer {
         }
 
         let turn = pendingTurn
+        // Zero-call answer reuse on the shared host half. The local chat and
+        // Responses handlers check reuse themselves, but the Responses cloud
+        // relay (through `withTurn`) and the whole Anthropic wire run only
+        // through here — without this check a repeated question on a cloud
+        // profile or on `/v1/messages` always reached the model.
+        // `reusableAnswer(for:)` owns the gate (tool continuation, settled
+        // answer, live settlement); the caller supplies only the bytes its wire
+        // answers in, and no wire answers when it has no reuse renderer.
+        if let turn, let reuse,
+           let candidate = try? reusableAnswer(for: turn),
+           recordReusedAnswer(candidate, turn: turn) {
+            outcome = reuse(candidate, turn) ? .ok : .failed("reuse_send_failed")
+            return
+        }
         // The render reaches the upstream here: the client's own request with
         // the rendered message text written back onto its items. Local paths
         // pass no view and keep their own body.

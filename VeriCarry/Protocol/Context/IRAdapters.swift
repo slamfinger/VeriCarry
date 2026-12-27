@@ -586,18 +586,27 @@ nonisolated public struct AnthropicIRAdapter: Sendable {
         guard let roleRaw = object["role"]?.string else {
             throw IRAdapterError.missingField("message.role")
         }
+        // Claude Code sends its environment block and runtime reminders as
+        // `role: "system"` entries inside `messages` (an extension of the
+        // Messages wire, not a separate top-level `system`). Refusing the role
+        // failed the whole IR for every real Claude Code request, which left the
+        // host with an empty history: no IS block, no digest, no fold.
+        let role: IRRole
         switch roleRaw {
-        case "user", "assistant":
-            break
+        case "user": role = .user
+        case "assistant": role = .assistant
+        case "system": role = .system
+        case "developer": role = .developer
         default:
             throw IRAdapterError.unsupportedRole(roleRaw)
         }
-        let isAssistant = roleRaw == "assistant"
+        let isAssistant = role == .assistant
+        let isUser = role == .user
 
         // A plain string carries text. Blocks split one message into text, tool
         // use (assistant) and tool result (user) legs.
         if let text = object["content"]?.string {
-            return [IRMessage(role: isAssistant ? .assistant : .user, content: [.text(text)])]
+            return [IRMessage(role: role, content: [.text(text)])]
         }
         guard case .array(let blocks)? = object["content"] else {
             throw IRAdapterError.malformedMessage(
@@ -628,7 +637,7 @@ nonisolated public struct AnthropicIRAdapter: Sendable {
                     callID: callID, name: name,
                     argumentsJSON: ChatIRAdapter.canonicalJSON(
                         part["input"] ?? .object([:])) ?? "{}"))
-            case "tool_result" where !isAssistant:
+            case "tool_result" where isUser:
                 guard let callID = part["tool_use_id"]?.string else {
                     throw IRAdapterError.missingField("tool_result.tool_use_id")
                 }
@@ -653,7 +662,7 @@ nonisolated public struct AnthropicIRAdapter: Sendable {
                     content: Self.parts(joined: joined, opaque: opaque),
                     toolCalls: calls.isEmpty ? nil : calls))
             }
-        } else {
+        } else if isUser {
             if let content = Self.parts(joined: joined, opaque: opaque) {
                 adapted.append(IRMessage(role: .user, content: content))
             }
@@ -661,6 +670,12 @@ nonisolated public struct AnthropicIRAdapter: Sendable {
                 adapted.append(IRMessage(
                     role: .tool, content: [.text(result.text)], toolCallID: result.callID))
             }
+        } else if let content = Self.parts(joined: joined, opaque: opaque) {
+            // A `system` / `developer` entry keeps its place in the array: the
+            // host renders it in place and `CloudOutbound` writes back to the
+            // same entry, never merged into the top-level `system` (Claude
+            // Code's cache_control breakpoints sit on these entries).
+            adapted.append(IRMessage(role: role, content: content))
         }
         return adapted
     }

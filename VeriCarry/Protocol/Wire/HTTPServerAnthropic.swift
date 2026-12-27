@@ -44,13 +44,25 @@ extension HTTPServer {
             if (json["stream"] as? Bool) == true {
                 await relayStreamingTurn(
                     outbound, route: route, dialect: .anthropic, style: .anthropic,
-                    turn: turn, headers: headers, context: context)
+                    turn: turn, headers: headers, context: context,
+                    informationScope: resolveExplicitSession(
+                        from: json, headers: headers),
+                    reuse: { [self] reuse, _ in
+                        serveAnthropicReuse(
+                            reuse, modelID: requested, streaming: true, context: context)
+                    })
             } else {
                 await relayWholeBodyTurn(
                     outbound, route: route,
                     summarize: ResponsesPassthrough.summarizeAnthropicBody,
                     style: .anthropic,
-                    turn: turn, headers: headers, context: context)
+                    turn: turn, headers: headers, context: context,
+                    informationScope: resolveExplicitSession(
+                        from: json, headers: headers),
+                    reuse: { [self] reuse, _ in
+                        serveAnthropicReuse(
+                            reuse, modelID: requested, streaming: false, context: context)
+                    })
             }
             return
         }
@@ -93,9 +105,15 @@ extension HTTPServer {
             tools: turn.tools,
             toolChoice: turn.toolChoice,
             toolCont: turn.toolCont,
-            informationScope: Self.informationScope(
-                agentId: turn.agentId, messages: turn.messages),
-            endpoint: "anthropic", context: context
+            // Exactly like the other wires: an explicit session (Claude Code
+            // carries its conversation id in `metadata.user_id`) names the
+            // information scope; without one the opening-text hash is used.
+            informationScope: resolveExplicitSession(from: json, headers: headers),
+            endpoint: "anthropic", context: context,
+            reuse: { [self] reuse, _ in
+                serveAnthropicReuse(
+                    reuse, modelID: turn.modelID, streaming: streaming, context: context)
+            }
         ) { sink in
             if streaming {
                 return await self.answerAnthropicStreaming(
@@ -104,6 +122,53 @@ extension HTTPServer {
             return await self.answerAnthropicWhole(
                 turn: turn, messages: sink.rendered, context: context, sink: sink)
         }
+    }
+
+    /// A settled answer served on the Anthropic wire without a model call: the
+    /// same message body / event stream a generated answer uses, so no client
+    /// can tell the difference except by `vericarry.model_calls = 0`.
+    @discardableResult
+    func serveAnthropicReuse(
+        _ reuse: ReusableAnswer,
+        modelID: String,
+        streaming: Bool,
+        context: ConnectionContext
+    ) -> Bool {
+        let messageID = "msg_" + UUID().uuidString.lowercased()
+        if streaming {
+            guard sendAnthropicStreamHead(context: context) else { return false }
+            var encoder = AnthropicStreamEncoder(modelID: modelID, messageID: messageID)
+            var out = encoder.start()
+            out.append(encoder.text(reuse.text))
+            out.append(encoder.finish(stopReason: "end_turn", outputTokens: 0))
+            sendRaw(out, context: context, close: false)
+            closeStream(context)
+            RuntimeTraceLogger.shared.trace(
+                "[IS_REUSE_SERVE] wire=anthropic mode=stream model_calls=0")
+            return true
+        }
+        var body = AnthropicMessageBody.message(
+            modelID: modelID,
+            messageID: messageID,
+            text: reuse.text,
+            toolCalls: [],
+            stopReason: "end_turn",
+            promptTokens: nil,
+            outputTokens: nil)
+        body["vericarry"] = reuseVericarryBlock(reuse)
+        guard let data = try? JSONSerialization.data(withJSONObject: body) else {
+            return false
+        }
+        var responseHeaders = corsHeaders()
+        responseHeaders["Content-Type"] = "application/json; charset=utf-8"
+        responseHeaders["X-Request-Id"] = context.requestId
+        guard sendResponse(
+            status: 200, headers: responseHeaders, body: data,
+            on: context.connection, context: context, close: true)
+        else { return false }
+        RuntimeTraceLogger.shared.trace(
+            "[IS_REUSE_SERVE] wire=anthropic mode=body model_calls=0")
+        return true
     }
 
     private func answerAnthropicStreaming(

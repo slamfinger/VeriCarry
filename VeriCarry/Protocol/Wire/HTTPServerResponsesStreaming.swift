@@ -126,7 +126,8 @@ extension HTTPServer {
             }
 
             guard var request = try? Self.passthroughRequest(
-                json: sink.outbound, profile: route.profile, apiKey: route.apiKey)
+                json: sink.outbound, profile: route.profile, apiKey: route.apiKey,
+                headers: headers)
             else {
                 sendPassthroughFailure(context: context, message: "云端凭证不可用")
                 closeStream(context)
@@ -181,16 +182,32 @@ extension HTTPServer {
     static func passthroughRequest(
         json: [String: Any],
         profile: CloudAPIProfile,
-        apiKey: String
+        apiKey: String,
+        headers: [String: String] = [:]
     ) throws -> URLRequest {
         var request = URLRequest(url: try profile.wireURL())
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        // `Accept` follows the body's own `stream` flag: a non-streaming call
+        // asked for an event stream is a semantic mismatch the provider may
+        // reject or answer in the wrong shape.
+        let streaming = (json["stream"] as? Bool) == true
+        request.setValue(
+            streaming ? "text/event-stream" : "application/json",
+            forHTTPHeaderField: "Accept")
         switch profile.wire {
         case .anthropic:
             request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            request.setValue(
+                headers["anthropic-version"] ?? "2023-06-01",
+                forHTTPHeaderField: "anthropic-version")
+            // Anthropic's beta features are opt-in per request header, and
+            // Claude Code sends its body (`context_management`, `output_config`,
+            // `thinking`, …) assuming those betas are on. Dropping the header
+            // asked the upstream to interpret beta fields without them.
+            if let beta = headers["anthropic-beta"], !beta.isEmpty {
+                request.setValue(beta, forHTTPHeaderField: "anthropic-beta")
+            }
         case .responses, .chat:
             request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         }

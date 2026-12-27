@@ -222,5 +222,96 @@ extension HTTPServer {
             response: response)
     }
 
+    /// Serve a settled answer on a Responses request that bypassed the local
+    /// engine — the cloud passthrough relay runs the shared host half but has
+    /// no local handler to short-circuit, so the zero-call answer has to be
+    /// rendered here in the client's own wire form (body or SSE).
+    @discardableResult
+    func serveResponsesReuse(
+        _ reuse: ReusableAnswer,
+        parsed: ResponsesParsedRequest,
+        json: [String: Any],
+        context: ConnectionContext
+    ) -> Bool {
+        if (json["stream"] as? Bool) == true {
+            return emitResponsesReuseStream(
+                reuse, parsed: parsed, json: json, context: context)
+        }
+        let created = Int(Date().timeIntervalSince1970)
+        let output = buildResponsesOutput(content: reuse.text, calls: [])
+        var response = makeResponseObject(
+            responseId: parsed.responseId,
+            created: created,
+            json: json,
+            output: output,
+            usage: nil,
+            completion: .complete)
+        response["vericarry"] = answerReuseBlock(reuse)
+        storeReusedResponsesAnswer(
+            reuse, parsed: parsed, json: json, output: output, response: response)
+        guard !context.closed else { return false }
+        sendJSON(response, status: 200, on: context.connection, context: context)
+        RuntimeTraceLogger.shared.trace(
+            "[IS_REUSE_SERVE] wire=responses mode=body model_calls=0 "
+                + "session=\(RuntimeTraceLogger.short(parsed.sessionId))")
+        return true
+    }
+
+    /// The streaming counterpart: `created` / `in_progress` / the assistant
+    /// message / `completed`, the same event sequence `emitCompactionAnswer`
+    /// emits, so a client reads the reused text through the machine it already
+    /// parses.
+    private func emitResponsesReuseStream(
+        _ reuse: ReusableAnswer,
+        parsed: ResponsesParsedRequest,
+        json: [String: Any],
+        context: ConnectionContext
+    ) -> Bool {
+        var headers = corsHeaders()
+        headers["Content-Type"] = "text/event-stream; charset=utf-8"
+        headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        headers["X-Accel-Buffering"] = "no"
+        headers["X-Request-Id"] = context.requestId
+        guard sendResponse(
+            status: 200, headers: headers, body: Data(),
+            on: context.connection, context: context, close: false)
+        else { return false }
+        let created = Int(Date().timeIntervalSince1970)
+        let state = ResponsesStreamState()
+        let initial = makeInProgressResponse(
+            responseId: parsed.responseId, created: created, json: json)
+        var events: [[String: Any]] = [
+            [
+                "type": "response.created",
+                "sequence_number": state.nextSequence(),
+                "response": initial,
+            ],
+            [
+                "type": "response.in_progress",
+                "sequence_number": state.nextSequence(),
+                "response": initial,
+            ],
+        ]
+        events += state.appendAssistantText(reuse.text)
+        events += state.closeAssistantMessage()
+        let output = state.snapshotOutputItems()
+        var response = makeResponseObject(
+            responseId: parsed.responseId, created: created, json: json,
+            output: output, usage: nil, completion: .complete)
+        response["vericarry"] = answerReuseBlock(reuse)
+        storeReusedResponsesAnswer(
+            reuse, parsed: parsed, json: json, output: output, response: response)
+        events.append([
+            "type": "response.completed",
+            "sequence_number": state.nextSequence(),
+            "response": response,
+        ])
+        enqueueResponsesEvents(context: context, events: events, close: true)
+        RuntimeTraceLogger.shared.trace(
+            "[IS_REUSE_SERVE] wire=responses mode=stream model_calls=0 "
+                + "session=\(RuntimeTraceLogger.short(parsed.sessionId))")
+        return true
+    }
+
 
 }

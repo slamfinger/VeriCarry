@@ -57,7 +57,9 @@ extension HTTPServer {
         style: RelayStyle,
         turn: WireTurn,
         headers: [String: String],
-        context: ConnectionContext
+        context: ConnectionContext,
+        informationScope: String? = nil,
+        reuse: ((ReusableAnswer, InformationTurn) -> Bool)? = nil
     ) async {
         await withHostTurn(
             json: outbound.body, headers: headers,
@@ -70,10 +72,11 @@ extension HTTPServer {
             tools: turn.tools,
             toolChoice: turn.toolChoice,
             toolCont: turn.toolCont,
-            informationScope: Self.informationScope(
+            informationScope: informationScope ?? Self.informationScope(
                 agentId: turn.agentId, messages: outbound.messages),
             endpoint: endpointName(for: style), context: context,
-            outbound: outbound
+            outbound: outbound,
+            reuse: reuse
         ) { sink in
             var responseHeaders = corsHeaders()
             responseHeaders["Content-Type"] = "text/event-stream; charset=utf-8"
@@ -86,7 +89,8 @@ extension HTTPServer {
             else { return .failed("stream_head_refused") }
 
             guard var request = try? Self.passthroughRequest(
-                json: sink.outbound, profile: route.profile, apiKey: route.apiKey)
+                json: sink.outbound, profile: route.profile, apiKey: route.apiKey,
+                headers: headers)
             else {
                 _ = sink.emit(style.streamError("云端凭证不可用"))
                 closeStream(context)
@@ -132,7 +136,9 @@ extension HTTPServer {
         style: RelayStyle,
         turn: WireTurn,
         headers: [String: String],
-        context: ConnectionContext
+        context: ConnectionContext,
+        informationScope: String? = nil,
+        reuse: ((ReusableAnswer, InformationTurn) -> Bool)? = nil
     ) async {
         await withHostTurn(
             json: outbound.body, headers: headers,
@@ -145,14 +151,15 @@ extension HTTPServer {
             tools: turn.tools,
             toolChoice: turn.toolChoice,
             toolCont: turn.toolCont,
-            informationScope: Self.informationScope(
+            informationScope: informationScope ?? Self.informationScope(
                 agentId: turn.agentId, messages: outbound.messages),
             endpoint: endpointName(for: style), context: context,
-            outbound: outbound
+            outbound: outbound,
+            reuse: reuse
         ) { sink in
             await forwardWholeBody(
                 route: route, summarize: summarize,
-                style: style, context: context, sink: sink)
+                style: style, headers: headers, context: context, sink: sink)
         }
     }
 
@@ -163,11 +170,13 @@ extension HTTPServer {
         route: PassthroughRoute,
         summarize: (Data) -> ResponsesPassthrough.Summary,
         style: RelayStyle,
+        headers: [String: String] = [:],
         context: ConnectionContext,
         sink: TurnSink
     ) async -> TurnOutcome {
         guard var request = try? Self.passthroughRequest(
-            json: sink.outbound, profile: route.profile, apiKey: route.apiKey)
+            json: sink.outbound, profile: route.profile, apiKey: route.apiKey,
+            headers: headers)
         else {
             sendRelayError(
                 style: style, message: "云端凭证不可用",
