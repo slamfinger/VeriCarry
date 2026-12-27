@@ -2505,6 +2505,10 @@
       "output": "VeriCarryTests/SocketTransportHTTPTests.swift"
     },
     {
+      "path": "VeriCarryTests/StreamTokenFilterTests.swift",
+      "output": "VeriCarryTests/StreamTokenFilterTests.swift"
+    },
+    {
       "path": "VeriCarryTests/TestSupport.swift",
       "output": "VeriCarryTests/TestSupport.swift"
     },

@@ -6,6 +6,10 @@ import VeriCarryRuntimeContract
 /// One instance per stream, fed by the one task that decodes it; the mutable
 /// buffer is never shared, which is the only reason the unchecked conformance
 /// is sound.
+///
+/// Removal is textual: a complete tag string that the answer quotes as content
+/// (a code sample, an explanation) is removed too — a stream-level filter has no
+/// way to tell a control marker from a quoted one.
 nonisolated final class StreamTokenFilter: @unchecked Sendable {
     private static let tags = [
         "<think>", "</think>", "<thought>", "</thought>",
@@ -30,6 +34,8 @@ nonisolated final class StreamTokenFilter: @unchecked Sendable {
     private var buffer = ""
     private var pendingText = ""
     private var inThinking = false
+    /// The fast path's tail that may still turn into a control tag.
+    private var fastTail = ""
     private let disableThinking: Bool
 
     nonisolated init(disableThinking: Bool = false) {
@@ -41,9 +47,16 @@ nonisolated final class StreamTokenFilter: @unchecked Sendable {
 
         // Fast path: when thinking is disabled there is no reason to retain
         // stream text between model chunks. This keeps TTFT and live rendering
-        // independent of the presentation filter's safety buffer.
+        // independent of the presentation filter's safety buffer — only a tail
+        // that can still become a control tag (`<thi` + `nk>`) is held back, so
+        // ordinary text still goes out on the chunk it arrived in.
         if disableThinking {
-            let cleaned = Self.sanitize(text)
+            fastTail.append(contentsOf: text)
+            let hold = Self.trailingTagHold(fastTail)
+            let emitPart = hold.isEmpty
+                ? fastTail : String(fastTail.dropLast(hold.count))
+            fastTail = hold
+            let cleaned = Self.sanitize(emitPart)
             if !cleaned.isEmpty {
                 onChunk(cleaned)
             }
@@ -55,8 +68,26 @@ nonisolated final class StreamTokenFilter: @unchecked Sendable {
     }
 
     nonisolated func flush(onChunk: (String) -> Void) {
+        if disableThinking {
+            let cleaned = Self.sanitize(fastTail)
+            fastTail = ""
+            if !cleaned.isEmpty { onChunk(cleaned) }
+            return
+        }
         emitAvailable(onChunk: onChunk, flush: true)
     }
+
+    /// The tail of `text` that may still grow into a control tag: a suffix
+    /// starting at the last `<` that is a proper prefix of some tag. A complete
+    /// tag returns "" because `sanitize` will remove it whole.
+    private static nonisolated func trailingTagHold(_ text: String) -> String {
+        guard let lt = text.lastIndex(of: "<") else { return "" }
+        let suffix = String(text[lt...])
+        guard suffix.count < maxTagCount, !tags.contains(suffix) else { return "" }
+        return tags.contains { $0.hasPrefix(suffix) } ? suffix : ""
+    }
+
+    private static let maxTagCount = tags.map(\.count).max() ?? 0
 
     private nonisolated func emitAvailable(
         onChunk: (String) -> Void,
@@ -285,7 +316,18 @@ nonisolated struct AgentExecutionKey: Hashable, Sendable {
     }
 
     /// A ChatSession owns KV for exactly one logical branch.
-    var storageKey: String { "\(agentId)/\(sessionId)/\(logicalBranchId)" }
+    ///
+    /// Each segment is escaped before joining: a `/` inside an id would
+    /// otherwise let `(a/b, c, d)` and `(a, b/c, d)` share the key `a/b/c/d`,
+    /// and with it one session's KV.
+    var storageKey: String {
+        [agentId, sessionId, logicalBranchId]
+            .map {
+                $0.replacingOccurrences(of: "%", with: "%25")
+                    .replacingOccurrences(of: "/", with: "%2F")
+            }
+            .joined(separator: "/")
+    }
 
     /// Request-scoped one-shot sessions: HTTPServer.makeRequestScopedSessionId mints
     /// `<ns>-request:<uuid>` (openai-request:…, etc.) when the client supplies no

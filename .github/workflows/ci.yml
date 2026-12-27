@@ -336,6 +336,8 @@ jobs:
               Path("VeriCarryTests/HTTPRequestBoundaryTests.swift"),
               Path("VeriCarryTests/HTTPChatParamsTests.swift"),
               Path("VeriCarryTests/AnthropicMessagesTests.swift"),
+              Path("VeriCarryTests/StreamTokenFilterTests.swift"),
+              Path("VeriCarryTests/AnswerPlaceholderFilterTests.swift"),
               Path("VeriCarryTests/LOCALBManagementEntryTests.swift"),
               Path("VeriCarryTests/LOCALBBranchLifecycleTests.swift"),
               Path("VeriCarryTests/ProducerIdentityWeightsTests.swift"),
@@ -419,6 +421,8 @@ jobs:
             -only-testing:VeriCarryTests/HTTPRequestBoundaryTests \
             -only-testing:VeriCarryTests/HTTPChatParamsTests \
             -only-testing:VeriCarryTests/AnthropicMessagesTests \
+            -only-testing:VeriCarryTests/StreamTokenFilterTests \
+            -only-testing:VeriCarryTests/AnswerPlaceholderFilterTests \
             -only-testing:VeriCarryTests/SessionEvictionSelectionTests \
             -only-testing:VeriCarryTests/SessionOperationLeaseTests \
             -only-testing:VeriCarryTests/SessionGenerationGateQuiescenceTests \
@@ -493,6 +497,8 @@ jobs:
             -only-testing:VeriCarryTests/HTTPRequestBoundaryTests \
             -only-testing:VeriCarryTests/HTTPChatParamsTests \
             -only-testing:VeriCarryTests/AnthropicMessagesTests \
+            -only-testing:VeriCarryTests/StreamTokenFilterTests \
+            -only-testing:VeriCarryTests/AnswerPlaceholderFilterTests \
             -only-testing:VeriCarryTests/SessionEvictionSelectionTests \
             -only-testing:VeriCarryTests/SessionOperationLeaseTests \
             -only-testing:VeriCarryTests/SessionGenerationGateQuiescenceTests \
