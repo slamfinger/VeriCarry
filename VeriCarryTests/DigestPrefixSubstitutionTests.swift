@@ -136,6 +136,27 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
         }
     }
 
+    /// Claude Code's compaction call on the Messages wire is a compactor round
+    /// trip, not a conversation turn: it takes no turn number in the ledger
+    /// (and therefore leaves no phantom digest behind).
+    func testAnthropicCompactionRequestTakesNoTurnNumber() async throws {
+        let session = "anthropic-compact-\(UUID().uuidString)"
+        try await withServer {
+            let result = try await self.dispatchAnthropic(
+                session: session,
+                messages: [self.anthropicUser(
+                    "Your task is to create a detailed summary of the conversation "
+                        + "so far, paying close attention to the user's explicit requests.")])
+            XCTAssertEqual(result.status, 200, "\(result.body)")
+            try await Task.sleep(nanoseconds: 200_000_000)
+            XCTAssertEqual(
+                try self.queryRows("""
+                SELECT COUNT(*) FROM chat_turn_ledger WHERE session_id='\(session)';
+                """).first?.first, "0",
+                "a compactor round trip is not a conversation turn")
+        }
+    }
+
     /// R-33: a covered turn folds on first arrival even when its digest is
     /// longer than the short answer it replaces. Rendering adds no separate,
     /// hardcoded VeriCarry-specific instruction block.

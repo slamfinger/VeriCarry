@@ -28,13 +28,36 @@ final class AgentShapeProfileTests: XCTestCase {
         let table = AgentShapeTable.shared
         XCTAssertTrue(table.opensCompactionRequest(
             "You are performing a CONTEXT CHECKPOINT COMPACTION. Please generate..."))
+        // Claude Code's compactor prompt (auto-compact and /compact).
+        XCTAssertTrue(table.opensCompactionRequest(
+            "Your task is to create a detailed summary of the conversation so far, "
+                + "paying close attention to the user's explicit requests."))
+        XCTAssertTrue(table.opensCompactionRequest(
+            "Your task is to create a detailed summary of this conversation. "
+                + "This summary will be placed at the start of a continuing session."))
         XCTAssertFalse(table.opensCompactionRequest("继续"))
     }
 
     func testClientSummaryIsNotAQuestion() {
         XCTAssertTrue(AgentShapeTable.shared.isNonQuestion(
             "Another language model started to solve this problem and produced a summary"))
+        // Claude Code leaves this one message in place of the history it dropped.
+        XCTAssertTrue(AgentShapeTable.shared.isNonQuestion(
+            "This session is being continued from a previous conversation that ran "
+                + "out of context. The summary below covers the earlier portion."))
         XCTAssertFalse(AgentShapeTable.shared.isNonQuestion("继续"))
+    }
+
+    /// Claude Code's compacted array: the summary takes the first user slot and
+    /// the next question follows it. The question is the last block, and a
+    /// summary alone is not a question at all.
+    func testClaudeCodeCompactedArrayKeepsTheQuestionAfterTheSummary() {
+        let summary = block(
+            "This session is being continued from a previous conversation that ran "
+                + "out of context. The summary below covers the earlier portion.\n\n## 摘要")
+        XCTAssertEqual(
+            HTTPServer.lastGenuineQuestionIndex(in: [summary, block("下一个问题")]), 1)
+        XCTAssertNil(HTTPServer.lastGenuineQuestionIndex(in: [summary]))
     }
 
     /// A tagged block is a carrier wherever it sits; the last remaining user block

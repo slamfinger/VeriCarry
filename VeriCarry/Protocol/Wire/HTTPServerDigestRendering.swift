@@ -531,6 +531,18 @@ extension HTTPServer {
         let observation = VolatileElementSessions.note(
             session: sessionID, firstUserSHA: firstUserSHA,
             liveKeys: liveKeys, promptChars: promptChars)
+        // A client whose compaction REPLACES the whole array (Claude Code: one
+        // summary message becomes the first user entry) changes the first user
+        // by construction, so the shift rule would read it as another
+        // conversation under the same key. A registered summary opener on a
+        // session this process already observed is the server-side continuity
+        // the shift rule is asking for: the same conversation, compacted in
+        // place.
+        let firstUserText = original.first {
+            $0.object?["role"]?.string == "user"
+        }?.object?["content"]?.questionText ?? ""
+        let compactedInPlace = observation.previousKeys != nil
+            && Self.isClientCompactionSummary(firstUserText)
         // Readings of the decision layer's inputs. They never decide anything:
         // the fold is the same whatever they say.
         RuntimeTraceLogger.shared.trace(
@@ -543,7 +555,8 @@ extension HTTPServer {
             let percent = Double(chars) / (Double(windowTokens) * 2.0) * 100
             let vanished = observation.previousKeys
                 .map { $0.subtracting(liveKeys).count } ?? 0
-            let agentCompacted = vanished > 0 && !observation.firstUserChanged
+            let agentCompacted = vanished > 0
+                && (!observation.firstUserChanged || compactedInPlace)
             RuntimeTraceLogger.shared.trace(
                 "[DIGEST_BOUNDARY] session=\(RuntimeTraceLogger.short(sessionID))"
                     + " raw_chars=\(chars) window=\(windowTokens)"
@@ -562,7 +575,8 @@ extension HTTPServer {
         var rebuiltElement = false
         if Self.forkRebuildEnabled {
             let vanished = (observation.previousKeys ?? []).subtracting(liveKeys).count
-            let forked = vanished > 0 && !observation.firstUserChanged
+            let forked = vanished > 0
+                && (!observation.firstUserChanged || compactedInPlace)
             let forkTokens = (observation.previousPromptChars ?? 0) / 2
             // One clock, the client's (owner 2026-12-06): a rebuild is needed
             // only where the array already broke, because that is the one place

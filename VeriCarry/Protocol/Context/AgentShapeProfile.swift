@@ -13,13 +13,23 @@ nonisolated final class AgentShapeTable: Sendable {
     /// A compaction summary rides behind the in-flight question, so its opener is a
     /// non-question marker whichever client sent it.
     private static let nonQuestionOpeners = [
-        "Another language model started to solve this problem"
+        "Another language model started to solve this problem",
+        // Claude Code: the one message it leaves in place of the history it
+        // dropped ("This session is being continued from a previous
+        // conversation that ran out of context. The summary below covers the
+        // earlier portion of the conversation.").
+        "This session is being continued from a previous conversation that ran out of context.",
     ]
 
     /// The client's own compaction request: served like any completion, but not a
     /// conversation turn.
     private static let compactionRequestOpeners = [
-        "You are performing a CONTEXT CHECKPOINT COMPACTION"
+        "You are performing a CONTEXT CHECKPOINT COMPACTION",
+        // Claude Code's compactor prompt, the auto-compact and the /compact
+        // wordings (it addresses "the conversation so far" or "this
+        // conversation" and appends any user instructions after it).
+        "Your task is to create a detailed summary of the conversation so far",
+        "Your task is to create a detailed summary of this conversation",
     ]
 
     /// A harness-injected runtime reminder riding inside a live turn. It is a

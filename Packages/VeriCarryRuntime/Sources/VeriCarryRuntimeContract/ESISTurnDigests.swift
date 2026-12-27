@@ -618,6 +618,12 @@ extension ESISDatabase {
     static func isCompactionArtifact(_ digest: String) -> Bool {
         digest.hasPrefix("问题：You are performing a CONTEXT CHECKPOINT COMPACTION")
             || digest.hasPrefix("问题：Another language model started to solve this problem")
+            // Claude Code's compaction prompt (auto-compact and /compact) and
+            // the summary it leaves in place of the history, as they settled
+            // before the shape table knew their openers.
+            || digest.hasPrefix("问题：Your task is to create a detailed summary of the conversation so far")
+            || digest.hasPrefix("问题：Your task is to create a detailed summary of this conversation")
+            || digest.hasPrefix("问题：This session is being continued from a previous conversation")
     }
 
     /// Folded reuse turns (identical Q+A source) are one round seen twice; the
