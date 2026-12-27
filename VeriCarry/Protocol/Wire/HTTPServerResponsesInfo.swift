@@ -84,7 +84,8 @@ extension HTTPServer {
         settlementID: String?,
         stateID: String?,
         completion: GenerationCompletion,
-        producedToolCalls: Bool = false
+        producedToolCalls: Bool = false,
+        wire: String = "responses"
     ) throws -> LiveDigestJob? {
         let text = assistantText.trimmingCharacters(in: .whitespacesAndNewlines)
         // The client's compaction round trip is not a conversation turn on this
@@ -92,7 +93,7 @@ extension HTTPServer {
         // settle and the answer must not become a ledger row (it would be the
         // "question" of the resumed turn and a digest of compaction noise).
         guard try settleGatePasses(
-            wire: "responses",
+            wire: wire,
             turn: turn,
             text: text,
             completion: completion,
@@ -110,7 +111,7 @@ extension HTTPServer {
             sameRenderedBytes: turn.renderedBlockMatchesCandidate)
         if rebound {
             RuntimeTraceLogger.shared.trace(
-                "[SETTLE_REBIND] wire=responses session=\(RuntimeTraceLogger.short(turn.sessionID)) "
+                "[SETTLE_REBIND] wire=\(wire) session=\(RuntimeTraceLogger.short(turn.sessionID)) "
                     + "from=\(RuntimeTraceLogger.short(turn.renderedResolution.demandID)) "
                     + "to=\(RuntimeTraceLogger.short(settleResolution.demandID)) basis=resultSHA256")
         }
@@ -121,7 +122,7 @@ extension HTTPServer {
                 let linkedStateID = stateID ?? settleResolution.stateID,
                 !linkedStateID.isEmpty else {
                 RuntimeTraceLogger.shared.trace(
-                    "[SETTLE_SKIP] wire=responses reason=incomplete_continuation_identity "
+                    "[SETTLE_SKIP] wire=\(wire) reason=incomplete_continuation_identity "
                         + "session=\(RuntimeTraceLogger.short(turn.sessionID)) settlement_written=0 chat_committed=0")
                 throw ESISDatabase.DatabaseError.sql(
                     "Responses settlement: continuation identity is incomplete")
@@ -139,7 +140,7 @@ extension HTTPServer {
                     actions: ["responses.completion"], query: turn.query)
             } catch {
                 RuntimeTraceLogger.shared.trace(
-                    "[SETTLE_REJECT] wire=responses reason=\"\(error)\" "
+                    "[SETTLE_REJECT] wire=\(wire) reason=\"\(error)\" "
                         + "session=\(RuntimeTraceLogger.short(turn.sessionID)) settlement_written=0 chat_committed=0")
                 throw error
             }
@@ -170,7 +171,7 @@ extension HTTPServer {
                     eligibility: turn.eligibility, requestID: turn.requestID))
             if committed.reused {
                 RuntimeTraceLogger.shared.trace(
-                    "[SETTLE_REUSE] wire=responses settlement=\(committed.settlementID) "
+                    "[SETTLE_REUSE] wire=\(wire) settlement=\(committed.settlementID) "
                         + "session=\(RuntimeTraceLogger.short(turn.sessionID)) reused=1 settlement_written=0")
             }
             if Self.digestPrefixSubstitutionEnabled {
@@ -179,7 +180,7 @@ extension HTTPServer {
             return nil
         } catch {
             RuntimeTraceLogger.shared.trace(
-                "[SETTLE_REJECT] wire=responses reason=\"\(error)\" "
+                "[SETTLE_REJECT] wire=\(wire) reason=\"\(error)\" "
                     + "session=\(RuntimeTraceLogger.short(turn.sessionID)) settlement_written=0 chat_committed=0")
             throw error
         }

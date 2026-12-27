@@ -209,7 +209,8 @@ extension HTTPServer {
                     settlementID: nil,
                     stateID: nil,
                     completion: completion,
-                    producedToolCalls: hadTools)
+                    producedToolCalls: hadTools,
+                    wire: endpoint)
             })
 
         outcome = await body(sink)

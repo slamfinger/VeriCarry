@@ -455,7 +455,7 @@ extension HTTPServer {
         // The wire the client spoke, carried into the shape reading: the same array
         // arrives as chat, Responses or Anthropic messages, and the report has to
         // say which one it read.
-        let wire = Self.wireName(json: json)
+        let wire = Self.wireName(json: json, headers: headers)
         if json["turn_index"] != nil {
             throw InformationToolError.invalidArguments(
                 "turn_index is server-owned and must not be supplied by the client")

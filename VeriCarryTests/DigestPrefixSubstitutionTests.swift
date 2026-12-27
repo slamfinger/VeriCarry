@@ -83,6 +83,59 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
         }
     }
 
+    /// The Anthropic Messages wire Claude Code speaks goes through the same
+    /// substitution: settled history is folded in place on /v1/messages, the
+    /// session is read from `metadata.user_id`, and the leading system entry
+    /// the IR builds from the top-level `system` stays first and untracked.
+    func testAnthropicWireSubstitutesSettledHistory() async throws {
+        setenv("VERICARRY_DIGEST_PREFIX_SUBSTITUTION", "1", 1)
+        let session = "anthropic-on-\(UUID().uuidString)"
+        try await withServer {
+            let first = try await self.dispatchAnthropic(
+                session: session, messages: [self.anthropicUser("Q1-ANTH")])
+            XCTAssertEqual(first.status, 200, "\(first.body)")
+            // The settle write can land after the body reaches the client.
+            try await self.waitUntil("ledger row under metadata.user_id") {
+                try self.queryRows("""
+                SELECT COUNT(*) FROM chat_turn_ledger WHERE session_id='\(session)';
+                """).first?.first == "1"
+            }
+            try await self.waitUntil("turn 1 digest written at settle") {
+                try self.digestText(session: session, turn: 1) != nil
+            }
+            try await self.seedDigest(session: session, turn: 1, text: "DIGEST-ANTH-ONE")
+
+            _ = try await self.dispatchAnthropic(session: session, messages: [
+                self.anthropicUser("Q1-ANTH"),
+                self.anthropicAssistant("A1-ANTH"),
+                self.anthropicUser("Q2-ANTH"),
+            ])
+            let rendered = self.stub.messages
+            // In place: system, Q1, A1, Q2 — the client's own shape survives.
+            XCTAssertEqual(rendered.count, 4)
+            XCTAssertEqual(
+                rendered[0].object?["content"]?.messageText, "DIGEST-SPIKE-TRUNK-SYSTEM")
+            XCTAssertTrue(
+                (rendered[1].object?["content"]?.messageText ?? "").hasSuffix("Q1-ANTH"),
+                "the client's own question is never rewritten")
+            self.assertFolded(self.renderedTexts(rendered), at: 2,
+                              "[Earlier turn t1 digest] DIGEST-ANTH-ONE")
+            XCTAssertEqual(rendered[2].object?["role"]?.string, "assistant",
+                           "a folded element keeps its role")
+            XCTAssertTrue(
+                (rendered[3].object?["content"]?.messageText ?? "").hasSuffix("Q2-ANTH"))
+            XCTAssertFalse(self.renderedTexts(rendered).contains { $0 == "A1-ANTH" })
+            // This turn also settled (turn 2) after the body landed; let its
+            // warm digest and any queued drain finish before tearDown, or the
+            // next case's setUp sees a live digest worker.
+            try await self.waitUntil("turn 2 digest written at settle") {
+                try self.digestText(session: session, turn: 2) != nil
+            }
+            _ = await TurnDigestScheduler.waitForDrainIdleForTesting(
+                timeout: 5, drainQueued: true)
+        }
+    }
+
     /// R-33: a covered turn folds on first arrival even when its digest is
     /// longer than the short answer it replaces. Rendering adds no separate,
     /// hardcoded VeriCarry-specific instruction block.
