@@ -759,11 +759,12 @@ final class HTTPRequestBoundaryTests: XCTestCase {
 
     // MARK: - SSE heartbeat gate
 
-    /// `isActive` is re-read inside the serial send block: a tick that already
-    /// passed the silence check when the terminal frame was enqueued must not
-    /// put a heartbeat behind it (the Responses heartbeat takes its
-    /// `sequence_number` at send time).
-    func testSSEHeartbeatIsSkippedOnceInactive() async throws {
+    /// The stream gate is what the tick's send block and the terminal frame both
+    /// take: a tick that already passed the silence check must not put a heartbeat
+    /// behind the terminal frame (the Responses heartbeat takes its
+    /// `sequence_number` at send time, and a chat/completions chunk behind `[DONE]`
+    /// is a frame the client has stopped reading).
+    func testSSEHeartbeatStopsAtTheStreamGate() async throws {
         let connection = ScriptedWireConnection(chunks: [])
         let context = HTTPServer.ConnectionContext(connection: connection)
         XCTAssertTrue(context.markGenerationStarted())
@@ -785,12 +786,12 @@ final class HTTPRequestBoundaryTests: XCTestCase {
             },
             listBranchesHandler: { _, _ in [] },
             checkHealthHandler: { true })
-        let active = Locked(true)
+        let gate = SSEStreamGate()
         let sent = Locked(0)
         let heartbeat = server.startSSEHeartbeat(
             for: context,
             interval: 0.05,
-            isActive: { active.value },
+            gate: gate,
             makeEvent: {
                 sent.mutate { $0 += 1 }
                 return Data("data: {\"type\":\"probe\"}\n\n".utf8)
@@ -803,10 +804,20 @@ final class HTTPRequestBoundaryTests: XCTestCase {
         let landed = await CancelPathWait.until(timeout: 3) { sent.value > 0 }
         XCTAssertTrue(landed, "an active stream's heartbeat must still fire")
 
-        active.set(false)
+        // The terminal frame closes the gate; from then on a tick sends nothing,
+        // including one that was already past its silence check.
+        gate.end()
         let before = sent.value
         try await Task.sleep(nanoseconds: 300_000_000)
         XCTAssertEqual(
-            sent.value, before, "a heartbeat that went inactive must not send")
+            sent.value, before, "a heartbeat tick must not send once the gate is closed")
+
+        // Closed is final, and the gate reports it: the heartbeat's own send path
+        // is the only thing that can be admitted, and it is refused.
+        var ran = false
+        XCTAssertFalse(
+            gate.enqueueHeartbeat { ran = true },
+            "a closed gate must refuse a tick")
+        XCTAssertFalse(ran, "a refused tick must not run its send")
     }
 }

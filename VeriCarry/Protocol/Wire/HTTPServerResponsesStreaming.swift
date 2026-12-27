@@ -475,7 +475,7 @@ extension HTTPServer {
         )
         let heartbeat = startSSEHeartbeat(
             for: context,
-            isActive: { !state.terminalNumbered.value },
+            gate: state.gate,
             makeEvent: {
             guard
                 let responseData = progressResponseData,

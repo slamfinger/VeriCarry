@@ -376,6 +376,7 @@ final class CancelChainInternalTests: XCTestCase {
         let heartbeat = server.startSSEHeartbeat(
             for: context,
             interval: 0.05,
+        gate: SSEStreamGate(),
             makeEvent: {
                 eventCounter.bump()
                 return Data(": b2b-probe\n\n".utf8)

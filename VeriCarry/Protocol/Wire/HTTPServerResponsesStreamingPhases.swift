@@ -21,15 +21,16 @@ extension HTTPServer {
         var admissionTicket: GenerationAdmissionSlot?
         /// The SSE heartbeat takes its `response.in_progress` sequence number at
         /// send time. Once the terminal frame is numbered the heartbeat must stay
-        /// silent, including a tick that already passed the silence check and is
-        /// waiting in the serial send queue.
-        let terminalNumbered = Locked(false)
+    /// silent, including a tick that already passed the silence check and is
+    /// waiting in the serial send queue — the gate is what the tick's send
+    /// block and the terminal frame both take.
+    let gate = SSEStreamGate()
         var heartbeat: Task<Void, Never>?
 
         /// Stop the heartbeat before the terminal frame is enqueued: cancel the
-        /// ticker, and flip the gate the send block re-reads.
+    /// ticker, and close the gate so a tick already in flight cannot enqueue.
         func endHeartbeat() {
-            terminalNumbered.set(true)
+        gate.end()
             heartbeat?.cancel()
         }
     }

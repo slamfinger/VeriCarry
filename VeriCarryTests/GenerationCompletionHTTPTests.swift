@@ -687,4 +687,96 @@ final class GenerationCompletionHTTPTests: XCTestCase {
                 try db.answeredDemand(sessionID: session, query: "what is stream capped"))
         }
     }
+
+    // MARK: - 8) /v1/completions answers honestly: usage, model name, refusals
+
+    /// The legacy completions wire used to carry a constant zero `usage` triple
+    /// and to echo `requestModelID`, which is the listener's own pseudo-route when
+    /// the request named no model. Both are the client's copy of a fact the host
+    /// knows better: the engine reported counts, and chat's wire already answers
+    /// with `reportedModelID` and no invented zeros.
+    @MainActor
+    func testTextCompletionCarriesEngineUsageAndARoutableModelName() async throws {
+        try await withServer {
+            stub.completion = .complete
+            stub.text = "COMPLETION-USAGE"
+            stub.usage = GenerationUsageReport(
+                promptTokens: 7, generationTokens: 3, cachedPromptTokens: 2)
+            var body = completionsBody(prompt: "count the tokens")
+            body.removeValue(forKey: "model")
+            let done = try await dispatch(body, path: "/v1/completions")
+            XCTAssertEqual(done.status, 200, done.sse)
+            let usage = try XCTUnwrap(
+                done.body["usage"] as? [String: Any],
+                "the body carries the engine's counts: \(done.body)")
+            XCTAssertEqual(usage["prompt_tokens"] as? Int, 7)
+            XCTAssertEqual(usage["completion_tokens"] as? Int, 3)
+            XCTAssertEqual(usage["total_tokens"] as? Int, 10)
+            XCTAssertNotEqual(
+                done.body["model"] as? String, "generation-completion-http-test",
+                "the listener's pseudo-route is not a name a client can send back")
+
+            // Streaming says the same name on every chunk, heartbeat included.
+            stub.usage = nil
+            var streamBody = completionsBody(prompt: "count the tokens")
+            streamBody.removeValue(forKey: "model")
+            streamBody["stream"] = true
+            let stream = try await dispatch(streamBody, path: "/v1/completions")
+            XCTAssertEqual(stream.status, 200, stream.sse)
+            let models = Self.chunkModels(in: stream.sse)
+            XCTAssertFalse(models.isEmpty, "no text_completion chunks: \(stream.sse)")
+            XCTAssertEqual(
+                Set(models).count, 1,
+                "one stream answers with one model name: \(models)")
+            XCTAssertNotEqual(
+                models.first, "generation-completion-http-test",
+                "the listener's pseudo-route is not a name a client can send back: \(stream.sse)")
+
+            // No counts from the engine → no usage key, never a zero triple.
+            let bare = try await dispatch(
+                completionsBody(prompt: "no counts"), path: "/v1/completions")
+            XCTAssertEqual(bare.status, 200, bare.sse)
+            XCTAssertNil(bare.body["usage"], "a body must not invent a zero token triple")
+        }
+    }
+
+    /// `suffix` is infill and a prompt array asks for one choice per prompt. The
+    /// host can answer neither as asked, so it refuses with the reason instead of
+    /// concatenating the suffix onto the prompt or merging the prompts into one
+    /// question — both of which used to produce a plausible answer to a different
+    /// question.
+    @MainActor
+    func testTextCompletionRefusesSuffixAndMultiplePrompts() async throws {
+        try await withServer {
+            stub.completion = .complete
+            stub.text = "SHOULD-NOT-RUN"
+
+            var infill = completionsBody(prompt: "before ")
+            infill["suffix"] = " after"
+            let refusedSuffix = try await dispatch(infill, path: "/v1/completions")
+            XCTAssertEqual(refusedSuffix.status, 400, refusedSuffix.sse)
+            XCTAssertTrue(
+                refusedSuffix.sse.contains("suffix"),
+                "the refusal names what is unsupported: \(refusedSuffix.sse)")
+            XCTAssertEqual(
+                refusedSuffix.generate, 0, "a refused request runs no generation")
+
+            var batch = completionsBody(prompt: "first")
+            batch["prompt"] = ["first", "second"]
+            let refusedBatch = try await dispatch(batch, path: "/v1/completions")
+            XCTAssertEqual(refusedBatch.status, 400, refusedBatch.sse)
+            XCTAssertTrue(
+                refusedBatch.sse.contains("multiple prompts"),
+                "the refusal names what is unsupported: \(refusedBatch.sse)")
+            XCTAssertEqual(
+                refusedBatch.generate, 0, "a refused request runs no generation")
+
+            // A one-element array is the prompt, not a refusal.
+            var single = completionsBody(prompt: "only one")
+            single["prompt"] = ["only one"]
+            let accepted = try await dispatch(single, path: "/v1/completions")
+            XCTAssertEqual(accepted.status, 200, accepted.sse)
+            XCTAssertEqual(accepted.choiceText, "SHOULD-NOT-RUN")
+        }
+    }
 }

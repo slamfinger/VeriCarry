@@ -375,7 +375,13 @@ extension HTTPServer {
         // watchdog, which counts event silence; cancelled when the handler closes.
         // qoder's first-payload watchdog waits 60s for a content token; a role-only
         // delta does not reset it: lower TTFT (KV reuse) or a client timeout helps.
-        let heartbeat = startSSEHeartbeat(for: context, makeEvent: { [weak self] in
+        // The gate is closed before the terminal chunk: a tick that already
+        // passed its silence check must not put an empty delta behind it.
+        let heartbeatGate = SSEStreamGate()
+        let heartbeat = startSSEHeartbeat(
+            for: context,
+            gate: heartbeatGate,
+            makeEvent: { [weak self] in
             guard self != nil else { return nil }
             let chunk: [String: Any] = [
                 "id": responseId,
@@ -591,6 +597,7 @@ extension HTTPServer {
                 config: config
             )
 
+            heartbeatGate.end()
             sendImmediateSSEChunk(
                 terminalChunk,
                 context: context
@@ -642,6 +649,7 @@ extension HTTPServer {
             guard !context.closed else { return }
 
             closePendingTurn()
+            heartbeatGate.end()
             sendImmediateSSEChunk(
                 [
                     "error": [
@@ -673,6 +681,7 @@ extension HTTPServer {
             guard !context.closed else { return }
 
             closePendingTurn()
+            heartbeatGate.end()
             sendImmediateSSEChunk(
                 [
                     "error": [
@@ -704,6 +713,7 @@ extension HTTPServer {
                 evidence: [:])
             guard !context.closed else { return }
             closePendingTurn()
+            heartbeatGate.end()
             sendImmediateSSEChunk(
                 ["error": ["message": error.localizedDescription, "type": code]],
                 context: context)
@@ -725,6 +735,7 @@ extension HTTPServer {
 
             closePendingTurn()
             let failure = Self.clientFacingFailure(error)
+            heartbeatGate.end()
             sendImmediateSSEChunk(
                 [
                     "error": [

@@ -95,6 +95,15 @@ extension HTTPServer {
                 on: context.connection, context: context)
             return
         }
+        if let refusal = Self.completionsShapeRefusal(json) {
+            sendError(
+                refusal,
+                status: 400,
+                on: context.connection,
+                context: context
+            )
+            return
+        }
         guard
             let parsed = parseCompletionParams(
                 json,
@@ -118,6 +127,11 @@ extension HTTPServer {
             config
         ) = parsed
         let requestModelID = config.requestedModelID ?? modelId
+        // One spelling for every chunk of this stream. `requestModelID` can be the
+        // listener's own pseudo-route (`modelId`) when the request named no model;
+        // echoing it teaches the client a name no round can route to, and chat's
+        // streaming wire already answers with `reportedModelID`.
+        let reportedModel = reportedModelID(requestModelID)
 
         // Text completions carry no information turn, so the observation runs
         // straight after parsing and before any SSE head or model work.
@@ -213,13 +227,20 @@ extension HTTPServer {
 
         // Keeps the cold-prefill silence window alive; cancelled on handler close.
         // makeEvent: emits a real in-protocol event (empty text delta) during silence.
-        let heartbeat = startSSEHeartbeat(for: context, makeEvent: { [weak self] in
+        // The gate closes before the finish_reason chunk: a tick that already
+        // passed its silence check must not put an empty delta behind it (or
+        // behind `[DONE]`).
+        let heartbeatGate = SSEStreamGate()
+        let heartbeat = startSSEHeartbeat(
+            for: context,
+            gate: heartbeatGate,
+            makeEvent: { [weak self] in
             guard self != nil else { return nil }
             let chunk: [String: Any] = [
                 "id": responseId,
                 "object": "text_completion",
                 "created": created,
-                "model": requestModelID,
+                "model": reportedModel,
                 "choices": [[
                     "text": "",
                     "index": 0,
@@ -280,7 +301,7 @@ extension HTTPServer {
                             "id": responseId,
                             "object": "text_completion",
                             "created": created,
-                            "model": requestModelID,
+                            "model": reportedModel,
                             "choices": [[
                                 "text": text,
                                 "index": 0,
@@ -306,12 +327,13 @@ extension HTTPServer {
                 return
             }
 
+            heartbeatGate.end()
             sendImmediateSSEChunk(
                 [
                     "id": responseId,
                     "object": "text_completion",
                     "created": created,
-                    "model": requestModelID,
+                    "model": reportedModel,
                     "choices": [[
                         "text": "",
                         "index": 0,
@@ -346,6 +368,7 @@ extension HTTPServer {
                 evidence: [:])
             guard !context.closed else { return }
 
+            heartbeatGate.end()
             sendImmediateSSEChunk(
                 [
                     "error": [
@@ -377,6 +400,7 @@ extension HTTPServer {
                 return
             }
 
+            heartbeatGate.end()
             sendImmediateSSEChunk(
                 [
                     "error": [
@@ -409,6 +433,7 @@ extension HTTPServer {
             }
 
             let failure = Self.clientFacingFailure(error)
+            heartbeatGate.end()
             sendImmediateSSEChunk(
                 [
                     "error": [
@@ -440,6 +465,15 @@ extension HTTPServer {
                 on: context.connection, context: context)
             return
         }
+        if let refusal = Self.completionsShapeRefusal(json) {
+            sendError(
+                refusal,
+                status: 400,
+                on: context.connection,
+                context: context
+            )
+            return
+        }
         guard
             let parsed = parseCompletionParams(
                 json,
@@ -463,6 +497,9 @@ extension HTTPServer {
             config
         ) = parsed
         let requestModelID = config.requestedModelID ?? modelId
+        // Same one spelling as the streaming path: the body must not echo the
+        // listener's pseudo-route as if it were a model a client could send back.
+        let reportedModel = reportedModelID(requestModelID)
 
         // Same observation as the streaming path, before lifecycle/generation.
         await observeRequestBudget(
@@ -578,7 +615,7 @@ extension HTTPServer {
                 return
             }
 
-            let responseBody: [String: Any] = [
+            var responseBody: [String: Any] = [
                 "id":
                     "cmpl-\(UUID().uuidString.lowercased())",
                 "object":
@@ -588,7 +625,7 @@ extension HTTPServer {
                         Date()
                             .timeIntervalSince1970
                     ),
-                "model": requestModelID,
+                "model": reportedModel,
                 "vericarry": Self.completionsBlock(result.completion),
                 "choices": [[
                     "text": fullContent.value,
@@ -596,12 +633,14 @@ extension HTTPServer {
                     "logprobs": NSNull(),
                     "finish_reason": result.completion.finishReason
                 ]],
-                "usage": [
-                    "prompt_tokens": 0,
-                    "completion_tokens": 0,
-                    "total_tokens": 0
-                ]
             ]
+            // The engine's own counts. A constant zero triple was invented
+            // accounting; chat's non-streaming wire already answers the same way
+            // — real counts when the engine reported them, no `usage` key when
+            // not.
+            if let usage = result.usage {
+                responseBody["usage"] = Self.chatUsagePayload(usage)
+            }
 
             if keepalive.committed {
                 sendDeferredJSONTerminal(
@@ -686,6 +725,32 @@ extension HTTPServer {
         }
     }
 
+    /// Requests this wire cannot answer as asked, refused with the reason
+    /// instead of silently turned into a different question.
+    ///
+    /// - `suffix` is infill: the completion belongs BETWEEN prompt and suffix.
+    ///   The host runs the prompt as one chat turn, so `prompt + suffix` asked
+    ///   the model to continue past the suffix rather than to fill before it.
+    /// - an array of prompts asks for one choice per prompt. The host runs one
+    ///   generation per request; joining the prompts with newlines answered a
+    ///   single merged question nobody asked. A one-element array is the prompt.
+    nonisolated static func completionsShapeRefusal(
+        _ json: [String: Any]
+    ) -> String? {
+        if let prompts = json["prompt"] as? [String] {
+            if prompts.isEmpty {
+                return "prompt array is empty: /v1/completions runs one prompt per request"
+            }
+            if prompts.count > 1 {
+                return "multiple prompts per request are not supported on /v1/completions; send one prompt"
+            }
+        }
+        if let suffix = json["suffix"] as? String, !suffix.isEmpty {
+            return "suffix (infill) is not supported on /v1/completions; the prompt is continued forward only"
+        }
+        return nil
+    }
+
     func parseCompletionParams(
         _ json: [String: Any],
         headers: [String: String] = [:]
@@ -703,24 +768,15 @@ extension HTTPServer {
         }
         let promptText: String
 
-        if let prompt =
-            json["prompt"] as? String {
-
-            if let suffix =
-                json["suffix"] as? String,
-               !suffix.isEmpty {
-
-                promptText =
-                    prompt + suffix
-
-            } else {
-                promptText =
-                    prompt
-            }
-
+        if let prompt = json["prompt"] as? String {
+            // `suffix` is refused before parsing (completionsShapeRefusal): it
+            // is infill, not extra prompt text appended to the question.
+            promptText = prompt
         } else if let promptArray =
                     json["prompt"] as? [String] {
 
+            // More than one prompt is refused before parsing; one element is
+            // the prompt.
             promptText =
                 promptArray.joined(
                     separator: "\n"

@@ -123,9 +123,15 @@ extension HTTPServer {
             messageID: "msg_" + UUID().uuidString.lowercased()))
         _ = sink.emit(encoder.mutateReturning { $0.start() })
 
-        let heartbeat = startSSEHeartbeat(for: context, makeEvent: {
-            AnthropicStreamEncoder.pingEvent()
-        })
+        // A ping behind `message_stop` would be a frame the client's terminal
+        // reader has already stopped reading for; the gate closes first.
+        let heartbeatGate = SSEStreamGate()
+        let heartbeat = startSSEHeartbeat(
+            for: context,
+            gate: heartbeatGate,
+            makeEvent: {
+                AnthropicStreamEncoder.pingEvent()
+            })
         defer { heartbeat.cancel() }
 
         let hadTools = Locked(false)
@@ -156,6 +162,7 @@ extension HTTPServer {
                 // Cancelled / unconfirmed: no Anthropic stop_reason names this,
                 // so the stream ends with an error event instead of a
                 // message_delta that would read as a finished answer.
+                heartbeatGate.end()
                 _ = sink.emit(AnthropicStreamEncoder.errorEvent(
                     "api_error", AnthropicStopReason.unnamed(result.completion)))
                 sink.settle(result.text, result.completion, hadTools.value)
@@ -163,6 +170,7 @@ extension HTTPServer {
                 return .failed(
                     "generation_" + AnthropicStopReason.unnamed(result.completion))
             }
+            heartbeatGate.end()
             _ = sink.emit(encoder.mutateReturning {
                 $0.finish(
                     stopReason: stopReason,
@@ -172,6 +180,7 @@ extension HTTPServer {
             closeStream(context)
             return TurnOutcome(success: true, reason: nil)
         } catch {
+            heartbeatGate.end()
             _ = sink.emit(AnthropicStreamEncoder.errorEvent(
                 "api_error", Self.clientFacingFailure(error).message))
             closeStream(context)

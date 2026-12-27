@@ -3,6 +3,45 @@ import Foundation
 import Dispatch
 #endif
 
+/// One streaming response's end-of-stream gate.
+///
+/// The heartbeat runs on its own task and sends through `context.sendQueue`;
+/// the terminal frame is built on the handler task and, on the chat and
+/// completions wires, sent directly. A bare "ended" flag read before a send is
+/// not enough: a tick that already passed the check can still call
+/// `connection.send` behind the terminal frame, and a heartbeat (or a comment)
+/// behind `[DONE]` is a byte the client must never see.
+///
+/// Both sides therefore take this one lock: the heartbeat for "check + send",
+/// the terminal frame for "close". A tick that wins the lock has already
+/// enqueued its bytes when `end()` returns, so the terminal frame that follows
+/// `end()` is behind it; every tick after it sends nothing.
+nonisolated final class SSEStreamGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ended = false
+
+    /// Enqueue heartbeat bytes only while the stream has no terminal frame.
+    /// Returns false, and enqueues nothing, once `end` has run.
+    @discardableResult
+    func enqueueHeartbeat(_ enqueue: () -> Void) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !ended else { return false }
+        enqueue()
+        return true
+    }
+
+    /// Close the gate: no heartbeat may enqueue after this returns. A tick that
+    /// was already inside `enqueueHeartbeat` finished enqueueing before this
+    /// returns, so the caller's terminal frame cannot be preceded by a tick
+    /// admitted after it.
+    func end() {
+        lock.lock()
+        defer { lock.unlock() }
+        ended = true
+    }
+}
+
 extension HTTPServer {
     // MARK: - SSE Heartbeat
 
@@ -18,13 +57,13 @@ extension HTTPServer {
     /// next heartbeat → terminate → cancel generation, release the gate. It is not
     /// injected while real data flows. Streaming only; cancel the returned Task.
     /// `interval` defaults to `tuning.sseHeartbeatSeconds` (5 s).
-    /// `isActive` is re-read inside the serial send block: a tick that already
-    /// passed the silence check when the terminal frame was enqueued still
-    /// must not put a heartbeat (or a comment) behind the terminal frame.
+    /// `gate` is the stream's `SSEStreamGate`: a tick that already passed the
+    /// silence check when the terminal frame is enqueued still must not put a
+    /// heartbeat (or a comment) behind the terminal frame.
     func startSSEHeartbeat(
         for context: ConnectionContext,
         interval: TimeInterval? = nil,
-        isActive: (@Sendable () -> Bool)? = nil,
+        gate: SSEStreamGate,
         makeEvent: (@Sendable () -> Data?)? = nil
     ) -> Task<Void, Never> {
         let interval = interval ?? RuntimeConfig.tuning.sseHeartbeatSeconds
@@ -58,41 +97,28 @@ extension HTTPServer {
                     guard
                         let self,
                         let context,
-                        context.canSend(),
-                        isActive?() ?? true
+                        context.canSend()
                     else {
                         return
                     }
 
-                    // Heartbeat does not touchOutboundActivity: it is not data, so it
-                    // must not flatten the next interval's silence check. If makeEvent
-                    // supplies a real in-protocol event, send the event instead — the
-                    // frontend watchdog counts event silence; comment lines do not
-                    // satisfy.
-                    if let makeEvent, let event = makeEvent() {
-                        context.connection.send(
-                            event,
-                            isComplete: false,
-                            completion: {
-                                [weak self, weak context] error in
+                    // Check and send share the gate's critical section: the
+                    // terminal frame closes the same gate, so bytes can never
+                    // be enqueued after it — and a closed gate does not even
+                    // build the event (the Responses event takes a sequence
+                    // number at build time).
+                    gate.enqueueHeartbeat {
+                        // Heartbeat does not touchOutboundActivity: it is not
+                        // data, so it must not flatten the next interval's
+                        // silence check. If makeEvent supplies a real
+                        // in-protocol event, send the event instead — the
+                        // frontend watchdog counts event silence; comment
+                        // lines do not satisfy.
+                        let payload =
+                            makeEvent?() ?? Data(": keepalive\n\n".utf8)
 
-                                guard
-                                    let self,
-                                    let context
-                                else {
-                                    return
-                                }
-
-                                if error != nil {
-                                    self.terminateForClientGone(
-                                        context
-                                    )
-                                }
-                            }
-                        )
-                    } else {
                         context.connection.send(
-                            Data(": keepalive\n\n".utf8),
+                            payload,
                             isComplete: false,
                             completion: {
                                 [weak self, weak context] error in
