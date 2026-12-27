@@ -1757,38 +1757,6 @@
       "output": "VeriCarry/Protocol/Continuation/BranchLifecycle.swift"
     },
     {
-      "path": "VeriCarry/Protocol/Continuation/ContAdmission.swift",
-      "output": "VeriCarry/Protocol/Continuation/ContAdmission.swift"
-    },
-    {
-      "path": "VeriCarry/Protocol/Continuation/ContSettle.swift",
-      "output": "VeriCarry/Protocol/Continuation/ContSettle.swift"
-    },
-    {
-      "path": "VeriCarry/Protocol/Continuation/ContSettleAdapter.swift",
-      "output": "VeriCarry/Protocol/Continuation/ContSettleAdapter.swift"
-    },
-    {
-      "path": "VeriCarry/Protocol/Continuation/InfoTurnProducer.swift",
-      "output": "VeriCarry/Protocol/Continuation/InfoTurnProducer.swift"
-    },
-    {
-      "path": "VeriCarry/Protocol/Continuation/ManagedContAdapter.swift",
-      "output": "VeriCarry/Protocol/Continuation/ManagedContAdapter.swift"
-    },
-    {
-      "path": "VeriCarry/Protocol/Continuation/ManagedContEntry.swift",
-      "output": "VeriCarry/Protocol/Continuation/ManagedContEntry.swift"
-    },
-    {
-      "path": "VeriCarry/Protocol/Continuation/SettleEntry.swift",
-      "output": "VeriCarry/Protocol/Continuation/SettleEntry.swift"
-    },
-    {
-      "path": "VeriCarry/Protocol/Continuation/SettleEntryAdapter.swift",
-      "output": "VeriCarry/Protocol/Continuation/SettleEntryAdapter.swift"
-    },
-    {
       "path": "VeriCarry/Protocol/Transport/HTTPServer.swift",
       "output": "VeriCarry/Protocol/Transport/HTTPServer.swift"
     },
@@ -1937,10 +1905,6 @@
       "output": "VeriCarry/Protocol/Wire/HTTPServerResponses.swift"
     },
     {
-      "path": "VeriCarry/Protocol/Wire/HTTPServerResponsesCont.swift",
-      "output": "VeriCarry/Protocol/Wire/HTTPServerResponsesCont.swift"
-    },
-    {
       "path": "VeriCarry/Protocol/Wire/HTTPServerResponsesHistory.swift",
       "output": "VeriCarry/Protocol/Wire/HTTPServerResponsesHistory.swift"
     },
@@ -1985,12 +1949,12 @@
       "output": "VeriCarry/Protocol/Wire/HTTPServerTools.swift"
     },
     {
-      "path": "VeriCarry/Protocol/Wire/RequestIdentityRules.swift",
-      "output": "VeriCarry/Protocol/Wire/RequestIdentityRules.swift"
+      "path": "VeriCarry/Protocol/Wire/InformationTurnProducer.swift",
+      "output": "VeriCarry/Protocol/Wire/InformationTurnProducer.swift"
     },
     {
-      "path": "VeriCarry/Protocol/Wire/ResponsesContPayloads.swift",
-      "output": "VeriCarry/Protocol/Wire/ResponsesContPayloads.swift"
+      "path": "VeriCarry/Protocol/Wire/RequestIdentityRules.swift",
+      "output": "VeriCarry/Protocol/Wire/RequestIdentityRules.swift"
     },
     {
       "path": "VeriCarry/Protocol/Wire/ResponsesHistory.swift",
@@ -2177,10 +2141,6 @@
       "output": "VeriCarryTests/ConsumptionContractRendererTests.swift"
     },
     {
-      "path": "VeriCarryTests/ContinuationAdmissionSettlementBindingTests.swift",
-      "output": "VeriCarryTests/ContinuationAdmissionSettlementBindingTests.swift"
-    },
-    {
       "path": "VeriCarryTests/CrossPathSettlementIdentityHTTPTests.swift",
       "output": "VeriCarryTests/CrossPathSettlementIdentityHTTPTests.swift"
     },
@@ -2259,10 +2219,6 @@
     {
       "path": "VeriCarryTests/ForkRebuildTests.swift",
       "output": "VeriCarryTests/ForkRebuildTests.swift"
-    },
-    {
-      "path": "VeriCarryTests/GGUFContinuationD6InvalidationTests.swift",
-      "output": "VeriCarryTests/GGUFContinuationD6InvalidationTests.swift"
     },
     {
       "path": "VeriCarryTests/GGUFManagedEntryHTTPTests.swift",
@@ -2361,10 +2317,6 @@
       "output": "VeriCarryTests/MLXErrorBoundaryTests.swift"
     },
     {
-      "path": "VeriCarryTests/ManagedContinuationAdapterTests.swift",
-      "output": "VeriCarryTests/ManagedContinuationAdapterTests.swift"
-    },
-    {
       "path": "VeriCarryTests/MemoryReliefRealModelTests.swift",
       "output": "VeriCarryTests/MemoryReliefRealModelTests.swift"
     },
@@ -2387,10 +2339,6 @@
     {
       "path": "VeriCarryTests/NativeMLXCompletionRulesTests.swift",
       "output": "VeriCarryTests/NativeMLXCompletionRulesTests.swift"
-    },
-    {
-      "path": "VeriCarryTests/NativeMLXContinuationSettlementAdapterTests.swift",
-      "output": "VeriCarryTests/NativeMLXContinuationSettlementAdapterTests.swift"
     },
     {
       "path": "VeriCarryTests/OversizedBackendDirectDeriveFailClosedTests.swift",
@@ -2429,32 +2377,8 @@
       "output": "VeriCarryTests/ResponsesAnswerReuseHTTPTests.swift"
     },
     {
-      "path": "VeriCarryTests/ResponsesContinuationAdmissionGateTests.swift",
-      "output": "VeriCarryTests/ResponsesContinuationAdmissionGateTests.swift"
-    },
-    {
-      "path": "VeriCarryTests/ResponsesContinuationHTTPIntegrationTests.swift",
-      "output": "VeriCarryTests/ResponsesContinuationHTTPIntegrationTests.swift"
-    },
-    {
-      "path": "VeriCarryTests/ResponsesContinuationPayloadsTests.swift",
-      "output": "VeriCarryTests/ResponsesContinuationPayloadsTests.swift"
-    },
-    {
-      "path": "VeriCarryTests/ResponsesContinuationRealModelE2ETests.swift",
-      "output": "VeriCarryTests/ResponsesContinuationRealModelE2ETests.swift"
-    },
-    {
-      "path": "VeriCarryTests/ResponsesContinuationSettlementContractTests.swift",
-      "output": "VeriCarryTests/ResponsesContinuationSettlementContractTests.swift"
-    },
-    {
       "path": "VeriCarryTests/ResponsesHistoryTests.swift",
       "output": "VeriCarryTests/ResponsesHistoryTests.swift"
-    },
-    {
-      "path": "VeriCarryTests/ResponsesManagedContinuationHTTPTests.swift",
-      "output": "VeriCarryTests/ResponsesManagedContinuationHTTPTests.swift"
     },
     {
       "path": "VeriCarryTests/ResponsesOutputTests.swift",
@@ -2467,10 +2391,6 @@
     {
       "path": "VeriCarryTests/ResponsesRequestContractTests.swift",
       "output": "VeriCarryTests/ResponsesRequestContractTests.swift"
-    },
-    {
-      "path": "VeriCarryTests/ResponsesSettlementConsumptionHTTPTests.swift",
-      "output": "VeriCarryTests/ResponsesSettlementConsumptionHTTPTests.swift"
     },
     {
       "path": "VeriCarryTests/ResponsesSplitEnvelopeTests.swift",
