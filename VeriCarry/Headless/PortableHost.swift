@@ -152,8 +152,15 @@ public enum PortableHost {
             listBranchesHandler: { _, _ in [] },
             checkHealthHandler: { true },
             additionalModelEntriesProvider: { extraModels.map { ["id": $0] } },
-            passthroughProfileProvider: { requested in
-                configuration.upstreams.first { $0.model == requested }?.route
+            passthroughProfileProvider: { requested, wire in
+                configuration.upstreams.first {
+                    $0.model == requested && $0.route.profile.wire == wire
+                }?.route
+            },
+            cloudModelWiresProvider: { requested in
+                configuration.upstreams
+                    .filter { $0.model == requested }
+                    .map { $0.route.profile.wire }
             })
         server.listenerBackend = .socket
         let scheme: String

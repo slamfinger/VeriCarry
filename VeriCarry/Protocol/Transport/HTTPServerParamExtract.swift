@@ -193,6 +193,27 @@ extension HTTPServer {
         await resolveRequestedModelRefusal(json)?.message
     }
 
+    /// A model this endpoint's wire has no route for, but another wire declares.
+    /// The refusal names the wires from the routing table itself; no endpoint
+    /// list is spelled here. nil = not a cloud model on another wire, so the
+    /// local path keeps the request.
+    func cloudWireMismatchRefusal(
+        _ requested: String, wire: CloudAPIProfile.Wire
+    ) -> ModelResolutionRefusal? {
+        let declared = (cloudModelWiresProvider?(requested) ?? [])
+            .filter { $0 != wire }
+        guard !declared.isEmpty else { return nil }
+        let listed = declared
+            .map { "\($0.rawValue) (\($0.endpointPath))" }
+            .joined(separator: ", ")
+        return ModelResolutionRefusal(
+            message: "Model \"\(requested)\" is not declared on the "
+                + "\(wire.rawValue) wire (\(wire.endpointPath)); it is declared on: "
+                + listed + ". Add a profile with the \(wire.label) wire for this "
+                + "model, or an alias, in the Cloud API settings.",
+            status: 400)
+    }
+
     /// `fork_from_branch` relies on a local runtime's branch authority. A request
     /// routed to a Cloud API model must not accidentally exercise that local
     /// authority under a different model identity.

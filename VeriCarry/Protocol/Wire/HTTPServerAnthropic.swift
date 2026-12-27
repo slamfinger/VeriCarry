@@ -36,18 +36,9 @@ extension HTTPServer {
             return
         }
         let requested = requestedModelID(from: json) ?? modelId
-        if let route = passthroughProfileProvider?(requested) {
-            // The body speaks Anthropic; another wire cannot read it. Refusing here
-            // names the endpoint that can instead of forwarding a wrong body.
-            guard route.profile.wire == .anthropic else {
-                sendAnthropicError(
-                    "invalid_request_error",
-                    "Model \"\(requested)\" is served by a "
-                        + "\(route.profile.wire.rawValue) upstream; "
-                        + "use /v1/responses or /v1/chat/completions",
-                    status: 400, context: context)
-                return
-            }
+        // The body speaks Anthropic, so only a route declared on this wire can
+        // answer it. A model declared on another wire alone is told which one.
+        if let route = passthroughProfileProvider?(requested, .anthropic) {
             let turn = anthropicHostTurn(json, headers: headers, context: context)
             let outbound = CloudOutbound.anthropic(json: json, messages: turn.messages)
             if (json["stream"] as? Bool) == true {
@@ -61,6 +52,12 @@ extension HTTPServer {
                     style: .anthropic,
                     turn: turn, headers: headers, context: context)
             }
+            return
+        }
+        if let refusal = cloudWireMismatchRefusal(requested, wire: .anthropic) {
+            sendAnthropicError(
+                "invalid_request_error", refusal.message, status: refusal.status,
+                context: context)
             return
         }
         await handleAnthropicLocal(

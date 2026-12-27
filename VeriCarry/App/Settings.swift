@@ -11,6 +11,7 @@ struct Settings: View {
     @State var cloudAPIName = "Cloud API"
     @State var cloudAPIBaseURL = "https://api.openai.com/v1"
     @State var cloudAPIModel = ""
+    @State var cloudAPIAlias = ""
     @State var cloudAPIWire: CloudAPIProfile.Wire = .chat
     /// Engine parameters expand only after a local model is selected; collapse on save.
     @State var showEngineParams = false
@@ -188,6 +189,12 @@ struct Settings: View {
                     }
                 }
                 .pickerStyle(.menu)
+                TextField("模型名（可选；探测不到模型时的兜底，如 deepseek-v4.1-flash-1214）",
+                          text: $cloudAPIModel)
+                    .textFieldStyle(.roundedBorder)
+                TextField("别名（可选；Claude Code 里人工填的 Model ID）",
+                          text: $cloudAPIAlias)
+                    .textFieldStyle(.roundedBorder)
                 SecureField(
                     cloudAPICredentialSaved ? "已保存 API Key；输入新值可替换" : "API Key",
                     text: $cloudAPIKey)

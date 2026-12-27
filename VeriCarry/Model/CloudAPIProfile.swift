@@ -11,7 +11,7 @@ nonisolated public struct CloudAPIProfile: Codable, Equatable, Sendable {
     /// probed: a provider that answers `/responses` natively must not be re-encoded
     /// through `/chat/completions` first. Absent or unknown means `chat`, which is
     /// what every profile written before this table existed used.
-    enum Wire: String, Codable, Sendable, CaseIterable {
+    public enum Wire: String, Codable, Sendable, CaseIterable {
         case chat
         case responses
         case anthropic
@@ -23,12 +23,26 @@ nonisolated public struct CloudAPIProfile: Codable, Equatable, Sendable {
             case .anthropic: return "Anthropic Messages"
             }
         }
+
+        /// Path this wire is served on. One table so refusals never spell an
+        /// endpoint list of their own.
+        var endpointPath: String {
+            switch self {
+            case .chat: return "/v1/chat/completions"
+            case .responses: return "/v1/responses"
+            case .anthropic: return "/v1/messages"
+            }
+        }
     }
 
     var id: String
     var name: String
     var baseURL: String
     var model: String
+    /// Optional client-facing name: a client that can only be given a fixed model
+    /// name (Claude Code's manually typed Model ID) sends this. The route answers
+    /// under the alias and the upstream body still carries `model`.
+    var alias: String?
     var wire: Wire
 
     var credentialID: String { id }
@@ -38,17 +52,20 @@ nonisolated public struct CloudAPIProfile: Codable, Equatable, Sendable {
         name: String = "Cloud API",
         baseURL: String = "https://api.openai.com/v1",
         model: String = "",
+        alias: String? = nil,
         wire: Wire = .chat
     ) {
         self.id = id
         self.name = name
         self.baseURL = baseURL
         self.model = model
+        let trimmedAlias = alias?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.alias = (trimmedAlias?.isEmpty ?? true) ? nil : trimmedAlias
         self.wire = wire
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, baseURL, model, wire
+        case id, name, baseURL, model, alias, wire
     }
 
     public init(from decoder: Decoder) throws {
@@ -57,6 +74,9 @@ nonisolated public struct CloudAPIProfile: Codable, Equatable, Sendable {
         name = try container.decode(String.self, forKey: .name)
         baseURL = try container.decode(String.self, forKey: .baseURL)
         model = try container.decode(String.self, forKey: .model)
+        let trimmedAlias = ((try? container.decodeIfPresent(String.self, forKey: .alias)) ?? nil)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        alias = trimmedAlias.isEmpty ? nil : trimmedAlias
         let declared = (try? container.decodeIfPresent(Wire.self, forKey: .wire)) ?? nil
         wire = declared ?? .chat
     }

@@ -28,11 +28,14 @@ extension Service {
                     state: (entry["state"] as? String) ?? "")
             }
         }.value
-        modelChoices = choices
+        // One row per id: the same cloud id may be declared on two wires.
+        var seen: Set<String> = []
+        let unique = choices.filter { seen.insert($0.id).inserted }
+        modelChoices = unique
         // No picking on the operator's behalf: refreshing is not "choosing a model",
         // and snapping to the first entry would make the panel's onChange load it.
-        if !choices.contains(where: { $0.id == selectedModelChoiceID }) {
-            selectedModelChoiceID = choices.first(where: \.isLoaded)?.id ?? ""
+        if !unique.contains(where: { $0.id == selectedModelChoiceID }) {
+            selectedModelChoiceID = unique.first(where: \.isLoaded)?.id ?? ""
         }
     }
 

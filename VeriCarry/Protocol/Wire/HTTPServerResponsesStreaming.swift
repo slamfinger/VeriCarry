@@ -282,29 +282,23 @@ extension HTTPServer {
         // response into another shape.
         // The resolved id, not the raw field: `cloud:` prefixed names and the
         // `local` alias reach the route table under their normalized form.
-        if let requested = requestedModelID(from: json),
-           let route = passthroughProfileProvider?(requested) {
-            // The body speaks Responses; an Anthropic upstream cannot read it.
-            // Refusing here is the difference between a wrong-body forward and a
-            // 400 that names the right endpoint.
-            guard route.profile.wire == .responses else {
-                let endpoint: String =
-                    route.profile.wire == .anthropic
-                    ? "/v1/messages" : "/v1/chat/completions"
-                sendError(
-                    "Model \"\(requested)\" is served by an "
-                        + "\(route.profile.wire.rawValue) upstream; use \(endpoint)",
-                    status: 400,
-                    on: context.connection,
+        if let requested = requestedModelID(from: json) {
+            // The body speaks Responses, so only a route declared on this wire can
+            // answer it; a model declared on another wire alone is told which one.
+            if let route = passthroughProfileProvider?(requested, .responses) {
+                await handleResponsesPassthrough(
+                    json,
+                    route: route,
+                    headers: headers,
                     context: context)
                 return
             }
-            await handleResponsesPassthrough(
-                json,
-                route: route,
-                headers: headers,
-                context: context)
-            return
+            if let refusal = cloudWireMismatchRefusal(requested, wire: .responses) {
+                sendError(
+                    refusal.message, status: refusal.status,
+                    on: context.connection, context: context)
+                return
+            }
         }
 
         guard

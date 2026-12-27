@@ -325,10 +325,16 @@ public final class HTTPServer: @unchecked Sendable {
         var requestBudget: RequestBudgetHandler?
         /// Route 04 bounded request admission.
         var requestAdmission: RequestAdmissionScheduler
-        /// Resolves a model to a provider whose upstream speaks a protocol VeriCarry
-        /// can forward verbatim. Nil means this backend has no such upstream (a
-        /// local engine), so the request keeps the translating path.
-        var passthroughProfileProvider: (@Sendable (String) -> PassthroughRoute?)?
+        /// Resolves a model on one wire to a provider whose upstream speaks that
+        /// wire verbatim. Nil means no declaration carries the name on that wire
+        /// (a local engine, or the model is declared on another wire only), so the
+        /// request keeps the translating path.
+        var passthroughProfileProvider:
+            (@Sendable (String, CloudAPIProfile.Wire) -> PassthroughRoute?)?
+        /// Every wire a cloud model is declared on. Asked only to explain a call
+        /// on a wire that has no route for the name, so the refusal names the
+        /// real wiring instead of a hard-coded endpoint list.
+        var cloudModelWiresProvider: (@Sendable (String) -> [CloudAPIProfile.Wire])?
         /// Asked only for a model id this host has never seen: a configured
         /// provider may list it. `.listed` means a route was installed, so the
         /// normal dispatch can find it; `.notListed` means no provider lists it;
@@ -367,8 +373,13 @@ public final class HTTPServer: @unchecked Sendable {
     var additionalModelEntriesProvider: @Sendable () -> [[String: Any]] {
         backendBox.get().additionalModelEntriesProvider
     }
-    var passthroughProfileProvider: (@Sendable (String) -> PassthroughRoute?)? {
+    var passthroughProfileProvider:
+        (@Sendable (String, CloudAPIProfile.Wire) -> PassthroughRoute?)? {
         backendBox.get().passthroughProfileProvider
+    }
+
+    var cloudModelWiresProvider: (@Sendable (String) -> [CloudAPIProfile.Wire])? {
+        backendBox.get().cloudModelWiresProvider
     }
 
     var unknownModelProbe: (@Sendable (String) async -> CloudModelProbeOutcome)? {
@@ -401,6 +412,9 @@ public final class HTTPServer: @unchecked Sendable {
         let host = backendBox.get()
         if next.passthroughProfileProvider == nil {
             next.passthroughProfileProvider = host.passthroughProfileProvider
+        }
+        if next.cloudModelWiresProvider == nil {
+            next.cloudModelWiresProvider = host.cloudModelWiresProvider
         }
         if next.unknownModelProbe == nil {
             next.unknownModelProbe = host.unknownModelProbe
@@ -572,7 +586,10 @@ public final class HTTPServer: @unchecked Sendable {
         informationTurnProducer: InformationTurnProducerProvider? = nil,
         requestBudget: RequestBudgetHandler? = nil,
         requestAdmission: RequestAdmissionScheduler? = nil,
-        passthroughProfileProvider: (@Sendable (String) -> PassthroughRoute?)? = nil,
+        passthroughProfileProvider:
+            (@Sendable (String, CloudAPIProfile.Wire) -> PassthroughRoute?)? = nil,
+        cloudModelWiresProvider:
+            (@Sendable (String) -> [CloudAPIProfile.Wire])? = nil,
         unknownModelProbe: (@Sendable (String) async -> CloudModelProbeOutcome)? = nil,
         requestLimits: RequestLimits = .production
     ) {
@@ -615,6 +632,7 @@ public final class HTTPServer: @unchecked Sendable {
                 requestBudget: requestBudget,
                 requestAdmission: admission,
                 passthroughProfileProvider: passthroughProfileProvider,
+                cloudModelWiresProvider: cloudModelWiresProvider,
                 unknownModelProbe: unknownModelProbe))
     }
 

@@ -24,16 +24,16 @@ extension HTTPServer {
         context: ConnectionContext
     ) async -> Bool {
         let requested = requestedModelID(from: json) ?? modelId
-        guard let route = passthroughProfileProvider?(requested) else { return false }
-        // The body speaks Chat Completions; a provider on another wire cannot
-        // read it. Refusing names the endpoint that can.
-        guard route.profile.wire == .chat else {
-            sendError(
-                "Model \"\(requested)\" is served by a "
-                    + "\(route.profile.wire.rawValue) upstream; "
-                    + "use /v1/responses or /v1/messages",
-                status: 400, on: context.connection, context: context)
-            return true
+        // The body speaks Chat Completions, so only a route declared on this wire
+        // can answer it; a model declared on another wire alone is told which one.
+        guard let route = passthroughProfileProvider?(requested, .chat) else {
+            if let refusal = cloudWireMismatchRefusal(requested, wire: .chat) {
+                sendError(
+                    refusal.message, status: refusal.status,
+                    on: context.connection, context: context)
+                return true
+            }
+            return false
         }
         guard !usesLocalSnapshotFeatures(
             json, requestedModelID: requested) else {
