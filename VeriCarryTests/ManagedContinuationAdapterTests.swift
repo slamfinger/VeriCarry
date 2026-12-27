@@ -268,7 +268,8 @@ final class ManagedContinuationAdapterTests: XCTestCase {
         anchor: String,
         policy: RecomputePolicy = .never,
         key: String?,
-        roots: [String]? = nil
+        roots: [String]? = nil,
+        userContent: JSONValue = .string("summarize the notes")
     ) -> ManagedContinuationRequest {
         ManagedContinuationRequest(
             requestId: "req-" + UUID().uuidString.lowercased(),
@@ -284,7 +285,7 @@ final class ManagedContinuationAdapterTests: XCTestCase {
                 .object(["role": .string("system"), "content": .string("sys")]),
                 .object([
                     "role": .string("user"),
-                    "content": .string("summarize the notes"),
+                    "content": userContent,
                 ]),
             ],
             tools: nil,
@@ -390,6 +391,49 @@ final class ManagedContinuationAdapterTests: XCTestCase {
             declared.entries.first?.digest,
             SnapshotContract.sha256Hex(Data("alpha beta gamma".utf8)))
         XCTAssertNoThrow(try final.verify(against: declared))
+    }
+
+    // MARK: - 1b) A content-part array keeps its parts when the sources go in
+
+    /// The injected context lands as one more text part: the engine-visible
+    /// text (messageText) is byte-identical to the string path, while the
+    /// non-text parts stay where the client put them instead of being flattened
+    /// away on the last user turn.
+    func testInjectionKeepsContentPartsOnAMultimodalLastUserTurn() async throws {
+        let db = try openDatabase()
+        let anchor = try stageAnchor(db)
+        let stub = Stub()
+        stub.configure(text: "MANAGED-PARTS-9003")
+        let image = JSONValue.object([
+            "type": .string("image_url"),
+            "image_url": .object(["url": .string("data:image/png;base64,AAAA")]),
+        ])
+        let request = makeRequest(
+            anchor: anchor, key: "parts-9003",
+            userContent: .array([
+                .object(["type": .string("text"), "text": .string("summarize the notes")]),
+                image,
+            ]))
+
+        let result = try await runNativeManagedCont(
+            request: request, modelPath: modelPath, generate: generator(stub))
+        XCTAssertEqual(result.content, "MANAGED-PARTS-9003")
+
+        let sent = stub.lastMessages
+        let content = try XCTUnwrap(sent.last?.object?["content"])
+        guard case .array(let parts) = content else {
+            XCTFail("the last user turn must stay a content-part array")
+            return
+        }
+        XCTAssertEqual(parts.count, 3)
+        XCTAssertEqual(parts[1], image, "the non-text part survives injection")
+        let injected = try XCTUnwrap(parts.last?.object?["text"]?.string)
+        XCTAssertTrue(injected.hasPrefix("\n\n<source root_id=\"\(rootID!)\" path=\"notes.md\""))
+        XCTAssertTrue(injected.contains("alpha beta gamma"))
+        XCTAssertEqual(
+            content.messageText,
+            "summarize the notes" + injected,
+            "the flattened text the engine reads is the string-path text")
     }
 
     // MARK: - 2) Replay: settled value, zero model calls

@@ -241,9 +241,24 @@ extension ManagedContinuationFailure {
                 errorKind: external.errorKind,
                 reasonCode: code)
         case .engine:
-            return .admissionEngineError
+            // Same 500 / same stable kind as the admission bucket (clients key
+            // on `error_kind`), but the prose must not claim "before generation":
+            // the managed pipeline also fails inside G and P2.
+            return .managedEngineError
         }
     }
+}
+
+extension ContinuationTerminal {
+    /// 500 for any unclassified fault in the managed pipeline. Keeps the
+    /// admission engine kind so the machine-readable contract does not grow a
+    /// term; only the human message names the stage honestly.
+    static let managedEngineError = ContinuationTerminal(
+        status: 500,
+        message: "Managed continuation failed: managed pipeline engine error",
+        errorKind: "ADMISSION_ENGINE_ERROR",
+        reasonCode: nil
+    )
 }
 
 /// Pure classification: typed failures keep their terminal; anything else is the

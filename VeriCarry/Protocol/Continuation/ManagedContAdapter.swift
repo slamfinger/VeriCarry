@@ -286,7 +286,20 @@ enum ManagedSourceCapture {
         }), var object = augmented[lastUser].object,
             let content = object["content"]
         {
-            object["content"] = .string(content.messageText + "\n\n" + context)
+            // A content-part array stays an array: the context becomes one more
+            // text part with the same "\n\n" separator, so the flattened text the
+            // engine reads (messageText) is byte-identical while images and other
+            // non-text parts stay where the client put them.
+            if case .array(var parts) = content {
+                parts.append(
+                    .object([
+                        "type": .string("text"),
+                        "text": .string("\n\n" + context),
+                    ]))
+                object["content"] = .array(parts)
+            } else {
+                object["content"] = .string(content.messageText + "\n\n" + context)
+            }
             augmented[lastUser] = .object(object)
         } else {
             augmented.append(
