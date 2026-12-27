@@ -162,13 +162,21 @@ extension HTTPServer {
     /// Ends an SSE stream the way every other path does: a final empty send, then
     /// close the connection. Shared so a new adapter cannot invent its own ending.
     func closeStream(_ context: ConnectionContext) {
-        context.sendWireChunk(Data(), isComplete: true) { [weak self, weak context] error in
+        // The terminal frame rides the same serial send queue as the events
+        // before it (`sendRaw`/`enqueueSend`). Sent straight from here it
+        // overtakes a queued batch and the client reads a body that ended
+        // before its last event arrived — seen as an empty SSE on /v1/messages
+        // when the reuse stream raced its own close.
+        context.sendQueue.async { [weak self, weak context] in
             guard let self, let context else { return }
-            if error != nil {
-                self.terminateForClientGone(context)
-            } else {
-                self.finish(context)
-                context.cancelWireConnection()
+            context.sendWireChunk(Data(), isComplete: true) { [weak self, weak context] error in
+                guard let self, let context else { return }
+                if error != nil {
+                    self.terminateForClientGone(context)
+                } else {
+                    self.finish(context)
+                    context.cancelWireConnection()
+                }
             }
         }
     }

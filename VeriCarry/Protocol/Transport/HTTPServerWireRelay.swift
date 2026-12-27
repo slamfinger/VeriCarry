@@ -59,7 +59,8 @@ extension HTTPServer {
         headers: [String: String],
         context: ConnectionContext,
         informationScope: String? = nil,
-        reuse: ((ReusableAnswer, InformationTurn) -> Bool)? = nil
+        reuse: ((ReusableAnswer, InformationTurn) -> Bool)? = nil,
+        compactionAnswer: ((TurnSink) -> TurnOutcome?)? = nil
     ) async {
         await withHostTurn(
             json: outbound.body, headers: headers,
@@ -78,6 +79,9 @@ extension HTTPServer {
             outbound: outbound,
             reuse: reuse
         ) { sink in
+            // A wire that can answer its own compaction request from IS (the
+            // Messages wire does) says so here; nil leaves the relay as it was.
+            if let answered = compactionAnswer?(sink) { return answered }
             var responseHeaders = corsHeaders()
             responseHeaders["Content-Type"] = "text/event-stream; charset=utf-8"
             responseHeaders["Cache-Control"] = "no-cache, no-store, must-revalidate"
@@ -138,7 +142,8 @@ extension HTTPServer {
         headers: [String: String],
         context: ConnectionContext,
         informationScope: String? = nil,
-        reuse: ((ReusableAnswer, InformationTurn) -> Bool)? = nil
+        reuse: ((ReusableAnswer, InformationTurn) -> Bool)? = nil,
+        compactionAnswer: ((TurnSink) -> TurnOutcome?)? = nil
     ) async {
         await withHostTurn(
             json: outbound.body, headers: headers,
@@ -157,7 +162,8 @@ extension HTTPServer {
             outbound: outbound,
             reuse: reuse
         ) { sink in
-            await forwardWholeBody(
+            if let answered = compactionAnswer?(sink) { return answered }
+            return await forwardWholeBody(
                 route: route, summarize: summarize,
                 style: style, headers: headers, context: context, sink: sink)
         }

@@ -157,6 +157,72 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
         }
     }
 
+    /// Claude Code's compaction call on the Messages wire is answered from IS —
+    /// the same block the fork rebuild installs — instead of calling a model,
+    /// and the reply is an ordinary Anthropic message body.
+    func testAnthropicCompactionRequestIsAnsweredFromIS() async throws {
+        setenv("VERICARRY_DIGEST_PREFIX_SUBSTITUTION", "1", 1)
+        let session = "anthropic-compact-answer-\(UUID().uuidString)"
+        try await withServer {
+            let first = try await self.dispatchAnthropic(
+                session: session, messages: [self.anthropicUser("Q1-CANS")])
+            XCTAssertEqual(first.status, 200, "\(first.body)")
+            try await self.waitUntil("turn 1 digest written at settle") {
+                try self.digestText(session: session, turn: 1) != nil
+            }
+            let calls = self.stub.generate
+            let compact = try await self.dispatchAnthropic(
+                session: session,
+                messages: [
+                    self.anthropicUser("Q1-CANS"),
+                    self.anthropicAssistant("A1-CANS"),
+                    self.anthropicUser(
+                        "Your task is to create a detailed summary of the conversation "
+                            + "so far, paying close attention to the user's explicit requests."),
+                ])
+            XCTAssertEqual(compact.status, 200, compact.raw)
+            XCTAssertEqual(self.stub.generate, calls,
+                           "the compaction request spends no model call")
+            let blocks = compact.body["content"] as? [[String: Any]]
+            let text = blocks?.first?["text"] as? String ?? ""
+            XCTAssertTrue(text.hasPrefix("[VeriCarry rebuild]"), text)
+            XCTAssertTrue(text.contains("Q1-CANS"), "the block carries the settled turn")
+            XCTAssertEqual(compact.body["stop_reason"] as? String, "end_turn")
+        }
+    }
+
+    /// Streaming form: the same answer in the event sequence Claude Code parses.
+    func testAnthropicCompactionAnswerStreamsInTheClientVocabulary() async throws {
+        setenv("VERICARRY_DIGEST_PREFIX_SUBSTITUTION", "1", 1)
+        let session = "anthropic-compact-stream-\(UUID().uuidString)"
+        try await withServer {
+            let first = try await self.dispatchAnthropic(
+                session: session, messages: [self.anthropicUser("Q1-CASS")], stream: true)
+            XCTAssertEqual(first.status, 200, first.raw)
+            try await self.waitUntil("turn 1 digest written at settle") {
+                try self.digestText(session: session, turn: 1) != nil
+            }
+            let calls = self.stub.generate
+            let compact = try await self.dispatchAnthropic(
+                session: session,
+                messages: [
+                    self.anthropicUser("Q1-CASS"),
+                    self.anthropicAssistant("A1-CASS"),
+                    self.anthropicUser(
+                        "Your task is to create a detailed summary of the conversation "
+                            + "so far, paying close attention to the user's explicit requests."),
+                ],
+                stream: true)
+            XCTAssertEqual(compact.status, 200, compact.raw)
+            XCTAssertEqual(self.stub.generate, calls,
+                           "the streaming compaction request spends no model call")
+            XCTAssertTrue(compact.raw.contains("event: message_start"))
+            XCTAssertTrue(compact.raw.contains("[VeriCarry rebuild]"))
+            XCTAssertTrue(compact.raw.contains("Q1-CASS"))
+            XCTAssertTrue(compact.raw.contains("event: message_stop"))
+        }
+    }
+
     /// R-33: a covered turn folds on first arrival even when its digest is
     /// longer than the short answer it replaces. Rendering adds no separate,
     /// hardcoded VeriCarry-specific instruction block.

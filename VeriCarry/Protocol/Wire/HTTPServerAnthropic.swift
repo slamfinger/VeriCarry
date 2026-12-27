@@ -50,6 +50,14 @@ extension HTTPServer {
                     reuse: { [self] reuse, _ in
                         serveAnthropicReuse(
                             reuse, modelID: requested, streaming: true, context: context)
+                    },
+                    compactionAnswer: { [self] sink in
+                        guard let block = anthropicCompactionAnswerBlock(
+                            turn: turn, sink: sink)
+                        else { return nil }
+                        return serveAnthropicCompactionAnswer(
+                            block, turn: turn, streaming: true, context: context,
+                            sink: sink)
                     })
             } else {
                 await relayWholeBodyTurn(
@@ -62,6 +70,14 @@ extension HTTPServer {
                     reuse: { [self] reuse, _ in
                         serveAnthropicReuse(
                             reuse, modelID: requested, streaming: false, context: context)
+                    },
+                    compactionAnswer: { [self] sink in
+                        guard let block = anthropicCompactionAnswerBlock(
+                            turn: turn, sink: sink)
+                        else { return nil }
+                        return serveAnthropicCompactionAnswer(
+                            block, turn: turn, streaming: false, context: context,
+                            sink: sink)
                     })
             }
             return
@@ -115,6 +131,10 @@ extension HTTPServer {
                     reuse, modelID: turn.modelID, streaming: streaming, context: context)
             }
         ) { sink in
+            if let block = self.anthropicCompactionAnswerBlock(turn: turn, sink: sink) {
+                return self.serveAnthropicCompactionAnswer(
+                    block, turn: turn, streaming: streaming, context: context, sink: sink)
+            }
             if streaming {
                 return await self.answerAnthropicStreaming(
                     turn: turn, messages: sink.rendered, context: context, sink: sink)
@@ -169,6 +189,72 @@ extension HTTPServer {
         RuntimeTraceLogger.shared.trace(
             "[IS_REUSE_SERVE] wire=anthropic mode=body model_calls=0")
         return true
+    }
+
+    // MARK: - Compaction answer
+
+    /// The block that answers a compaction request, if this request is one and
+    /// the session has settled turns to build it from. Same rule and same block
+    /// as the Responses wire: the client substitutes the reply for its whole
+    /// history, and the settled digests already hold what the prompt was about
+    /// to summarise.
+    func anthropicCompactionAnswerBlock(
+        turn: WireTurn, sink: TurnSink
+    ) -> String? {
+        guard Self.compactAnswerEnabled,
+              !turn.sessionId.isEmpty,
+              HTTPServer.isClientCompactionRequest(
+                  Self.lastUserText(turn.messages) ?? ""),
+              let info = sink.turn
+        else { return nil }
+        return compactionAnswerBlock(
+            db: info.db, sessionID: turn.sessionId, messages: turn.messages)
+    }
+
+    /// Writes the block in the Messages vocabulary the client parses: one
+    /// message body, or the ordinary stream sequence ending in `message_stop`.
+    func serveAnthropicCompactionAnswer(
+        _ block: String, turn: WireTurn, streaming: Bool,
+        context: ConnectionContext, sink: TurnSink
+    ) -> TurnOutcome {
+        let messageID = "msg_" + UUID().uuidString.lowercased()
+        if streaming {
+            guard sendAnthropicStreamHead(context: context) else {
+                return .failed("stream_head_refused")
+            }
+            var encoder = AnthropicStreamEncoder(modelID: turn.modelID, messageID: messageID)
+            var out = encoder.start()
+            out.append(encoder.text(block))
+            out.append(encoder.finish(stopReason: "end_turn", outputTokens: 0))
+            sendRaw(out, context: context, close: false)
+            sink.settle(block, .complete, false)
+            closeStream(context)
+            RuntimeTraceLogger.shared.trace(
+                "[COMPACT_ANSWER] wire=anthropic mode=stream chars=\(block.count) model_calls=0")
+            return TurnOutcome(success: true, reason: nil)
+        }
+        let body = AnthropicMessageBody.message(
+            modelID: turn.modelID,
+            messageID: messageID,
+            text: block,
+            toolCalls: [],
+            stopReason: "end_turn",
+            promptTokens: nil,
+            outputTokens: nil)
+        guard !context.closed,
+              let data = try? JSONSerialization.data(withJSONObject: body)
+        else { return .failed("client_gone") }
+        var responseHeaders = corsHeaders()
+        responseHeaders["Content-Type"] = "application/json; charset=utf-8"
+        responseHeaders["X-Request-Id"] = context.requestId
+        guard sendResponse(
+            status: 200, headers: responseHeaders, body: data,
+            on: context.connection, context: context, close: true)
+        else { return .failed("head_refused") }
+        sink.settle(block, .complete, false)
+        RuntimeTraceLogger.shared.trace(
+            "[COMPACT_ANSWER] wire=anthropic mode=body chars=\(block.count) model_calls=0")
+        return TurnOutcome(success: true, reason: nil)
     }
 
     private func answerAnthropicStreaming(

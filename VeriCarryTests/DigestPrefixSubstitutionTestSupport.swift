@@ -343,14 +343,15 @@ class DigestPrefixSubstitutionTestCase: XCTestCase {
     func dispatchAnthropic(
         session: String,
         messages: [[String: Any]],
-        system: String = "DIGEST-SPIKE-TRUNK-SYSTEM"
-    ) async throws -> (status: Int, body: [String: Any]) {
+        system: String = "DIGEST-SPIKE-TRUNK-SYSTEM",
+        stream: Bool = false
+    ) async throws -> (status: Int, body: [String: Any], raw: String) {
         let body: [String: Any] = [
             "model": "digest-prefix-http-test",
             "max_tokens": 64,
             "system": system,
             "messages": messages,
-            "stream": false,
+            "stream": stream,
             "metadata": ["user_id": "{\"session_id\":\"\(session)\"}"],
         ]
         let payload = try JSONSerialization.data(withJSONObject: body)
@@ -360,8 +361,9 @@ class DigestPrefixSubstitutionTestCase: XCTestCase {
             contentType: "application/json",
             body: payload,
             additionalHeaders: ["anthropic-version": "2023-06-01"])
+        let raw = String(decoding: result.0, as: UTF8.self)
         let object = (try? JSONSerialization.jsonObject(with: result.0)) as? [String: Any] ?? [:]
-        return (result.1.statusCode, object)
+        return (result.1.statusCode, object, raw)
     }
 
     func anthropicUser(_ text: String) -> [String: Any] {
