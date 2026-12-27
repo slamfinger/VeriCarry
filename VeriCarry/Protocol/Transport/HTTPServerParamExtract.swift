@@ -80,7 +80,7 @@ extension HTTPServer {
         // `loaded` is the arbitration's view and can be nil in a runtime that was
         // started directly (tests, LOCALB); `modelId` is this server's own model and
         // is the honest fallback — falling back to the alias itself leaked `local`
-        // into every downstream comparison (a `local` + `previous_es_state_id`
+        // into every downstream comparison (a `local` + `fork_from_branch`
         // request was refused as a cloud-style mix, which is the opposite of what
         // the alias means).
         let requested = normalized == ModelRouteID.localAlias
@@ -193,7 +193,7 @@ extension HTTPServer {
         await resolveRequestedModelRefusal(json)?.message
     }
 
-    /// These fields rely on a local runtime's branch/KV authority. A request
+    /// `fork_from_branch` relies on a local runtime's branch authority. A request
     /// routed to a Cloud API model must not accidentally exercise that local
     /// authority under a different model identity.
     func usesLocalSnapshotFeatures(
@@ -208,13 +208,7 @@ extension HTTPServer {
         guard requestedModelID != modelId,
               isCloudModel(requestedModelID)
         else { return false }
-        let fields = [
-            "fork_from_branch", "previous_es_state_id",
-            "continuation_settle",
-            "settlement_consumption", "recompute_policy",
-            "consumer_es_state_id", "idempotency_key",
-        ]
-        return fields.contains { json.keys.contains($0) }
+        return json.keys.contains("fork_from_branch")
     }
 
     func extractConfig(

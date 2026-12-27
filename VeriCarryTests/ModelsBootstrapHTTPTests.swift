@@ -229,29 +229,11 @@ final class ModelsBootstrapHTTPTests: XCTestCase {
                     capabilities[key] as? [String: Any],
                     "capability \(key) must be declared")
             }
-            // This server was built without a consumption or managed-
-            // continuation handler, so those authorities are declared absent
-            // instead of being discovered by a refused call.
-            let continuation = try XCTUnwrap(
-                capabilities["execution_continuation"] as? [String: Any])
-            for key in [
-                "admission", "settlement", "kv_representation",
-                "settlement_consumption", "managed_continuation",
-            ] {
-                XCTAssertNotNil(
-                    continuation[key] as? [String: Any],
-                    "execution_continuation.\(key) must be declared")
-            }
-            XCTAssertEqual(
-                (continuation["settlement_consumption"] as? [String: Any])?["state"] as? String,
-                "unsupported")
-            XCTAssertEqual(
-                (continuation["managed_continuation"] as? [String: Any])?["state"] as? String,
-                "unsupported")
-            XCTAssertEqual(
-                (continuation["kv_representation"] as? [String: Any])?["state"] as? String,
-                "unsupported",
-                "disk KV artifacts are retired; the carrier is process memory only")
+            // The continuation/consumption extension surface is gone: the
+            // document must not advertise authorities that no route offers.
+            XCTAssertNil(
+                capabilities["execution_continuation"],
+                "no continuation authority block may be advertised")
             let isCapability = try XCTUnwrap(capabilities["is"] as? [String: Any])
             let search = try XCTUnwrap(isCapability["search"] as? [String: Any])
             XCTAssertEqual(search["path"] as? String, "/v1/vericarry/search")
@@ -405,79 +387,4 @@ final class ModelsBootstrapHTTPTests: XCTestCase {
             "unavailable")
     }
 
-    /// Backends differ in which ES/IS authorities they wire. The declaration is
-    /// derived from the handlers the server was built with, so a client can ask
-    /// before a call fails instead of treating "route exists" as "authority
-    /// available".
-    func testAuthorityStatusIsDerivedFromWiring() {
-        func make(wire: Bool) -> HTTPServer {
-            HTTPServer(
-                port: 1, modelId: "authority-test", bonjourEnabled: false,
-                generateHandler: { _, _, _, _, _, _, _, _, _, _ in
-                    GenerationResult(text: "", usage: nil, completion: .complete)
-                },
-                forkBranchHandler: { _, _, _, _ in
-                    SessionCacheMetadata(
-                        storageKey: "test/main", modelId: "authority-test",
-                        savedAt: Date(), history: [])
-                },
-                deleteBranchHandler: { _, _, _, _ in
-                    BranchDeletionOutcome(
-                        deletedBranch: "", hadLiveSession: false,
-                        remainingLiveBranches: [])
-                },
-                listBranchesHandler: { _, _ in [] },
-                checkHealthHandler: { true },
-                continuationAdmission: wire
-                    ? { _ in throw ContinuationAdmissionFailure.unavailable } : nil,
-                continuationSettlement: wire
-                    ? { _ in throw RuntError.notLoaded } : nil,
-                settlementConsumption: wire
-                    ? { _ in throw RuntError.notLoaded } : nil,
-                managedContinuation: wire
-                    ? { _ in throw RuntError.notLoaded } : nil)
-        }
-
-        let base = make(wire: false)
-        XCTAssertEqual(base.authorityStatus.continuationAdmission, .unsupported)
-        XCTAssertEqual(base.authorityStatus.continuationSettlement, .unsupported)
-        XCTAssertEqual(base.authorityStatus.settlementConsumption, .unsupported)
-        XCTAssertEqual(base.authorityStatus.managedContinuation, .unsupported)
-        XCTAssertEqual(base.authorityStatus.kvRepresentation, .unsupported)
-
-        let wired = make(wire: true)
-        XCTAssertEqual(wired.authorityStatus.continuationAdmission, .supported)
-        XCTAssertEqual(wired.authorityStatus.continuationSettlement, .supported)
-        XCTAssertEqual(wired.authorityStatus.settlementConsumption, .supported)
-        XCTAssertEqual(wired.authorityStatus.managedContinuation, .supported)
-        XCTAssertEqual(wired.authorityStatus.kvRepresentation, .unsupported)
-    }
-
-    /// The backend difference the audit named: GGUF exports no KV representation
-    /// and wires no managed continuation. Zero-call settlement consumption is
-    /// NOT one of those differences — it never touches a KV artifact, so both
-    /// carriers wire the same factory (`makeSettleConsumeHandler`). The
-    /// document has to say all of it, in the same shape MLX uses.
-    func testBootstrapDocumentDeclaresBackendSpecificAuthorities() throws {
-        let epoch = Date(timeIntervalSince1970: 0)
-        let gguf = RuntimeAuthorityStatus(
-            continuationAdmission: .supported,
-            continuationSettlement: .supported,
-            kvRepresentation: .unsupported,
-            settlementConsumption: .supported,
-            managedContinuation: .unsupported)
-        let document = HTTPServer.vericarryBootstrapDocument(
-            health: true, observedAt: epoch, authorities: gguf)
-        let capabilities = try XCTUnwrap(document["capabilities"] as? [String: Any])
-        let continuation = try XCTUnwrap(
-            capabilities["execution_continuation"] as? [String: Any])
-        func state(_ key: String) -> String? {
-            (continuation[key] as? [String: Any])?["state"] as? String
-        }
-        XCTAssertEqual(state("admission"), "supported")
-        XCTAssertEqual(state("settlement"), "supported")
-        XCTAssertEqual(state("kv_representation"), "unsupported")
-        XCTAssertEqual(state("settlement_consumption"), "supported")
-        XCTAssertEqual(state("managed_continuation"), "unsupported")
-    }
 }

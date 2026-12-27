@@ -4,8 +4,8 @@ import VeriCarryRuntimeContract
 
 @testable import VeriCarry
 
-/// Pure Responses request-contract rules (field allowlist, advisory check,
-/// result-contract validation) are exercised directly without an HTTPServer.
+/// Pure Responses request-contract rules (field allowlist, advisory check) are
+/// exercised directly without an HTTPServer.
 final class ResponsesRequestContractTests: XCTestCase {
     func testUnsupportedFieldsAreSortedAndKnownFieldsIgnored() {
         let request: [String: Any] = [
@@ -76,88 +76,31 @@ final class ResponsesRequestContractTests: XCTestCase {
             "Unsupported Responses advisory field: reasoning shape")
     }
 
-    func testResultContractRequiresSettlementAndNamedContract() {
-        let fields: [String: Any] = [
-            "content": [
-                "pattern": "^RESULT=(.+)$", "capture_group": 1,
-                "type": "string", "normalize": "trim", "nonempty": true,
-            ],
-        ]
-        let named: [String: Any] = [
-            "schema_version": "vericarry.result-contract/v1",
-            "contract_id": "vericarry.tests.result",
-            "fields": fields,
-            "constraints": [],
-        ]
-
-        if case .refused(let terminal) = ResponsesRequestContract.validatedResultContract(
-            named, settleRequested: false) {
-            XCTAssertEqual(terminal, .resultContractWithoutSettlement)
-        } else {
-            XCTFail("a contract without settlement must be refused")
-        }
-
-        guard case .usable(let data) = ResponsesRequestContract.validatedResultContract(
-            named, settleRequested: true) else {
-            return XCTFail("a named valid contract must be usable")
-        }
-        let canonical = String(data: data, encoding: .utf8) ?? ""
-        XCTAssertTrue(canonical.contains("\"contract_id\":\"vericarry.tests.result\""))
-
-        let unnamed: [String: Any] = [
-            "schema_version": "vericarry.result-contract/v1",
-            "fields": fields,
-            "constraints": [],
-        ]
-        guard case .refused(let terminal) = ResponsesRequestContract.validatedResultContract(
-            unnamed, settleRequested: true) else {
-            return XCTFail("an unnamed contract must be refused")
-        }
-        XCTAssertEqual(terminal, .resultContractInvalid(detail: "CONTRACT_ID_REQUIRED"))
-    }
-
-    func testContinuationFieldsTrimAnchorAndAcceptBooleanSettle() {
-        let fields = ResponsesRequestContract.continuationFields(in: [
-            "previous_es_state_id": "  es-123  ",
+    /// The continuation/consumption extension fields are not part of the local
+    /// contract any more: they are reported as unsupported (traced, then
+    /// ignored) instead of being interpreted or refused.
+    func testRemovedContinuationFieldsAreReportedAsUnsupported() {
+        let request: [String: Any] = [
+            "model": "m", "input": "hello",
+            "previous_es_state_id": "es-123",
             "continuation_settle": true,
-            "settlement_consumption": ["not": "interpreted here"],
-        ])
-        XCTAssertTrue(fields.esStateIDPresent)
-        XCTAssertEqual(fields.esStateID, "es-123")
-        XCTAssertTrue(fields.continuationSettle)
-        XCTAssertNil(fields.requestShapeError)
-        XCTAssertTrue(fields.settlementConsumptionPresent)
-        XCTAssertNotNil(fields.settlementConsumptionRaw)
-    }
-
-    func testContinuationFieldsRejectNonBooleanSettleBeforeContractValidation() {
-        let fields = ResponsesRequestContract.continuationFields(in: [
-            "continuation_settle": "true",
             "result_contract": ["schema_version": "vericarry.result-contract/v1"],
-        ])
-        XCTAssertFalse(fields.continuationSettle)
-        XCTAssertEqual(fields.requestShapeError, .invalidContinuationSettle)
-        XCTAssertNil(fields.resultContract)
-        XCTAssertNil(fields.resultContractError)
-    }
-
-    func testContinuationFieldsReportResultContractWithoutSettlement() {
-        let fields = ResponsesRequestContract.continuationFields(in: [
-            "result_contract": [
-                "schema_version": "vericarry.result-contract/v1",
-                "contract_id": "vericarry.tests.result",
-            ],
-        ])
-        XCTAssertNil(fields.requestShapeError)
-        XCTAssertNil(fields.resultContract)
-        XCTAssertEqual(fields.resultContractError, .resultContractWithoutSettlement)
-    }
-
-    func testContinuationFieldsRecordAnchorPresenceEvenWhenNotAString() {
-        let fields = ResponsesRequestContract.continuationFields(in: [
-            "previous_es_state_id": 42,
-        ])
-        XCTAssertTrue(fields.esStateIDPresent)
-        XCTAssertNil(fields.esStateID)
+            "settlement_consumption": ["source_settlement_id": "s-1"],
+            "recompute_policy": "never",
+            "idempotency_key": "k-1",
+            "consumer_es_state_id": "es-2",
+        ]
+        XCTAssertEqual(
+            ResponsesRequestContract.unsupportedFields(in: request),
+            [
+                "consumer_es_state_id", "continuation_settle", "idempotency_key",
+                "previous_es_state_id", "recompute_policy", "result_contract",
+                "settlement_consumption",
+            ])
+        // Fields that belong to the IS scope declaration stay supported.
+        XCTAssertTrue(
+            ResponsesRequestContract.unsupportedFields(
+                in: ["model": "m", "input": "x", "root_ids": ["owner:r1"], "root_id": "r1"]
+            ).isEmpty)
     }
 }

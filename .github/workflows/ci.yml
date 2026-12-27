@@ -341,12 +341,7 @@ jobs:
               Path("VeriCarryTests/LOCALBManagementEntryTests.swift"),
               Path("VeriCarryTests/LOCALBBranchLifecycleTests.swift"),
               Path("VeriCarryTests/ProducerIdentityWeightsTests.swift"),
-              Path("VeriCarryTests/ResponsesContinuationSettlementContractTests.swift"),
-              Path("VeriCarryTests/ResponsesSettlementConsumptionHTTPTests.swift"),
               Path("VeriCarryTests/EngineIdentityLedgerTests.swift"),
-              Path("VeriCarryTests/ResponsesContinuationHTTPIntegrationTests.swift"),
-              Path("VeriCarryTests/ResponsesContinuationAdmissionGateTests.swift"),
-              Path("VeriCarryTests/NativeMLXContinuationSettlementAdapterTests.swift"),
               Path("VeriCarryTests/RequestAdmissionSchedulerTests.swift"),
               Path("VeriCarryTests/RequestBudgetTests.swift"),
               Path("VeriCarryTests/TurnDigestAssignmentTests.swift"),
@@ -431,13 +426,8 @@ jobs:
             -only-testing:VeriCarryTests/LOCALBManagementEntryTests \
             -only-testing:VeriCarryTests/LOCALBBranchLifecycleTests \
             -only-testing:VeriCarryTests/ProducerIdentityWeightsTests \
-            -only-testing:VeriCarryTests/ResponsesContinuationSettlementContractTests \
-            -only-testing:VeriCarryTests/ResponsesSettlementConsumptionHTTPTests \
             -only-testing:VeriCarryTests/SettlementConsumptionEntryParsingTests \
             -only-testing:VeriCarryTests/EngineIdentityLedgerTests \
-            -only-testing:VeriCarryTests/ResponsesContinuationHTTPIntegrationTests \
-            -only-testing:VeriCarryTests/ResponsesContinuationAdmissionGateTests \
-            -only-testing:VeriCarryTests/NativeMLXContinuationSettlementAdapterTests \
             -only-testing:VeriCarryTests/RequestAdmissionSchedulerTests \
             -only-testing:VeriCarryTests/RequestBudgetControllerTests \
             -only-testing:VeriCarryTests/RequestBudgetGateHTTPTests \
@@ -507,13 +497,8 @@ jobs:
             -only-testing:VeriCarryTests/LOCALBManagementEntryTests \
             -only-testing:VeriCarryTests/LOCALBBranchLifecycleTests \
             -only-testing:VeriCarryTests/ProducerIdentityWeightsTests \
-            -only-testing:VeriCarryTests/ResponsesContinuationSettlementContractTests \
-            -only-testing:VeriCarryTests/ResponsesSettlementConsumptionHTTPTests \
             -only-testing:VeriCarryTests/SettlementConsumptionEntryParsingTests \
             -only-testing:VeriCarryTests/EngineIdentityLedgerTests \
-            -only-testing:VeriCarryTests/ResponsesContinuationHTTPIntegrationTests \
-            -only-testing:VeriCarryTests/ResponsesContinuationAdmissionGateTests \
-            -only-testing:VeriCarryTests/NativeMLXContinuationSettlementAdapterTests \
             -only-testing:VeriCarryTests/RequestAdmissionSchedulerTests \
             -only-testing:VeriCarryTests/RequestBudgetControllerTests \
             -only-testing:VeriCarryTests/RequestBudgetGateHTTPTests \
@@ -1684,7 +1669,7 @@ jobs:
             --evidence-dir "$GITHUB_WORKSPACE/build/test-isolation/answer-reuse-p0" \
             --tag answer-reuse-p0 \
             --destination 'platform=macOS,arch=arm64' \
-            --expected-cases 8 \
+            --expected-cases 7 \
             --cache-write-not-required \
             --only-testing VeriCarryTests/ChatAnswerReuseHTTPTests/testStreamingExactRepeatIsServedWithoutModelCall \
              --only-testing VeriCarryTests/ChatAnswerReuseHTTPTests/testReuseCommitFailureFallsThroughToGenerationOnBothWireModes \
@@ -1693,7 +1678,6 @@ jobs:
             --only-testing VeriCarryTests/ResponsesAnswerReuseHTTPTests/testSharedChatGrowthDoesNotRevokeSettledAnswer \
              --only-testing VeriCarryTests/ResponsesAnswerReuseHTTPTests/testReuseCommitFailureFallsThroughToGenerationOnBothWireModes \
             --only-testing VeriCarryTests/GenerationCompletionHTTPTests/testChatNonStreamingCarriesUsage \
-            --only-testing VeriCarryTests/ManagedContinuationAdapterTests/testInjectionKeepsContentPartsOnAMultimodalLastUserTurn
       - name: Scope note
         run: |
           echo "SCOPE|only the selected answer-reuse App tests ran in this isolated lane"

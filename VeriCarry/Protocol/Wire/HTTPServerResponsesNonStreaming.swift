@@ -122,21 +122,6 @@ extension HTTPServer {
             return
         }
 
-        // C-scope managed continuation. Inert (no C-scope field) leaves this
-        // path byte-identical; a refused request writes its typed terminal and
-        // never generates, stores or settles anything.
-        var managedPolicy: RecomputePolicy?
-        var managedAnchor: String?
-        switch managedContPreflight(parsed: parsed, context: context) {
-        case .refused:
-            return
-        case .inert:
-            break
-        case .managed(let policy, let anchor):
-            managedPolicy = policy
-            managedAnchor = anchor
-        }
-
         var pendingInformationTurn: InformationTurn?
         var chatTurnTerminal: ESISDatabase.ChatTurnTerminal?
         defer {
@@ -190,65 +175,12 @@ extension HTTPServer {
 
         await context.registerLifecycle()
 
-        // Explicit zero-call consumption opt-in. Absent leaves this path
-        // byte-identical; a refusal returns with the typed terminal already
-        // written and NOTHING generated.
-        var consumptionNote: [String: Any]?
-        if parsed.settlementConsumptionPresent {
-            switch await settleConsumeStep(parsed: parsed, context: context) {
-            case .refused:
-                failureReason = "settlement_consumption_refused"
-                return
-            case .consumed(let receipt):
-                sendSettleConsumeResponse(
-                    receipt,
-                    parsed: parsed,
-                    json: json,
-                    context: context
-                )
-                isSuccess = true
-                return
-            case .recompute(let reason):
-                consumptionNote = [
-                    "outcome": "recompute",
-                    "reason": reason,
-                ]
-            }
-        }
-
         // Keepalive for long silent non-streaming windows; all three non-streaming
         // handlers share it (mechanism and measurements in startNonStreamingKeepalive).
         let keepalive = startNonStreamingKeepalive(
             context: context
         )
         defer { keepalive.settle() }
-
-        // The managed pipeline owns P1 → S → G → P2 for this request, including
-        // the model call and the commit. It returns before the ordinary
-        // generation path, which stays unreachable for C-scope requests.
-        if let managedPolicy, let managedAnchor {
-            switch await managedContStep(
-                parsed: parsed,
-                policy: managedPolicy,
-                anchor: managedAnchor,
-                context: context
-            ) {
-            case .refused:
-                failureReason = "managed_continuation_refused"
-                return
-            case .completed(let result):
-                sendManagedContResponse(
-                    result,
-                    policy: managedPolicy,
-                    anchor: managedAnchor,
-                    parsed: parsed,
-                    json: json,
-                    keepalive: keepalive,
-                    context: context)
-                isSuccess = true
-                return
-            }
-        }
 
         let created =
             Int(Date().timeIntervalSince1970)
@@ -271,12 +203,7 @@ extension HTTPServer {
                 return
             }
 
-            guard let continuationMessages = await continuationGate(
-                parsed: parsed,
-                context: context
-            ) else {
-                return
-            }
+            let continuationMessages = parsed.canonicalMessages
 
             // ES demand before generation: the demand is resolved against the
             // settled IS (physical index + stored chat) and the verified
@@ -300,21 +227,8 @@ extension HTTPServer {
             let turnMessages = information.messages
 
             // "Reuse if possible, don't call the model": an exact repeat of an answered
-            // question in this scope is served from the settled result. Explicit
-            // consumption is a different opt-in contract and always wins — a
-            // requested recompute is never silently turned into a reuse.
-            //
-            // A settle request is a WRITE — fork, child state, and a payload
-            // bound to its anchor — so it is never served from a read. A reuse
-            // could only answer 200 while dropping the settlement, the fork and
-            // the contract verdict the request asked for, and the client has no
-            // way to see that the write never happened. The rule is the same one
-            // the consumption exclusion already follows: reuse may serve only
-            // what a reuse can actually deliver. (The streaming path refuses
-            // settle outright before this gate, so this wire is where the two
-            // could meet.)
-            if consumptionNote == nil, !Self.isToolCont(parsed),
-                !parsed.continuationSettle,
+            // question in this scope is served from the settled result.
+            if !Self.isToolCont(parsed),
                 let turn = information.turn, let reuse = try reusableAnswer(for: turn),
                 recordReusedAnswer(reuse, turn: turn) {
                 let output = buildResponsesOutput(content: reuse.text, calls: [])
@@ -326,7 +240,6 @@ extension HTTPServer {
                     usage: nil,
                     completion: .complete)
                 response["vericarry"] = answerReuseBlock(reuse)
-                addContAdmitMetadata(to: &response, context: context)
                 storeReusedResponsesAnswer(
                     reuse, parsed: parsed, json: json,
                     output: output, response: response)
@@ -350,11 +263,7 @@ extension HTTPServer {
                 context: context
             )
 
-            // A verified continuation executes under its child ES identity.
-            let executionBranchID = await continuationExecutionBranch(
-                parsed: parsed,
-                context: context
-            )
+            let executionBranchID = parsed.logicalBranchId
 
             modelCallAttempted = true
             let result = try await generateHandler(
@@ -397,37 +306,12 @@ extension HTTPServer {
             let content =
                 fullContent.value
 
-            // T-1: a turn that did not finish registers no settlement of any
-            // kind — neither the requested continuation settlement nor the
-            // Information-Space answer — so a half answer can never come back
-            // later as a settled, reusable conclusion.
-            let settlementOutcome: ContinuationSettlementOutcome?
-            if !result.completion.isSettleable {
-                settlementOutcome = nil
-            } else {
-                // Settlement runs over the actual generated text BEFORE the
-                // completed response is assembled. A refusal here produces an
-                // error terminal and no completed response, no partial settle.
-                switch await settlementStep(
-                    parsed: parsed,
-                    generatedText: content,
-                    context: context
-                ) {
-                case .notRequested:
-                    settlementOutcome = nil
-                case .refused:
-                    return
-                case .settled(let settled):
-                    settlementOutcome = settled
-                }
-            }
-
             if let turn = information.turn {
                 warmDigestJob = try settleResponsesInfoTurn(
                     turn,
                     assistantText: content,
-                    settlementID: settlementOutcome?.settlementID,
-                    stateID: settlementOutcome?.childESStateID,
+                    settlementID: nil,
+                    stateID: nil,
                     completion: result.completion,
                     producedToolCalls: !toolCalls.value.isEmpty)
             }
@@ -451,16 +335,6 @@ extension HTTPServer {
                     usage: result.usage,
                     completion: result.completion
                 )
-
-            addContAdmitMetadata(to: &response, context: context)
-            if let settlementOutcome {
-                response["continuation_settlement"] = settlementPayload(settlementOutcome)
-            }
-            if let consumptionNote {
-                // No reuse happened; the explicit recompute and its reason are
-                // reported so a refusal can never be disguised as a hit.
-                response["settlement_consumption"] = consumptionNote
-            }
 
             let currentHistory =
                 appendResponsesOutput(

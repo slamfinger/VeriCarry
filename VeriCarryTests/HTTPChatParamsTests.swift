@@ -202,7 +202,7 @@ final class HTTPChatParamsTests: XCTestCase {
         XCTAssertNil(server.parseResponsesParams([
             "model": "reasoning-model",
             "input": "continue local branch",
-            "previous_es_state_id": "es-local-only",
+            "fork_from_branch": "main",
         ]))
     }
 
@@ -302,13 +302,11 @@ final class HTTPChatParamsTests: XCTestCase {
             [["id": "reasoning-model", "object": "model"]]
         })
         XCTAssertTrue(server.usesLocalSnapshotFeatures(
-            ["previous_es_state_id": "es-123"], requestedModelID: "reasoning-model"))
-        XCTAssertTrue(server.usesLocalSnapshotFeatures(
             ["fork_from_branch": "main"], requestedModelID: "reasoning-model"))
         XCTAssertFalse(server.usesLocalSnapshotFeatures(
             [:], requestedModelID: "reasoning-model"))
         XCTAssertFalse(server.usesLocalSnapshotFeatures(
-            ["previous_es_state_id": "es-123"], requestedModelID: "test-org/test-model"))
+            ["fork_from_branch": "main"], requestedModelID: "test-org/test-model"))
     }
 
     func testNullToolsDoesNotThrowAndParsesAsNil() {
@@ -854,7 +852,6 @@ final class HTTPChatParamsTests: XCTestCase {
             "session_id": "responses-session",
             "client_metadata": ["thread_id": "responses-thread"],
             "root_ids": ["owner:root-1"],
-            "recompute_policy": "never",
         ])
 
         XCTAssertNotNil(parsed)

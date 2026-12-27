@@ -557,9 +557,8 @@ final class ExecutionStateGraphStore: ObservableObject {
         return (settled, settlementUUID.uuidString)
     }
 
-    /// Result of a continuation settlement: the authoritative settlement id and
-    /// the child Execution State it belongs to (the id a later continuation uses
-    /// as `previous_es_state_id`).
+    /// Result of a child settlement: the authoritative settlement id and the
+    /// child Execution State it belongs to.
     struct ContinuationSettlementCommit: Sendable, Equatable {
         let settlementID: String
         let childStateID: String

@@ -470,38 +470,5 @@ struct ResponsesParsedRequest: @unchecked Sendable {
     let currentHistoryMessages: [JSONValue]
 
     let parent: StoredResponse?
-
-    /// Opt-in ES/IS continuation anchor (`previous_es_state_id`). When the
-    /// field is absent this is (false, nil) and the dispatch path is the
-    /// unchanged ordinary Responses continuation. Present-but-blank stays
-    /// `esStateIDPresent == true` with a nil/empty value so the gate can
-    /// fail closed instead of silently falling back.
-    let esStateIDPresent: Bool
-    let esStateID: String?
-
-    /// Explicit post-generation settlement opt-in (`continuation_settle`).
-    /// Absent/false leaves the dispatch path unchanged. Present values must be
-    /// actual JSON booleans; malformed values are refused, never defaulted false.
-    let continuationSettle: Bool
-    let requestShapeError: ContinuationTerminal?
-
-    /// Task-level result contract supplied as `result_contract` (an object in
-    /// `vericarry.result-contract/v1` form). `nil` = the restatement default, so an
-    /// ordinary request keeps its existing behaviour. Parse failures land in
-    /// `resultContractError` and refuse the request BEFORE generation — the
-    /// default is never substituted silently.
-    let resultContract: Data?
-    let resultContractError: ContinuationTerminal?
-
-    /// Raw `settlement_consumption` payload when the key is present. Presence is
-    /// recorded separately from presence-of-nil so a malformed payload is a
-    /// typed refusal, never a silent fallback to ordinary generation.
-    let settlementConsumptionPresent: Bool
-    let settlementConsumptionRaw: Any?
-
-    /// C-scope managed-continuation fields (`recompute_policy`,
-    /// `idempotency_key`, `consumer_es_state_id`, `root_ids`). Parsed on every
-    /// request; `isInert` means the dispatch must stay on the pre-C path.
-    let managed: ManagedContinuationFields
 }
 

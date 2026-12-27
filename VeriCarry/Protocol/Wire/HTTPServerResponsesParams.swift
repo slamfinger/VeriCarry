@@ -295,8 +295,6 @@ extension HTTPServer {
             "canonical=\(canonicalMessages.count)"
         )
 
-        let continuation = ResponsesRequestContract.continuationFields(in: json)
-
         return ResponsesParsedRequest(
             agentId: identity.agentId,
             sessionId: identity.sessionId,
@@ -309,16 +307,7 @@ extension HTTPServer {
             responseId: responseId,
             preambleMessages: effectivePreamble,
             currentHistoryMessages: split.historyMessages,
-            parent: parent,
-            esStateIDPresent: continuation.esStateIDPresent,
-            esStateID: continuation.esStateID,
-            continuationSettle: continuation.continuationSettle,
-            requestShapeError: continuation.requestShapeError,
-            resultContract: continuation.resultContract,
-            resultContractError: continuation.resultContractError,
-            settlementConsumptionPresent: continuation.settlementConsumptionPresent,
-            settlementConsumptionRaw: continuation.settlementConsumptionRaw,
-            managed: continuation.managed
+            parent: parent
         )
     }
 }

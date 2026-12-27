@@ -54,10 +54,6 @@ final class ExecutionStateGraphSettlementContractTests: XCTestCase {
             XCTAssertTrue(
                 error is NativeResultContractError,
                 "expected native contract rejection, got \(error)")
-            guard case ContinuationSettlementFailure.contractRejected =
-                ContinuationSettlementFailure(storeError: error) else {
-                return XCTFail("store rejection must map to contractRejected")
-            }
         }
         XCTAssertTrue(
             receipts(store, stateID: state.id).isEmpty,
@@ -82,14 +78,6 @@ final class ExecutionStateGraphSettlementContractTests: XCTestCase {
         XCTAssertEqual(admitted.recoveredValue, "hello")
     }
 
-    // Infrastructure errors map to the engine class, never contract refusal.
-    func testInfrastructureErrorMapsToEngine() {
-        let mapped = ContinuationSettlementFailure(
-            storeError: NSError(domain: "SQLite", code: 14))
-        guard case .engine = mapped else {
-            return XCTFail("infrastructure error must not map to contractRejected")
-        }
-    }
     // The reference UI overload has no producer-identity argument, but its
     // receipt is still authoritative: a failed SQLite settlement insert must
     // leave both the in-memory projection and the durable IS settlement set

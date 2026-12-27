@@ -42,9 +42,9 @@ extension HTTPServer {
     }
 
     /// Phase 1 of the streaming Responses path: admission, identity, lifecycle
-    /// registration, continuation gate and (for non ES-anchored requests) IS
-    /// context + budget preparation before the SSE head is written. Returns nil
-    /// when the request already terminated (error sent or admission refused).
+    /// registration, IS context and budget preparation before the SSE head is
+    /// written. Returns nil when the request already terminated (error sent or
+    /// admission refused).
     func prepareResponsesStream(
         json: [String: Any],
         headers: [String: String],
@@ -85,82 +85,71 @@ extension HTTPServer {
 
         await context.registerLifecycle()
 
-        guard let hoistedContinuationMessages = await streamingResponsesGate(
-            parsed: parsed,
-            context: context
-        ) else {
-            return nil
-        }
+        let hoistedContinuationMessages = parsed.canonicalMessages
 
-        // Ordinary requests also prepare IS context and the budget verdict
-        // before the SSE head, so no byte is emitted ahead of the verdict.
-        // ES-anchored continuations keep their budget-gate-inactive policy;
-        // only their admission is hoisted.
+        // The IS context and the budget verdict are prepared before the SSE
+        // head, so no byte is emitted ahead of the verdict.
         var hoistedInformation: (messages: [JSONValue], turn: InformationTurn?)?
         var hoistedReuse: ReusableAnswer?
-        if !parsed.esStateIDPresent {
-            let information: (messages: [JSONValue], turn: InformationTurn?)
-            do {
-                information = try Self.prepareInfoTurnDegrading(
-                    hoistedContinuationMessages
-                ) {
-                    try prepareInfoTurn(
-                        json: json,
-                        headers: headers,
-                        agentId: parsed.agentId,
-                        messages: hoistedContinuationMessages,
-                        sessionID: responsesInfoScope(
-                            parsed: parsed, json: json, headers: headers),
-                        queryOverride: Self.lastGenuineUserText(parsed.currentInputMessages)
-                            ?? Self.lastGenuineUserText(parsed.canonicalMessages),
-                        clientIdentityID: context.clientIdentityID ?? ESISDatabase.ownerNamespace,
-                        toolChoice: parsed.config.toolChoice, tools: parsed.tools,
-                        toolCont: Self.isToolCont(parsed))
-                }
-            } catch {
-                // Same reason as TurnLifecycle's failure line: the NSError bridge
-                // keeps only the case index, so log the payload-bearing spelling.
-                state.failureReason = "information_preparation_error: "
-                    + ((error as? ESISDatabase.DatabaseError)?.diagnostic
-                        ?? error.localizedDescription)
-                let failure = Self.clientFacingFailure(error)
-                sendError(
-                    failure.message,
-                    status: failure.status,
-                    on: context.connection,
-                    context: context
-                )
-                return nil
-            }
-            hoistedInformation = (information.messages, information.turn)
-            state.pendingInformationTurn = information.turn
-            // A settled answer never reaches the model, so it is never refused
-            // Within the prefill budget, reuse wins over invoking the model.
-            do {
-                if !Self.isToolCont(parsed), let turn = information.turn {
-                    hoistedReuse = try reusableAnswer(for: turn)
-                }
-            } catch {
-                // Lookup failure means no reusable answer: generate this turn as usual.
-                RuntimeTraceLogger.shared.trace(
-                    "[IS_DEGRADED] reason=reuse_lookup detail=\(String(describing: error))"
-                        + " action=generate")
-            }
-            let reuseWouldServe = hoistedReuse != nil
-            if !reuseWouldServe {
-                await observeRequestBudget(
-                    messages: information.messages,
-                    tools: parsed.tools,
-                    config: parsed.config,
-                    agentId: parsed.agentId,
-                    sessionId: parsed.sessionId,
-                    logicalBranchId: parsed.logicalBranchId,
+        let information: (messages: [JSONValue], turn: InformationTurn?)
+        do {
+            information = try Self.prepareInfoTurnDegrading(
+                hoistedContinuationMessages
+            ) {
+                try prepareInfoTurn(
+                    json: json,
                     headers: headers,
-                    context: context
-                )
+                    agentId: parsed.agentId,
+                    messages: hoistedContinuationMessages,
+                    sessionID: responsesInfoScope(
+                        parsed: parsed, json: json, headers: headers),
+                    queryOverride: Self.lastGenuineUserText(parsed.currentInputMessages)
+                        ?? Self.lastGenuineUserText(parsed.canonicalMessages),
+                    clientIdentityID: context.clientIdentityID ?? ESISDatabase.ownerNamespace,
+                    toolChoice: parsed.config.toolChoice, tools: parsed.tools,
+                    toolCont: Self.isToolCont(parsed))
             }
-        } else {
-            noteBudgetGateInactive(reason: "es_anchored_stream", context: context)
+        } catch {
+            // Same reason as TurnLifecycle's failure line: the NSError bridge
+            // keeps only the case index, so log the payload-bearing spelling.
+            state.failureReason = "information_preparation_error: "
+                + ((error as? ESISDatabase.DatabaseError)?.diagnostic
+                    ?? error.localizedDescription)
+            let failure = Self.clientFacingFailure(error)
+            sendError(
+                failure.message,
+                status: failure.status,
+                on: context.connection,
+                context: context
+            )
+            return nil
+        }
+        hoistedInformation = (information.messages, information.turn)
+        state.pendingInformationTurn = information.turn
+        // A settled answer never reaches the model, so it is never refused
+        // Within the prefill budget, reuse wins over invoking the model.
+        do {
+            if !Self.isToolCont(parsed), let turn = information.turn {
+                hoistedReuse = try reusableAnswer(for: turn)
+            }
+        } catch {
+            // Lookup failure means no reusable answer: generate this turn as usual.
+            RuntimeTraceLogger.shared.trace(
+                "[IS_DEGRADED] reason=reuse_lookup detail=\(String(describing: error))"
+                    + " action=generate")
+        }
+        let reuseWouldServe = hoistedReuse != nil
+        if !reuseWouldServe {
+            await observeRequestBudget(
+                messages: information.messages,
+                tools: parsed.tools,
+                config: parsed.config,
+                agentId: parsed.agentId,
+                sessionId: parsed.sessionId,
+                logicalBranchId: parsed.logicalBranchId,
+                headers: headers,
+                context: context
+            )
         }
         return ResponsesStreamPreparation(
             hoistedContinuationMessages: hoistedContinuationMessages,
@@ -198,17 +187,7 @@ extension HTTPServer {
                 return
             }
 
-            // Admission was completed before the SSE 200 head above.
             let continuationMessages = preparation.hoistedContinuationMessages
-
-            // Streaming cannot hold a completed response back until settlement
-            // is known: an explicit settle request on the stream path fails
-            // closed BEFORE generation instead of producing unsettled output.
-            if parsed.continuationSettle {
-                state.endHeartbeat()
-                sendTerminal(.settlementUnsupportedOnStream, context: context)
-                return
-            }
 
             // ES demand before generation (see the non-streaming path). The
             // ordinary path already prepared it above, before the SSE head.
@@ -241,11 +220,7 @@ extension HTTPServer {
                 return
             }
 
-            // A verified continuation executes under its child ES identity.
-            let executionBranchID = await continuationExecutionBranch(
-                parsed: parsed,
-                context: context
-            )
+            let executionBranchID = parsed.logicalBranchId
 
             state.modelCallAttempted = true
             let result = try await generateResponsesStream(
@@ -410,7 +385,6 @@ extension HTTPServer {
             usage: nil,
             completion: .complete)
         response["vericarry"] = answerReuseBlock(reuse)
-        addContAdmitMetadata(to: &response, context: context)
         storeReusedResponsesAnswer(
             reuse, parsed: parsed, json: json,
             output: output, response: response)
@@ -580,8 +554,6 @@ extension HTTPServer {
             usage: result.usage,
             completion: result.completion
         )
-        addContAdmitMetadata(to: &completedResponse, context: context)
-
         if shouldStoreResponse(json) {
             storeResponse(
                 responseId: parsed.responseId,

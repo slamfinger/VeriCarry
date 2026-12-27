@@ -184,39 +184,6 @@ final class ManagedGGUFRuntime: Runtime, @unchecked Sendable {
                         client.cancel(requestId: requestId)
                     },
                     baseConfigProvider: { baseConfig },
-                    // Continuation over llama.cpp: the prefix cells live inside
-                    // llama-server, so this runtime exports no prefix
-                    // representation and the settlement records no KV claim. The
-                    // settlement itself is the same authority as on MLX — the
-                    // value, payload digest, validity and dependency closure are
-                    // verified identically; only the carrier-specific KV lookup
-                    // is nil. That is why a continuation can be resumed here by
-                    // injecting the recovered value, and why it cannot inherit
-                    // KV state produced by another engine.
-                    continuationAdmission: { esStateID in
-                        let modelPath = info.path
-                        let admitted = try await MainActor.run {
-                            try ProducerIdentity.recoverForCont(
-                                stateID: esStateID, modelPath: modelPath)
-                        }
-                        return ContinuationAdmissionOutcome(
-                            esStateID: esStateID,
-                            settlementID: admitted.settlementID,
-                            recoveredValue: admitted.recoveredValue,
-                            verifiedBindings: admitted.verifiedBindings,
-                            producerBindings: admitted.producerBindings,
-                            riskNotices: admitted.riskNotices)
-                    },
-                    continuationSettlement: makeContSettleHandler(modelPath: info.path),
-                    // Zero-call settlement consumption is the SAME authority as
-                    // on MLX: it names no engine and drives the product's single
-                    // native consumption transaction. It never touches a KV
-                    // artifact, so exporting no prefix representation does not
-                    // disable it. It must not be left nil: nil answers a
-                    // legitimate opt-in with `.consumptionAuthorityUnavailable`,
-                    // a wiring gap that reads from the outside like a backend
-                    // property.
-                    settlementConsumption: makeSettleConsumeHandler(),
                     informationTurnProducer: { producer },
                     requestAdmission: RequestAdmissionScheduler(limit: admissionLimit)
                 )

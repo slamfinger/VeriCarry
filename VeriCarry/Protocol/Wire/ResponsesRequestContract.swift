@@ -28,9 +28,6 @@ enum ResponsesRequestContract {
         "agent_id", "agent", "session_id", "conversation_id", "thread_id", "threadId",
         "branch_id", "logical_branch_id", "request_id", "metadata", "client_metadata",
         "fork_from_branch", "root_id", "root_ids",
-        "previous_es_state_id", "continuation_settle",
-        "result_contract", "settlement_consumption", "recompute_policy",
-        "idempotency_key", "consumer_es_state_id",
     ]
 
     static func unsupportedFields(in json: [String: Any]) -> [String] {
@@ -150,99 +147,4 @@ enum ResponsesRequestContract {
         return AdvisoryCheck(violation: nil, traces: traces)
     }
 
-    /// A task-level result contract must be self-describing before it may
-    /// authorize a settlement: strict-decodable `vericarry.result-contract/v1`
-    /// shape AND a non-empty `contract_id`, because the settlement row records
-    /// that id — an unnamed contract would be a digest with no name to audit.
-    /// The bytes are canonicalised (sorted keys) so the recorded digest depends
-    /// on the contract, never on the client's key order.
-    enum ResultContractVerdict {
-        case usable(Data)
-        case refused(ContinuationTerminal)
-    }
-
-    /// Continuation-anchor, settle flag, managed continuation fields and
-    /// result-contract validation, resolved together so the parser does not
-    /// carry the order-dependent gate logic itself.
-    struct ContinuationFields {
-        let esStateIDPresent: Bool
-        let esStateID: String?
-        let continuationSettle: Bool
-        let requestShapeError: ContinuationTerminal?
-        let resultContract: Data?
-        let resultContractError: ContinuationTerminal?
-        let settlementConsumptionPresent: Bool
-        let settlementConsumptionRaw: Any?
-        let managed: ManagedContinuationFields
-    }
-
-    static func continuationFields(in json: [String: Any]) -> ContinuationFields {
-        let esAnchorPresent = json.keys.contains("previous_es_state_id")
-        let esAnchorValue = (json["previous_es_state_id"] as? String)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let settleFlagPresent = json.keys.contains("continuation_settle")
-        let settleFlagNumber = json["continuation_settle"] as? NSNumber
-        let settleFlagIsBoolean = settleFlagNumber.map {
-            JSONValue.isBoolean($0)
-        } ?? false
-        let esSettleRequested = settleFlagIsBoolean
-            ? (json["continuation_settle"] as? Bool ?? false) : false
-        let managedFields = ManagedContinuationFields.parse(json)
-        let requestShapeError: ContinuationTerminal?
-        if settleFlagPresent && !settleFlagIsBoolean {
-            requestShapeError = .invalidContinuationSettle
-        } else {
-            requestShapeError = nil
-        }
-
-        // Validate a declared task-level contract here, while parsing: the
-        // refusal is then reported before generation, by the same gate that
-        // already runs ahead of every model call.
-        var resultContract: Data?
-        var resultContractError: ContinuationTerminal?
-        if requestShapeError == nil, json.keys.contains("result_contract") {
-            switch validatedResultContract(
-                json["result_contract"], settleRequested: esSettleRequested)
-            {
-            case .usable(let data): resultContract = data
-            case .refused(let terminal): resultContractError = terminal
-            }
-        }
-
-        return ContinuationFields(
-            esStateIDPresent: esAnchorPresent,
-            esStateID: esAnchorValue,
-            continuationSettle: esSettleRequested,
-            requestShapeError: requestShapeError,
-            resultContract: resultContract,
-            resultContractError: resultContractError,
-            settlementConsumptionPresent: json.keys.contains("settlement_consumption"),
-            settlementConsumptionRaw: json["settlement_consumption"],
-            managed: managedFields)
-    }
-
-    static func validatedResultContract(
-        _ raw: Any?,
-        settleRequested: Bool
-    ) -> ResultContractVerdict {
-        guard settleRequested else { return .refused(.resultContractWithoutSettlement) }
-        guard let object = raw as? [String: Any],
-              JSONSerialization.isValidJSONObject(object),
-              let data = try? JSONSerialization.data(
-                withJSONObject: object, options: [.sortedKeys])
-        else {
-            return .refused(.resultContractInvalid(detail: "CONTRACT_INVALID_SCHEMA"))
-        }
-        do {
-            let contract = try NativeResultContract.decodeStrict(from: data)
-            guard let id = contract.contractID, !id.isEmpty else {
-                return .refused(.resultContractInvalid(detail: "CONTRACT_ID_REQUIRED"))
-            }
-            return .usable(data)
-        } catch let error as NativeResultContractError {
-            return .refused(.resultContractInvalid(detail: error.code))
-        } catch {
-            return .refused(.resultContractInvalid(detail: "CONTRACT_UNREADABLE"))
-        }
-    }
 }

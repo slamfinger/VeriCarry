@@ -313,15 +313,6 @@ public final class HTTPServer: @unchecked Sendable {
         var cancelGenerationHandler: CancelGenerationHandler?
         var capabilitiesProvider: (() -> ModelCapabilityContract?)?
         var baseConfigProvider: () -> ModelConfig
-        /// Post-generation settlement authority for the opt-in continuation
-        /// contract. Absent (nil) means any request that explicitly asks to
-        /// settle is refused fail-closed BEFORE generation.
-        var continuationAdmission: ContinuationAdmissionHandler?
-        var continuationSettlement: ContinuationSettlementHandler?
-        /// Zero-call settlement consumption authority for the typed
-        /// `settlement_consumption` opt-in.
-        var settlementConsumption: SettlementConsumptionHandler?
-        var managedContinuation: ManagedContinuationHandler?
         /// Producer identity for information-turn settlements. Absent only when
         /// the runtime has no resolved model snapshot (headless/library callers).
         var informationTurnProducer: InformationTurnProducerProvider?
@@ -344,19 +335,6 @@ public final class HTTPServer: @unchecked Sendable {
         /// `.unavailable` means the provider could not be asked (retryable).
         var unknownModelProbe: (@Sendable (String) async -> CloudModelProbeOutcome)?
 
-        /// Availability is read off the wiring, not declared separately: a nil
-        /// handler IS the absence of that authority on this backend.
-        var authorityStatus: RuntimeAuthorityStatus {
-            RuntimeAuthorityStatus(
-                continuationAdmission: continuationAdmission == nil ? .unsupported : .supported,
-                continuationSettlement: continuationSettlement == nil
-                    ? .unsupported : .supported,
-                kvRepresentation: .unsupported,
-                settlementConsumption: settlementConsumption == nil
-                    ? .unsupported : .supported,
-                managedContinuation: managedContinuation == nil
-                    ? .unsupported : .supported)
-        }
     }
 
     /// NSLock-backed box: `Backend` carries non-Sendable closures, so it cannot
@@ -403,27 +381,12 @@ public final class HTTPServer: @unchecked Sendable {
         backendBox.get().capabilitiesProvider
     }
     var baseConfigProvider: () -> ModelConfig { backendBox.get().baseConfigProvider }
-    var continuationAdmission: ContinuationAdmissionHandler? {
-        backendBox.get().continuationAdmission
-    }
-    var continuationSettlement: ContinuationSettlementHandler? {
-        backendBox.get().continuationSettlement
-    }
-    var settlementConsumption: SettlementConsumptionHandler? {
-        backendBox.get().settlementConsumption
-    }
-    var managedContinuation: ManagedContinuationHandler? {
-        backendBox.get().managedContinuation
-    }
     var informationTurnProducer: InformationTurnProducerProvider? {
         backendBox.get().informationTurnProducer
     }
     var digestCompactionDefaultKeep: Int? { backendBox.get().digestCompactionDefaultKeep }
     var requestBudget: RequestBudgetHandler? { backendBox.get().requestBudget }
     var requestAdmission: RequestAdmissionScheduler { backendBox.get().requestAdmission }
-    /// Which reuse gate the serving backend has. Only `.supported` (native MLX)
-    /// compares the entire array, so only it must be sent the same bytes twice.
-    var authorityStatus: RuntimeAuthorityStatus { backendBox.get().authorityStatus }
 
     /// Replaces backend wholesale. Listener and accepted connections are unaffected;
     /// in-flight requests finish in their connections; new requests use new backend.
@@ -606,10 +569,6 @@ public final class HTTPServer: @unchecked Sendable {
         cancelGenerationHandler: CancelGenerationHandler? = nil,
         capabilitiesProvider: (() -> ModelCapabilityContract?)? = nil,
         baseConfigProvider: @escaping () -> ModelConfig = { ModelConfig() },
-        continuationAdmission: ContinuationAdmissionHandler? = nil,
-        continuationSettlement: ContinuationSettlementHandler? = nil,
-        settlementConsumption: SettlementConsumptionHandler? = nil,
-        managedContinuation: ManagedContinuationHandler? = nil,
         informationTurnProducer: InformationTurnProducerProvider? = nil,
         requestBudget: RequestBudgetHandler? = nil,
         requestAdmission: RequestAdmissionScheduler? = nil,
@@ -651,10 +610,6 @@ public final class HTTPServer: @unchecked Sendable {
                 cancelGenerationHandler: cancelGenerationHandler,
                 capabilitiesProvider: capabilitiesProvider,
                 baseConfigProvider: baseConfigProvider,
-                continuationAdmission: continuationAdmission,
-                continuationSettlement: continuationSettlement,
-                settlementConsumption: settlementConsumption,
-                managedContinuation: managedContinuation,
                 informationTurnProducer: informationTurnProducer,
                 digestCompactionDefaultKeep: digestCompactionDefaultKeep,
                 requestBudget: requestBudget,

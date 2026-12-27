@@ -209,45 +209,6 @@ extension NativeMLX {
                     baseConfigProvider: { [weak self] in
                         self?.baseConfig ?? ModelConfig()
                     },
-                    continuationAdmission: { [weak self] esStateID in
-                        guard let self else { throw ContinuationAdmissionFailure.unavailable }
-                        let modelPath = self.modelPath
-                        // The admission's verified bindings are carried forward:
-                        // the settlement gate binds THIS request's result against
-                        // exactly what this admission verified.
-                        let admitted = try await MainActor.run {
-                            try ProducerIdentity.recoverForCont(
-                                stateID: esStateID, modelPath: modelPath)
-                        }
-                        return ContinuationAdmissionOutcome(
-                            esStateID: esStateID,
-                            settlementID: admitted.settlementID,
-                            recoveredValue: admitted.recoveredValue,
-                            verifiedBindings: admitted.verifiedBindings,
-                            producerBindings: admitted.producerBindings,
-                            riskNotices: admitted.riskNotices)
-                    },
-                    continuationSettlement: makeMLXContSettleHandler(
-                        modelPath: self.modelPath
-                    ),
-                    settlementConsumption: makeSettleConsumeHandler(),
-                    managedContinuation: makeMLXManagedContHandler(
-                        modelPath: self.modelPath,
-                        generate: { [weak self] request, messages in
-                            guard let self else { throw RuntError.notLoaded }
-                            return try await self.generate(
-                                requestId: request.requestId,
-                                agentId: request.agentId,
-                                sessionId: request.sessionId,
-                                logicalBranchId: request.logicalBranchId,
-                                messages: messages,
-                                tools: request.tools,
-                                config: request.config,
-                                onChunk: { _ in },
-                                onToolCall: { _ in }
-                            )
-                        }
-                    ),
                     informationTurnProducer: { informationProducer },
                     requestBudget: { [weak self] requestId, agentId, sessionId,
                         branchId, messages, tools, config, budgetHeaderMs in

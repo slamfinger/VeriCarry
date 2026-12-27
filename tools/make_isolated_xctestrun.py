@@ -15,8 +15,8 @@ own directory. The isolated copy is therefore written NEXT TO the original; a co
 anywhere else would point the test host at a non-existent bundle and "pass" by
 testing nothing. `--out` outside the base's directory is rejected.
 
-Real-engine inputs: the gated GGUF suites (`GGUFManagedEntryRealModelE2ETests`,
-`GGUFContinuationD6InvalidationTests`) skip unless `VERICARRY_GGUF_E2E_MODEL` and
+Real-engine inputs: the gated GGUF suites (`GGUFManagedEntryRealModelE2ETests`)
+skip unless `VERICARRY_GGUF_E2E_MODEL` and
 `VERICARRY_GGUF_E2E_BIN` are present, so without a way to inject them an isolated run
 reports green while executing nothing. `--gguf-model` / `--gguf-bin` inject the
 pair. Unlike the three roots they are READ-ONLY inputs and legitimately live

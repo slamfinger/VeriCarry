@@ -47,7 +47,7 @@
 | 路由 | 类别 | 行为 |
 | --- | --- | --- |
 | `POST /v1/chat/completions`、`/chat/completions` | 受管 | 生成前解析 ES demand → 检索 IS → 命中即 0 调用复用；成功后原子结算 |
-| `POST /v1/responses` | 受管 | 同上；另有显式消费（`settlement_consumption`，非流式 opt-in）与受管续跑字段 |
+| `POST /v1/responses` | 受管 | 同上；wire 上没有 VeriCarry 自造的续接/消费字段（2026-12-27 撤除，见 §3.6 注） |
 | `POST /v1/completions`、`/completions` | **声明的兼容旁路** | 不做 ES 前置、不做 IS 复用、不写结算；wire 上始终带 `vericarry: {"managed": false, "reason": "legacy_text_completions"}` |
 | `GET /v1/models`、`GET /v1/models/<id>` | 只读 | 列模型；列表响应顶层带 `vericarry` 自举声明（§2.1.1） |
 
@@ -409,8 +409,12 @@ vericarry_es_fail(state_id, detail, [phase, evidence, model_calls, settlements_w
 的 ES state；把一个已结算结果变成新 ES 的内容需要一次**显式消费**——来源结算、派生结算与
 新 ES 推进三件事一起发生。若 Agent 拿到历史答案提示就直接跳过模型调用而不 settle，该 state
 仍是 begun-but-unsettled——把只读提示包装成已完成的 ES 消费正是 begin 不做复用的原因。
-当前的显式零模型调用消费走 Responses 的 `settlement_consumption` opt-in；MCP 面未来的
-零模型路径也必须以显式消费操作的形式设计，而不是恢复一个无消费语义的提示。
+显式零模型调用消费走 `vericarry_es_consume`（`POST /v1/vericarry/es/consume`）；
+零模型路径必须以显式消费操作的形式设计，而不是恢复一个无消费语义的提示。
+Responses wire 上的 `settlement_consumption` 扩展字段已于 2026-12-27 按 owner 裁定撤除
+（连同 `previous_es_state_id`、`continuation_settle`、`result_contract`、
+`recompute_policy`、`idempotency_key`、`consumer_es_state_id`）：请求里再带这些键
+只是未知字段，被 trace 后忽略。
 
 > 历史注记：早期版本的 begin 曾按 session+query 返回过 `reusable_answer` 只读提示（缺陷
 > **D-2** 记录了 `vericarry_is_search` 不接受 `session_id` 时的复用失配，已随该工具接受
@@ -420,12 +424,11 @@ vericarry_es_fail(state_id, detail, [phase, evidence, model_calls, settlements_w
 
 ### 3.7 复用契约声明（显式零调用消费的前置）
 
-可复用性是结算的**被声明属性**，不从文本相似度推断。显式消费（Responses 的
-`settlement_consumption` opt-in）在写事务里第一步就读 `settlement_reuse_contracts`
+可复用性是结算的**被声明属性**，不从文本相似度推断。显式消费（`vericarry_es_consume`）
+在写事务里第一步就读 `settlement_reuse_contracts`
 （`SettlementConsumption.consume`）：**未声明者一律拒绝、零生成**——库内是
-`Refusal.contractUndeclared`，wire 上是 `contract_undeclared`
-（`SettleEntry.swift:309`），无论其文本与来源多么一致。这是合同要求，
-不是缺陷。
+`Refusal.contractUndeclared`（`SettleConsume.swift:157`），无论其文本与来源多么一致。
+这是合同要求，不是缺陷。
 
 2026-11-16 owner 裁定开了三个入口，**同一个门**（都落到同一个库调用，无第二套声明权威）：
 
@@ -534,7 +537,7 @@ curl -s $BASE/v1/models | jq '.vericarry'
 本节描述双后端路由的代码行为（2026-11-28 落位；**2026-12-18：已合并并随 v2.2.8-41 发行**，安装版能力以 [RELEASE.md](../RELEASE.md) 与发布说明为准）。
 
 - 同一 VeriCarry HTTP listener 接收 Chat Completions / Responses。缺省 `model` 走当前本地模型；`model=<provider-model>` 走已配置的 Cloud API provider，路由只看 id 形态（含 `/` 为本地，否则云端），不需要任何前缀。两种请求进入同一 InformationTurn、IS demand、来源片段注入、权威结算和 Digest 替换路径。
-- Cloud API 模型不取得本地 KV / branch / ES continuation 权限；带有本地快照续接语义的字段继续 fail-closed。普通 IS 检索范围（例如 owner 的 `root_ids`）不是 KV 快照权限，仍由共同的 IS 检索路径校验和使用。
+- Cloud API 模型不取得本地 KV / branch 权限；带本地分支语义的字段（`fork_from_branch`）继续 fail-closed。普通 IS 检索范围（例如 owner 的 `root_ids`）不是 KV 快照权限，仍由共同的 IS 检索路径校验和使用。
 - 当前 Brief 的稳定章节索引会随 IS 上下文自动注入本轮提示；不依赖 MCP 握手。需要精确正文时，Agent 可直接请求受保护的 `GET /v1/vericarry/brief?section=<section-number>`，或用 `?query=<term>` 取匹配章节。默认 `GET /v1/vericarry/brief` 返回章节索引。响应始终限定在 HTTP 认证身份的 Brief 命名空间，并要求 `.informationRead` 权限。
 - `GET /v1/models` 顶层 `vericarry.capabilities.is.brief` 会公布 Brief 的直接读取能力、`index/section/query` 三种读法及 `authenticated_client` 作用域，供 Agent 自发现；MCP 能力仍保留为兼容项。
 - `GET /v1/vericarry/search` / `POST /v1/vericarry/search` 是同一 InformationLoop 的 HTTP 检索面；普通 Chat / Responses 请求本身也会自动检索 IS 并把已校验片段注入模型上下文。Agent 不需要 MCP 就能完成常规 IS 检索、Brief 读取和模型回答结算。MCP 工具保留为向后兼容入口，不再是 Cloud API / 本地 API 接入 IS 的前置依赖。

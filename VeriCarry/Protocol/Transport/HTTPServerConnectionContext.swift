@@ -145,11 +145,6 @@ extension HTTPServer {
         /// both; first-come wins, otherwise a returning turn cancels and settles.
         private var _detachedTaskTaken = false
 
-        /// Slice 8: this request's continuation admission result. Set by the
-        /// pre-generation gate, read by the post-generation settlement of the
-        /// SAME request — never looked up again from mutable ES state.
-        private var _continuationBinding: ContinuationRequestBinding?
-
         /// Peer-close watcher during generation: accept() injects a callback that arms
         /// a 1-byte receive. A graceful client close changes no
         /// state; it surfaces only as EOF on the receive side. Outbound send errors
@@ -222,18 +217,6 @@ extension HTTPServer {
                 _sessionId = sessionId
                 _logicalBranchId = logicalBranchId
                 _clientRequestId = clientRequestId
-            }
-        }
-
-        var continuationBinding: ContinuationRequestBinding? {
-            stateLock.withLock {
-                _continuationBinding
-            }
-        }
-
-        func setContBinding(_ binding: ContinuationRequestBinding?) {
-            stateLock.withLock {
-                _continuationBinding = binding
             }
         }
 

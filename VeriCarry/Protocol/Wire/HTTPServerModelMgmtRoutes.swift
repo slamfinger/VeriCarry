@@ -144,8 +144,7 @@ extension HTTPServer {
     /// time so a caller cannot mistake a stale probe for a live one.
     static func vericarryBootstrapDocument(
         health: Bool,
-        observedAt: Date,
-        authorities: RuntimeAuthorityStatus = RuntimeAuthorityStatus()
+        observedAt: Date
     ) -> [String: Any] {
         let capabilities: [String: Any] = [
             "es": ["state": "supported"] as [String: Any],
@@ -209,21 +208,6 @@ extension HTTPServer {
                 ] as [String: Any],
             ] as [String: Any],
             "memory_kv_cache": ["state": "supported"] as [String: Any],
-            // The continuation surface is the same routes everywhere, so the
-            // difference between backends has to be stated, not discovered by a
-            // failed call. Values come from the handlers this server was built
-            // with; a backend that exports no KV representation says so.
-            "execution_continuation": [
-                "admission": ["state": authorities.continuationAdmission.rawValue],
-                "settlement": ["state": authorities.continuationSettlement.rawValue],
-                "kv_representation": ["state": authorities.kvRepresentation.rawValue],
-                "settlement_consumption": [
-                    "state": authorities.settlementConsumption.rawValue,
-                ],
-                "managed_continuation": [
-                    "state": authorities.managedContinuation.rawValue,
-                ],
-            ] as [String: Any],
             // This is only for callers that still generate outside VeriCarry.
             // Configured Cloud API models are managed generation providers, not
             // external result intake, and settle through the normal turn path.
@@ -307,8 +291,7 @@ extension HTTPServer {
         let health = await checkHealthHandler()
         let bootstrap = Self.vericarryBootstrapDocument(
             health: health,
-            observedAt: Date(),
-            authorities: authorityStatus)
+            observedAt: Date())
 
         sendJSON(
             [

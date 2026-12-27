@@ -678,13 +678,13 @@ final class HTTPRequestBoundaryTests: XCTestCase {
 
     // MARK: - Structured error body with a kind but no reason code
 
-    /// `ContinuationTerminal.settleWithoutAnchor` carries a kind with
-    /// `reasonCode: nil`; the body must still be a valid JSON object with an
-    /// explicit `null`, not a boxed Optional that some Foundations refuse.
+    /// A terminal carrying a kind with `reasonCode: nil` must still be a valid
+    /// JSON object with an explicit `null`, not a boxed Optional that some
+    /// Foundations refuse.
     func testErrorBodyWithKindAndNilReasonCodeEncodes() throws {
         let (server, _) = try makeLegacyLoopbackServer()
         let body = server.errorBody(
-            message: "continuation_settle requires previous_es_state_id",
+            message: "a typed terminal without a reason code",
             status: 400,
             errorKind: "SETTLEMENT_WITHOUT_ANCHOR",
             reasonCode: nil
