@@ -104,6 +104,43 @@ final class TurnDigestRenderingTests: XCTestCase {
         XCTAssertEqual(prefixed.questionText, stringContent.questionText)
     }
 
+    /// Chat clients that spell text parts `input_text`/`output_text` must see the
+    /// digest replace the text. `messageText` reads `text` off any part, so a
+    /// narrower text check here would prepend the digest beside the raw text
+    /// (and keep the raw bytes) instead of replacing it.
+    func testSubstitutingElementContentTreatsResponsesTextSpellingsAsText() {
+        let message: JSONValue = .object([
+            "role": .string("assistant"),
+            "content": .array([
+                .object(["type": .string("output_text"), "text": .string("raw answer")]),
+                .object([
+                    "type": .string("image_url"),
+                    "image_url": .object(["url": .string("data:AA")]),
+                ]),
+            ]),
+        ])
+        let replaced = TurnDigestRendering.substitutingElementText(message, with: "[digest]")
+        let parts = replaced?.object?["content"]?.array
+        XCTAssertEqual(parts?.count, 2)
+        XCTAssertEqual(parts?[0].object?["type"]?.string, "output_text")
+        XCTAssertEqual(parts?[0].object?["text"]?.string, "[digest]")
+        XCTAssertEqual(parts?[1].object?["type"]?.string, "image_url")
+        XCTAssertEqual(replaced?.object?["content"]?.messageText, "[digest]")
+
+        let input: JSONValue = .object([
+            "role": .string("user"),
+            "content": .array([
+                .object(["type": .string("input_text"), "text": .string("look")]),
+            ]),
+        ])
+        XCTAssertEqual(
+            TurnDigestRendering.substitutingElementText(input, with: "[d]")?
+                .object?["content"]?.array?[0].object?["text"]?.string, "[d]")
+        XCTAssertEqual(
+            TurnDigestRendering.substitutingElementText(input, with: "[d]")?
+                .object?["content"]?.array?.count, 1)
+    }
+
     func testSubstitutingToolCallArgumentsShrinksOnlyArguments() {
         let call: JSONValue = .object([
             "role": .string("assistant"),

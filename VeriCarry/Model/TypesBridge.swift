@@ -113,7 +113,11 @@ nonisolated public enum JSONValue: Codable, Equatable, Sendable, CustomStringCon
         guard case .array(let values) = self else { return messageText }
         return values.compactMap { item -> String? in
             guard case .object(let object) = item else { return item.string }
-            if let type = object["type"]?.string, type != "text" { return nil }
+            // Text parts may spell their type "text" (chat, Messages) or
+            // "input_text"/"output_text" (Responses); anything else (image,
+            // document, …) is not the question.
+            if let type = object["type"]?.string,
+               type != "text", type != "input_text", type != "output_text" { return nil }
             return object["text"]?.string
         }.joined()
     }

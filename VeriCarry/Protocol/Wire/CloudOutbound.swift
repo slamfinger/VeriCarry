@@ -733,10 +733,10 @@ extension CloudOutbound {
     /// - a pure prefix lands as one new text part in front of the client's own
     ///   parts, so a part's own fields survive and non-text parts (images) stay
     ///   where they are;
-    /// - a replacement rewrites the first text part and collapses the remaining
-    ///   text parts, mirroring `TurnDigestRendering.substitutingElementText`;
-    ///   a part array carrying media cannot be replaced without dropping it, so
-    ///   it returns nil and the caller records the skip.
+    /// - a replacement rewrites the first text part, drops the extra text parts
+    ///   and keeps every non-text part (image, document, …) where it is,
+    ///   mirroring `TurnDigestRendering.substitutingElementContent`; nil when
+    ///   the array has no text part to replace and no leading text is meant.
     private static func rewrittenContent(
         _ newText: String, baseText: String, original: JSONValue?, fallbackType: String
     ) -> JSONValue? {

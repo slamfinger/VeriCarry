@@ -78,10 +78,16 @@ enum TurnDigestRendering {
             var wrote = false
             for part in parts {
                 guard let item = part.object else { return nil }
+                // The same text-part set `CloudOutbound.isTextPart` and
+                // `messageText` use: "text" (or no type) plus the Responses
+                // spellings "input_text"/"output_text". A narrower check would
+                // see the raw text through `messageText` but not treat the
+                // part as text, prepending the digest beside the raw text
+                // instead of replacing it.
                 let type = item["type"]?.string
                 let isText = type == nil
                     ? item["text"]?.string != nil
-                    : type == "text"
+                    : (type == "text" || type == "input_text" || type == "output_text")
                 if isText {
                     guard item["text"]?.string != nil else { return nil }
                     if !wrote {
@@ -96,7 +102,8 @@ enum TurnDigestRendering {
             }
             if !wrote {
                 out.insert(
-                    .object(["type": .string("text"), "text": .string(digest)]), at: 0)
+                    .object(["type": .string(textPartType(in: parts)), "text": .string(digest)]),
+                    at: 0)
             }
             return .array(out)
         default:

@@ -105,6 +105,21 @@ final class TypesBridgeTests: XCTestCase {
             JSONValue.object(["type": .string("text"), "text": .string("t")]).messageText, "t")
     }
 
+    /// Question identity reads the same text-part set as `messageText`: a client
+    /// that spells its text parts `input_text`/`output_text` still has a question.
+    func testQuestionTextAcceptsResponsesTextPartSpellings() {
+        let responses: JSONValue = .array([
+            .object(["type": .string("input_text"), "text": .string("question")]),
+            .object(["type": .string("output_text"), "text": .string(" tail")]),
+            .object([
+                "type": .string("input_image"),
+                "image_url": .string("data:AA"),
+            ]),
+        ])
+        XCTAssertEqual(responses.questionText, "question tail")
+        XCTAssertEqual(responses.messageText, "question tail")
+    }
+
     /// Both sides of the grouping key share one shape, else one session splits into two IS scopes.
     func testInformationScopeIsRepresentationInvariant() {
         let system: JSONValue = .object([
