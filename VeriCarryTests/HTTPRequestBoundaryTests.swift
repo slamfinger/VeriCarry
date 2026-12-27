@@ -756,4 +756,57 @@ final class HTTPRequestBoundaryTests: XCTestCase {
             "HTTP/1.1 400 Bad Request\r\nX-A: 1\r\nX-B: 2\r\n"
                 + "Connection: close\r\n\r\n")
     }
+
+    // MARK: - SSE heartbeat gate
+
+    /// `isActive` is re-read inside the serial send block: a tick that already
+    /// passed the silence check when the terminal frame was enqueued must not
+    /// put a heartbeat behind it (the Responses heartbeat takes its
+    /// `sequence_number` at send time).
+    func testSSEHeartbeatIsSkippedOnceInactive() async throws {
+        let connection = ScriptedWireConnection(chunks: [])
+        let context = HTTPServer.ConnectionContext(connection: connection)
+        XCTAssertTrue(context.markGenerationStarted())
+        let server = HTTPServer(
+            port: 59_991,
+            modelId: "sse-heartbeat-gate-test",
+            generateHandler: { _, _, _, _, _, _, _, _, _, _ in
+                GenerationResult(text: "", usage: nil, completion: .complete)
+            },
+            forkBranchHandler: { _, _, _, target in
+                SessionCacheMetadata(
+                    storageKey: "t/\(target)", modelId: "sse-heartbeat-gate-test",
+                    savedAt: Date(), history: [])
+            },
+            deleteBranchHandler: { _, _, _, _ in
+                BranchDeletionOutcome(
+                    deletedBranch: "", hadLiveSession: false,
+                    remainingLiveBranches: [])
+            },
+            listBranchesHandler: { _, _ in [] },
+            checkHealthHandler: { true })
+        let active = Locked(true)
+        let sent = Locked(0)
+        let heartbeat = server.startSSEHeartbeat(
+            for: context,
+            interval: 0.05,
+            isActive: { active.value },
+            makeEvent: {
+                sent.mutate { $0 += 1 }
+                return Data("data: {\"type\":\"probe\"}\n\n".utf8)
+            })
+        defer {
+            heartbeat.cancel()
+            connection.cancel()
+        }
+
+        let landed = await CancelPathWait.until(timeout: 3) { sent.value > 0 }
+        XCTAssertTrue(landed, "an active stream's heartbeat must still fire")
+
+        active.set(false)
+        let before = sent.value
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(
+            sent.value, before, "a heartbeat that went inactive must not send")
+    }
 }

@@ -18,9 +18,13 @@ extension HTTPServer {
     /// next heartbeat → terminate → cancel generation, release the gate. It is not
     /// injected while real data flows. Streaming only; cancel the returned Task.
     /// `interval` defaults to `tuning.sseHeartbeatSeconds` (5 s).
+    /// `isActive` is re-read inside the serial send block: a tick that already
+    /// passed the silence check when the terminal frame was enqueued still
+    /// must not put a heartbeat (or a comment) behind the terminal frame.
     func startSSEHeartbeat(
         for context: ConnectionContext,
         interval: TimeInterval? = nil,
+        isActive: (@Sendable () -> Bool)? = nil,
         makeEvent: (@Sendable () -> Data?)? = nil
     ) -> Task<Void, Never> {
         let interval = interval ?? RuntimeConfig.tuning.sseHeartbeatSeconds
@@ -54,7 +58,8 @@ extension HTTPServer {
                     guard
                         let self,
                         let context,
-                        context.canSend()
+                        context.canSend(),
+                        isActive?() ?? true
                     else {
                         return
                     }

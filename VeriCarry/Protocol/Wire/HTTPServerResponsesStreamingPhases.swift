@@ -19,6 +19,19 @@ extension HTTPServer {
         var failureReason: String?
         var modelCallAttempted = false
         var admissionTicket: GenerationAdmissionSlot?
+        /// The SSE heartbeat takes its `response.in_progress` sequence number at
+        /// send time. Once the terminal frame is numbered the heartbeat must stay
+        /// silent, including a tick that already passed the silence check and is
+        /// waiting in the serial send queue.
+        let terminalNumbered = Locked(false)
+        var heartbeat: Task<Void, Never>?
+
+        /// Stop the heartbeat before the terminal frame is enqueued: cancel the
+        /// ticker, and flip the gate the send block re-reads.
+        func endHeartbeat() {
+            terminalNumbered.set(true)
+            heartbeat?.cancel()
+        }
     }
 
     struct ResponsesStreamPreparation {
@@ -191,6 +204,7 @@ extension HTTPServer {
             // is known: an explicit settle request on the stream path fails
             // closed BEFORE generation instead of producing unsettled output.
             if parsed.continuationSettle {
+                state.endHeartbeat()
                 sendTerminal(.settlementUnsupportedOnStream, context: context)
                 return
             }
@@ -219,7 +233,8 @@ extension HTTPServer {
                 created: created,
                 streamState: streamState,
                 information: information,
-                preparation: preparation
+                preparation: preparation,
+                state: state
             ) {
                 state.isSuccess = true
                 return
@@ -263,6 +278,7 @@ extension HTTPServer {
             // client disconnected (closed) → stay silent; client still connected →
             // must deliver a terminal event and close the stream,
             // otherwise the client waits forever for this response.
+            state.endHeartbeat()
             state.chatTurnTerminal = Self.chatTurnTerminalOnCancel(context)
             let terminal = context.cancellationFailureReason()
             state.failureReason = terminal
@@ -279,6 +295,7 @@ extension HTTPServer {
         } catch NativeMLXValidationError.contextDemandExceeded(let demand, let budget) {
             // CONTEXT SAFETY: SSE headers are sent; end with a recognizable error type
             // so clients (Codex etc.) compress context and retry, not wait forever.
+            state.endHeartbeat()
             state.failureReason = "context_demand_exceeded: \(demand)>\(budget)"
             finishResponsesStreamFailure(
                 context: context,
@@ -294,6 +311,7 @@ extension HTTPServer {
                 errorType: "context_length_exceeded",
                 closePendingTurn: closePendingTurn)
         } catch let error as RuntError where error.toolChoiceFailureCode != nil {
+            state.endHeartbeat()
             let code = error.toolChoiceFailureCode ?? "tool_choice_not_satisfied"
             state.failureReason = "\(code): \(error.localizedDescription)"
             finishResponsesStreamFailure(
@@ -307,6 +325,7 @@ extension HTTPServer {
                 errorType: code,
                 closePendingTurn: closePendingTurn)
         } catch {
+            state.endHeartbeat()
             state.failureReason = "model_execution_error: \(error.localizedDescription)"
             let failure = Self.clientFacingFailure(error)
             finishResponsesStreamFailure(
@@ -363,7 +382,8 @@ extension HTTPServer {
         created: Int,
         streamState: ResponsesStreamState,
         information: (messages: [JSONValue], turn: InformationTurn?),
-        preparation: ResponsesStreamPreparation
+        preparation: ResponsesStreamPreparation,
+        state: ResponsesStreamTurnState
     ) throws -> Bool {
         let reuseCandidate: ReusableAnswer?
         if preparation.hoistedInformation != nil {
@@ -398,6 +418,7 @@ extension HTTPServer {
             "sequence_number": streamState.nextSequence(),
             "response": response
         ])
+        state.endHeartbeat()
         enqueueResponsesEvents(
             context: context,
             events: events,
@@ -589,6 +610,7 @@ extension HTTPServer {
             "response": completedResponse
         ])
 
+        state.endHeartbeat()
         enqueueResponsesEvents(
             context: context,
             events: completionEvents,

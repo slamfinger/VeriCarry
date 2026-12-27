@@ -473,7 +473,10 @@ extension HTTPServer {
                 json: json
             )
         )
-        let heartbeat = startSSEHeartbeat(for: context, makeEvent: {
+        let heartbeat = startSSEHeartbeat(
+            for: context,
+            isActive: { !state.terminalNumbered.value },
+            makeEvent: {
             guard
                 let responseData = progressResponseData,
                 !responseData.isEmpty
@@ -488,6 +491,7 @@ extension HTTPServer {
                 + "}"
             return Data("data: ".utf8) + Data(event.utf8) + Data("\n\n".utf8)
         })
+        state.heartbeat = heartbeat
         defer { heartbeat.cancel() }
 
         let initialResponse =
