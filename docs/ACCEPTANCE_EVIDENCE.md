@@ -1,6 +1,6 @@
 # 验收证据索引（2026-12-27）
 
-**基线**：`main @ d585b01b`；当前发布 `v2.2.8-68`；最近一次全绿 `Open Source CI` 为 release 事件 run `52053849962`（head `d585b01b`，13 job：12 实跑 success + `Attach portable packages to the release`）与 push run `52053459111`（head `d585b01b`，12 success + 1 skipped）。
+**基线**：`main @ c2458f28`；当前发布 `v2.2.8-69`；最近一次全绿 `Open Source CI` 为 release 事件 run `52053849962`（head `d585b01b`，13 job：12 实跑 success + `Attach portable packages to the release`）与 push run `52053459111`（head `d585b01b`，12 success + 1 skipped）。
 
 **性质**：当前状态的证据导航，不是研究记录，也不替代源码与测试。每条只写已经存在、可复核的读数，并标明层级与边界；已取得的安装版、客户端与跨平台读数直接列入对应节，不把单一层读数外推到未测层。
 
@@ -19,8 +19,8 @@
 
 ### 当前基线（2026-12-27）
 
-- **当前发布**：`v2.2.8-68`（tag `v2.2.8-68`，Latest），DMG `VeriCarry-v2.2.8-68-a5fca400.dmg`（23,691,285 bytes，SHA-256 `99798d7b…d4b1`，可执行文件 `a5fca400…64b05`，adhoc）与同一 Release 下的 Windows / Linux 便携包（release 事件 run `52053849962` 的 `Attach portable packages to the release`，7 资产）。
-- **本机安装版 build 68（已发布，`v2.2.8-68`，`main` @ `d585b01b`）**：装 `VeriCarry-v2.2.8-68-a5fca400.dmg` 入 `/Applications/VeriCarry.app`（`[READY] 11:45:45.262`，PID 8213）；`/v1/vericarry/is/status` 200（schema 69、`schema_match=true`、`preflight.ok=true`、`corrupt_objects=0`、`dangling_references=0`）；`/v1/models` 200（26 个模型名）。记录见 [PACK 68](releases/PACK_v2.2.8-build68_20261227.md)。
+- **当前发布**：`v2.2.8-69`（tag `v2.2.8-69`，Latest），DMG `VeriCarry-v2.2.8-69-9f57f02d.dmg`（23,691,299 bytes，SHA-256 `96b6a8bb…e1283`，可执行文件 `9f57f02d…d8ca7`，adhoc）；前一版 `v2.2.8-68`（`VeriCarry-v2.2.8-68-a5fca400.dmg`，23,691,285 bytes）仍可下载与同一 Release 下的 Windows / Linux 便携包（release 事件 run `52053849962` 的 `Attach portable packages to the release`，7 资产）。
+- **本机安装版 build 69（已发布，`v2.2.8-69`，`main` @ `c2458f28`）**：装 `VeriCarry-v2.2.8-69-9f57f02d.dmg` 入 `/Applications/VeriCarry.app`（`[READY] 13:54:53.032`，PID 16100）；build 68 装机（`[READY] 11:45:45.262`，PID 8213）见 [PACK 68](releases/PACK_v2.2.8-build68_20261227.md)；`/v1/vericarry/is/status` 200（schema 69、`schema_match=true`、`preflight.ok=true`、`corrupt_objects=0`、`dangling_references=0`）；`/v1/models` 200（26 个模型名）。记录见 [PACK 68](releases/PACK_v2.2.8-build68_20261227.md)。
 - **第十七/十八轮修复（build 68 含）**：`db98820a`（非文本内容部件穿过 IR / 前缀挂接 / digest 替换 / 云端写回）、`5ebfb018`（非流式 `/v1/chat/completions` 带 `usage`；`NonStreamingKeepalive` 单一 `Locked<Int>` 占头互斥）、`b4808f50`（CI 隔离车道挂入 `testChatNonStreamingCarriesUsage`）。证据：run `52020848810`（head `b4808f50`，12 success + 1 skipped）隔离车道 `Executed 7 tests, with 0 failures`，含 `testChatNonStreamingCarriesUsage passed (1.033 s)`。
 - **第十九轮（未打包）**：云端审核 6 条逐条核对后的文档/测试修正（`DigestPrefixCompaction` 锚点承诺注释、`ResponsesContinuationRealModelE2ETests` 因果断言、本文件与 code-map 快照刷新），未进 build 68 包。
 ### 当前基线（2026-12-23，历史）

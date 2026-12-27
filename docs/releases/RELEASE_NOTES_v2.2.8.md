@@ -745,3 +745,34 @@ owner 裁定（2026-12-27）：只有本机一个数据库（已在 schema 69）
 - 两处修复与多模态保留都没有装机件上的真实模型/真实图片流量读数；证据是隔离车道、
   单测与代码读数。
 - ad-hoc 签名、未公证。
+
+## 二十七、本构建（69）相对（68）
+
+云端审核 6 条逐条核对后的文档与测试修正（第十九轮），无运行时行为变化。
+
+### 改了什么
+
+- 锚点注释说实情（`3e05cc6c`）：`DigestPrefixCompaction` 注释原写「精确事实进锚点、永不
+  被截」，实际 `anchorLine` 在锚点预算用尽后整 token 停止（分组 brief 的锚点只拿一半）。
+  现注释写明：锚点里的 token 都是逐字原文，装不下的整 token 省略，逐轮遗漏由
+  `TurnMemoryAccount`（anchorKept/anchorTotal）计量且可从 IS 找回。渲染字节不变。
+- 真模型续接 E2E 的因果断言（`3e05cc6c`）：`ResponsesContinuationRealModelE2ETests` 的
+  `responsesBody` 原把 `input` 丢掉、固定发 "Reply with exactly the single word: OK"；现在
+  真的发 `input`、提示要求报告追加的续接行、`temperature: 0`，断言回复含
+  `GATE-CONTINUATION-PROBE-7143`。
+- 验收文档刷新（`3e05cc6c`）：`docs/ACCEPTANCE_EVIDENCE.md` 头行基线 → `main @ d585b01b`
+  / `v2.2.8-68`；`docs/code-map/README.md` 快照 → `d585b01b` 并写清计数筛选式（336 文件
+  / 111,947 行）。
+- 未改码的三条：Digest 语义充分性（研究/验收建议）；一次性 v69 建库边界（库层已有测试与
+  拒绝提示）；`MechanicalDigest.budgets` 全局可变（风险真实，留作后续）。
+
+### 测试与验证
+
+- CI push run `52058251548`（head `3e05cc6c`）completed success：12 success + 1 skipped。
+- 打包与装机读数（DMG 身份、擦除、签名、卷内版本、装机后 200 读数）见
+  [`PACK_v2.2.8-build69_20261227.md`](PACK_v2.2.8-build69_20261227.md)。
+
+### 未证明的边界（本构建）
+
+- 真模型续接 E2E 未跑（隔离跑被运行中的 App 拒绝，CI 不跑模型门控类）。
+- ad-hoc 签名、未公证。

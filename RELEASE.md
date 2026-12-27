@@ -16,16 +16,16 @@
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (68)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-68)（Latest） |
-| tag | `v2.2.8-68` |
-| 文件 | `VeriCarry-v2.2.8-68-a5fca400.dmg` |
-| 大小 | 23,691,285 bytes |
-| DMG SHA-256 | `99798d7b9c4ec01833b63e203a9251e97e17e0158008d8dcd24fa9ab89d4d4b1` |
-| 可执行文件 SHA-256 | `a5fca400a1b19473f812b15e72bd13a92a0fabc789681b19dae67d0453b64b05` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 68` |
+| Release | [VeriCarry v2.2.8 (69)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-69)（Latest） |
+| tag | `v2.2.8-69` |
+| 文件 | `VeriCarry-v2.2.8-69-9f57f02d.dmg` |
+| 大小 | 23,691,299 bytes |
+| DMG SHA-256 | `96b6a8bba4889e11697dac8b6c93392547b7dd8276685efd6bcf43f6378e1283` |
+| 可执行文件 SHA-256 | `9f57f02df0221ea8db1fabfa1619604e0754956591cbc514200725600e7d8ca7` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 69` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-68-win-x64.zip`、`VeriCarry-v2.2.8-68-linux-x64.tar.gz`、`vericarry_2.2.8-68_x64-setup.exe`、`vericarry_2.2.8-68_amd64.deb`、`vericarry-2.2.8-68.x86_64.rpm` 与 `VeriCarry-v2.2.8-68-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-68.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-69-win-x64.zip`、`VeriCarry-v2.2.8-69-linux-x64.tar.gz`、`vericarry_2.2.8-69_x64-setup.exe`、`vericarry_2.2.8-69_amd64.deb`、`vericarry-2.2.8-69.x86_64.rpm` 与 `VeriCarry-v2.2.8-69-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-69.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,16 +37,13 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 68 是构建 67 之后发布的增量版本，含两轮审计的修复：**非文本内容部件（图片等）**
-在 IR 规范化/适配、前缀挂接、digest 替换与云端出站写回四段链路里保留（此前在这几处被
-抹成纯文本）；**非流式 `/v1/chat/completions`** 在引擎给出计数时按 OpenAI 形状输出
-`usage`（含缓存计数则带 `prompt_tokens_details.cached_tokens`，无计数不加键）；**非流式
-keepalive 的 240 s 边界竞态**改成单一状态互斥（定时器占头与处理器结算互斥，头与终态体
-同走串行发送队列）；CI 把 `testChatNonStreamingCarriesUsage` 挂进 macOS answer-reuse
-隔离车道（期望用例 6→7，此前该回归不被任何车道选中）。构建 67 的一次性建库 v69
-（1–69 迁移阶梯退役）与构建 66 的命名空间/输入边界修复仍在包内。规则版本仍为 v4。
-细节与**未证明的边界**在 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 里（第二十六节），不在本文复述。
-
+构建 69 是构建 68 之后的文档与测试修正版（第十九轮，云端审核 6 条逐条核对），**无运行时
+行为变化**：`DigestPrefixCompaction` 的锚点注释改成实情（锚点 token 逐字、装不下的整 token
+省略、遗漏由 `TurnMemoryAccount` 计量）；真模型续接 E2E 用回 `input` 并加因果断言（回复须
+含 `GATE-CONTINUATION-PROBE-7143`）；验收索引与代码地图快照刷新。构建 68 的两轮修复
+（多模态内容部件保留、非流式 `usage`、keepalive 占头互斥、CI 隔离车道挂入）与构建 67 的
+一次性建库 v69、构建 66 的修复仍在包内。规则版本仍为 v4。细节与**未证明的边界**见
+[发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 第二十七节。
 ## 本版未包含
 
 - Developer ID 签名与公证：本机没有相应凭据，发布件是 ad-hoc 签名，离线可分发的
