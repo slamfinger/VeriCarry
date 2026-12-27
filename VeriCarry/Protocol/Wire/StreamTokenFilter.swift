@@ -29,10 +29,12 @@ nonisolated final class StreamTokenFilter: @unchecked Sendable {
         "</think>", "</thought>", "<|end_of_think|>", "<|end_of_thought|>"
     ]
 
-    private static let maxPendingCharacters = 48
+    /// While thinking, the buffer is trimmed to this many trailing characters:
+    /// longer than the longest end tag (18), so a tag split across chunks is
+    /// never cut, and bounded so a long thinking block does not accumulate.
+    private static let thinkingRetain = 48
 
     private var buffer = ""
-    private var pendingText = ""
     private var inThinking = false
     /// The fast path's tail that may still turn into a control tag.
     private var fastTail = ""
@@ -45,21 +47,18 @@ nonisolated final class StreamTokenFilter: @unchecked Sendable {
     nonisolated func feed(_ text: String, onChunk: (String) -> Void) {
         guard !text.isEmpty else { return }
 
-        // Fast path: when thinking is disabled there is no reason to retain
-        // stream text between model chunks. This keeps TTFT and live rendering
-        // independent of the presentation filter's safety buffer — only a tail
-        // that can still become a control tag (`<thi` + `nk>`) is held back, so
-        // ordinary text still goes out on the chunk it arrived in.
+        // Fast path: when thinking is disabled there is no thinking block to
+        // track and no reason to retain stream text between model chunks —
+        // only a tail that can still become a control tag (`<thi` + `nk>`) is
+        // held back, so ordinary text goes out on the chunk it arrived in.
+        // The buffered path below withholds exactly the same tail.
         if disableThinking {
             fastTail.append(contentsOf: text)
             let hold = Self.trailingTagHold(fastTail)
             let emitPart = hold.isEmpty
                 ? fastTail : String(fastTail.dropLast(hold.count))
             fastTail = hold
-            let cleaned = Self.sanitize(emitPart)
-            if !cleaned.isEmpty {
-                onChunk(cleaned)
-            }
+            emitSanitized(emitPart, onChunk: onChunk)
             return
         }
 
@@ -69,9 +68,9 @@ nonisolated final class StreamTokenFilter: @unchecked Sendable {
 
     nonisolated func flush(onChunk: (String) -> Void) {
         if disableThinking {
-            let cleaned = Self.sanitize(fastTail)
+            let tail = fastTail
             fastTail = ""
-            if !cleaned.isEmpty { onChunk(cleaned) }
+            emitSanitized(tail, onChunk: onChunk)
             return
         }
         emitAvailable(onChunk: onChunk, flush: true)
@@ -80,6 +79,8 @@ nonisolated final class StreamTokenFilter: @unchecked Sendable {
     /// The tail of `text` that may still grow into a control tag: a suffix
     /// starting at the last `<` that is a proper prefix of some tag. A complete
     /// tag returns "" because `sanitize` will remove it whole.
+    /// Both paths share it: anything that is not such a tail is emitted on the
+    /// chunk it arrived in, so streaming granularity is the engine's own.
     private static nonisolated func trailingTagHold(_ text: String) -> String {
         guard let lt = text.lastIndex(of: "<") else { return "" }
         let suffix = String(text[lt...])
@@ -101,9 +102,8 @@ nonisolated final class StreamTokenFilter: @unchecked Sendable {
                 ) else {
                     if flush {
                         buffer = ""
-                        pendingText = ""
-                    } else if buffer.count > Self.maxPendingCharacters {
-                        buffer = String(buffer.suffix(Self.maxPendingCharacters))
+                    } else if buffer.count > Self.thinkingRetain {
+                        buffer = String(buffer.suffix(Self.thinkingRetain))
                     }
                     return
                 }
@@ -118,52 +118,36 @@ nonisolated final class StreamTokenFilter: @unchecked Sendable {
                 tags: Self.thinkStartTags
             ) {
                 let before = String(buffer[..<start.lowerBound])
-                if !before.isEmpty {
-                    pendingText.append(contentsOf: Self.sanitize(before))
-                    emitPending(onChunk: onChunk, force: true)
-                }
+                emitSanitized(before, onChunk: onChunk)
                 buffer = String(buffer[start.upperBound...])
                 inThinking = true
                 continue
             }
 
-            let holdback =
-                Self.thinkStartTags.map(\.count).max() ?? 0
-
             if flush {
-                pendingText.append(contentsOf: Self.sanitize(buffer))
+                let rest = buffer
                 buffer = ""
-                emitPending(onChunk: onChunk, force: true)
+                emitSanitized(rest, onChunk: onChunk)
                 return
             }
 
-            guard buffer.count > holdback else {
-                return
-            }
-
-            let outputCount = buffer.count - holdback
-            let splitIndex = buffer.index(
-                buffer.startIndex,
-                offsetBy: outputCount
-            )
-            let output = String(buffer[..<splitIndex])
-            buffer = String(buffer[splitIndex...])
-            pendingText.append(contentsOf: Self.sanitize(output))
-            emitPending(onChunk: onChunk, force: false)
+            // Withhold only a tail that may still become a control tag.
+            let hold = Self.trailingTagHold(buffer)
+            let emitPart = hold.isEmpty
+                ? buffer : String(buffer.dropLast(hold.count))
+            buffer = hold
+            emitSanitized(emitPart, onChunk: onChunk)
+            return
         }
     }
 
-    private nonisolated func emitPending(
-        onChunk: (String) -> Void,
-        force: Bool
+    private nonisolated func emitSanitized(
+        _ text: String,
+        onChunk: (String) -> Void
     ) {
-        guard !pendingText.isEmpty else { return }
-
-        if force || pendingText.count >= Self.maxPendingCharacters {
-            let output = pendingText
-            pendingText = ""
-            onChunk(output)
-        }
+        guard !text.isEmpty else { return }
+        let cleaned = Self.sanitize(text)
+        if !cleaned.isEmpty { onChunk(cleaned) }
     }
 
     private static nonisolated func firstRange(

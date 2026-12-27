@@ -29,9 +29,55 @@ final class StreamTokenFilterTests: XCTestCase {
     func testOrdinaryTextStreamsBeforeTheStreamEnds() {
         let filter = StreamTokenFilter(disableThinking: false)
         var out = ""
-        // Enough text to fill the safety buffer and the emit threshold.
+        // Long ordinary text may not wait for flush.
         filter.feed(String(repeating: "a", count: 100)) { out += $0 }
         XCTAssertFalse(out.isEmpty, "text must reach the client before flush")
+    }
+
+    func testShortAnswerStreamsBeforeTheStreamEnds() {
+        let filter = StreamTokenFilter(disableThinking: false)
+        var out = ""
+        // Two characters are shorter than any tag prefix: nothing to withhold.
+        filter.feed("hi") { out += $0 }
+        XCTAssertEqual(out, "hi", "a short answer must not wait for flush")
+        filter.flush { out += $0 }
+        XCTAssertEqual(out, "hi")
+    }
+
+    func testOrdinaryTextGoesOutChunkByChunk() {
+        let filter = StreamTokenFilter(disableThinking: false)
+        var out = ""
+        filter.feed("he") { out += $0 }
+        XCTAssertEqual(out, "he")
+        filter.feed("llo") { out += $0 }
+        XCTAssertEqual(out, "hello")
+    }
+
+    func testBufferedPathDropsTagsSplitAcrossCharacterChunks() {
+        let filter = StreamTokenFilter(disableThinking: false)
+        var out = ""
+        for ch in "<think>why</think>hello" {
+            filter.feed(String(ch)) { out += $0 }
+        }
+        filter.flush { out += $0 }
+        XCTAssertEqual(out, "hello")
+    }
+
+    func testAnswerAfterTheClosingTagStreamsImmediately() {
+        let filter = StreamTokenFilter(disableThinking: false)
+        var out = ""
+        filter.feed("<think>why</think>hi") { out += $0 }
+        XCTAssertEqual(out, "hi")
+    }
+
+    func testLongThinkingBlockStaysBoundedAndKeepsASplitEndTag() {
+        let filter = StreamTokenFilter(disableThinking: false)
+        var out = ""
+        filter.feed("<think>" + String(repeating: "t", count: 10_000)) { out += $0 }
+        XCTAssertTrue(out.isEmpty, "thinking content must not leak")
+        filter.feed("</thi") { out += $0 }
+        filter.feed("nk>done") { out += $0 }
+        XCTAssertEqual(out, "done")
     }
 
     func testDisabledThinkingFastPathEmitsOrdinaryTextImmediately() {
