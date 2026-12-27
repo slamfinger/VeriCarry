@@ -1,7 +1,7 @@
 # VeriCarry 代码骨架入口（CODE_MAP）
 
-**快照**：`main` @ `ab1cb253`，2026-12-21 现树。
-**范围**：产品源码 330 个 Swift 文件 / 111,741 行（排除测试、`tools/` 与 `Package.swift`）。
+**快照**：`main` @ `d585b01b`，2026-12-27 现树。
+**范围**：产品源码 336 个 Swift 文件 / 111,947 行（`git ls-files '*.swift'` 排除 `VeriCarryTests/`、`*/Tests/`、`tools/`、`build/` 与 `Package.swift`）。下方模块表与 [逐文件字典](FILES.md) 仍是 2026-12-21 `ab1cb253` 的逐模块读数（那一版 330 / 111,741 的筛选式当时未记录），未按新筛选式重算。
 **用法**：先读本页建立模块与入口地图，再按任务进入 [逐文件字典](FILES.md)。
 **边界**：本页是导航，不替代源码与测试；行为以当前源码为准。
 **移植**：Windows / Linux 的目标与缺口见 [PORTABILITY.md](PORTABILITY.md)。

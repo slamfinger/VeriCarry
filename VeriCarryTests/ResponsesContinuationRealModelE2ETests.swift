@@ -82,29 +82,40 @@ final class ResponsesContinuationRealModelE2ETests: XCTestCase {
             "model": "local",
             "input": [[
                 "role": "user",
-                "content": "Reply with exactly the single word: OK"
+                "content": input
             ]],
-            "stream": false
+            "stream": false,
+            "temperature": 0
         ]
         if let anchor { json["previous_es_state_id"] = anchor }
-        _ = input
         return try JSONSerialization.data(withJSONObject: json)
     }
 
     /// Positive: a genuinely SETTLED, identity-matched anchor enters admission,
-    /// the recovered IS value feeds the continuation, and the REAL model produces
-    /// output (HTTP 200 with a non-empty assistant message).
+    /// the recovered IS value feeds the continuation, and the REAL model reports
+    /// that value back — the request asks for the appended continuation line, so
+    /// a 200 whose text lacks the marker fails. Before this the prompt was a
+    /// fixed "reply OK" and `input` was dropped, which proves the route runs but
+    /// not that the recovered value reached the model.
     func testRealHTTPContinuationWithValidAnchorGenerates() async throws {
         guard FileManager.default.fileExists(atPath: modelPath) else {
             throw XCTSkip("local Qwen3-Coder not present: \(modelPath)")
         }
+        let marker = "GATE-CONTINUATION-PROBE-7143"
         let anchor = try await MainActor.run {
-            try stageSettledAnchor(value: "GATE-CONTINUATION-PROBE-7143")
+            try stageSettledAnchor(value: marker)
         }
         let runtime = try await startRealRuntime()
         defer { Task { await runtime.stop() } }
 
-        let body = try responsesBody(input: "continue", anchor: anchor)
+        // The recovered value rides as the last user message of the generation
+        // input (HTTPServerResponsesCont appends it after the canonical
+        // messages), so the instruction names that message and nothing else.
+        let body = try responsesBody(
+            input: "One more user message follows this one and it is the only "
+                + "thing you must report. Reply with exactly the text of that "
+                + "message and nothing else.",
+            anchor: anchor)
         let (data, response) = try await LOCALBAuthorizedE2E.send(
             host: host, port: port, method: "POST",
             path: "/v1/responses", contentType: "application/json", body: body)
@@ -122,6 +133,10 @@ final class ResponsesContinuationRealModelE2ETests: XCTestCase {
             contentBlob["content"] as? [[String: Any]], text)
         let firstText = content.first?["text"] as? String
         XCTAssertNotNil(firstText, "no text content in output: \(text)")
+        XCTAssertTrue(
+            (firstText ?? "").contains(marker),
+            "the reply does not carry the recovered continuation value "
+                + "\(marker); got: \(firstText ?? "<nil>")")
     }
 
     /// Fail-closed over the SAME real route: an anchor that names no settled,

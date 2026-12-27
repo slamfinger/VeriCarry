@@ -1,6 +1,6 @@
-# 验收证据索引（2026-12-21）
+# 验收证据索引（2026-12-27）
 
-**基线**：`main @ d308a545`；当前发布 `v2.2.8-50`；最近一次全绿 `Open Source CI` 为 run `50656590420`（12 项实跑成功，release 附件回填按设计 skipped）。
+**基线**：`main @ d585b01b`；当前发布 `v2.2.8-68`；最近一次全绿 `Open Source CI` 为 release 事件 run `52053849962`（head `d585b01b`，13 job：12 实跑 success + `Attach portable packages to the release`）与 push run `52053459111`（head `d585b01b`，12 success + 1 skipped）。
 
 **性质**：当前状态的证据导航，不是研究记录，也不替代源码与测试。每条只写已经存在、可复核的读数，并标明层级与边界；已取得的安装版、客户端与跨平台读数直接列入对应节，不把单一层读数外推到未测层。
 
@@ -17,7 +17,13 @@
 | 本机大模型操作 | 本机 MLX 模型经受管入口作答 | 本机 `~/.vericarry/logs/native_mlx_trace.log*`；`RealModel*` 测试类 |
 | 跨平台发行 | Windows / Linux 包与安装实跑 | [Portable shell ADR](decisions/ADR_PORTABLE_SHELL_20261215.md)「取证」；[RELEASE.md](../RELEASE.md) |
 
-### 当前基线（2026-12-23）
+### 当前基线（2026-12-27）
+
+- **当前发布**：`v2.2.8-68`（tag `v2.2.8-68`，Latest），DMG `VeriCarry-v2.2.8-68-a5fca400.dmg`（23,691,285 bytes，SHA-256 `99798d7b…d4b1`，可执行文件 `a5fca400…64b05`，adhoc）与同一 Release 下的 Windows / Linux 便携包（release 事件 run `52053849962` 的 `Attach portable packages to the release`，7 资产）。
+- **本机安装版 build 68（已发布，`v2.2.8-68`，`main` @ `d585b01b`）**：装 `VeriCarry-v2.2.8-68-a5fca400.dmg` 入 `/Applications/VeriCarry.app`（`[READY] 11:45:45.262`，PID 8213）；`/v1/vericarry/is/status` 200（schema 69、`schema_match=true`、`preflight.ok=true`、`corrupt_objects=0`、`dangling_references=0`）；`/v1/models` 200（26 个模型名）。记录见 [PACK 68](releases/PACK_v2.2.8-build68_20261227.md)。
+- **第十七/十八轮修复（build 68 含）**：`db98820a`（非文本内容部件穿过 IR / 前缀挂接 / digest 替换 / 云端写回）、`5ebfb018`（非流式 `/v1/chat/completions` 带 `usage`；`NonStreamingKeepalive` 单一 `Locked<Int>` 占头互斥）、`b4808f50`（CI 隔离车道挂入 `testChatNonStreamingCarriesUsage`）。证据：run `52020848810`（head `b4808f50`，12 success + 1 skipped）隔离车道 `Executed 7 tests, with 0 failures`，含 `testChatNonStreamingCarriesUsage passed (1.033 s)`。
+- **第十九轮（未打包）**：云端审核 6 条逐条核对后的文档/测试修正（`DigestPrefixCompaction` 锚点承诺注释、`ResponsesContinuationRealModelE2ETests` 因果断言、本文件与 code-map 快照刷新），未进 build 68 包。
+### 当前基线（2026-12-23，历史）
 
 - **CI（v2.2.8-56）**：push run [`51537336697`](https://github.com/slamfinger/VeriCarry/actions/runs/51537336697)（head `fbaf9f0c`，attempt 2）`completed/success`：13 个 job 里 12 个实跑 success（`Attach portable packages to the release` 在 push 车道 skipped）；attempt 1 只有 `Transcript collection package (macos-26)` 因 hosted runner 未获配被 `cancelled`，`gh run rerun --failed` 后转绿。release 事件 run [`51537510112`](https://github.com/slamfinger/VeriCarry/actions/runs/51537510112)（tag `v2.2.8-56`）：`Attach portable packages to the release` 在 attempt 1 成功（7 个资产挂到 Release），其余 12 个 job 均 success；run 状态在此后的 attempt 仍为 failure，全部只来自 macOS hosted runner 未获配的 `cancelled`——attempt 1：`LOCALB core package tests`、`macOS P0/P1 HTTP and MCP tests`、`macOS answer-reuse regressions (isolated)`；attempt 2、3 各剩 `macOS answer-reuse regressions (isolated)` 与 `LOCALB core package tests` 两项，继续 `gh run rerun --failed`（attempt 4 排队中）。
 - **CI（v2.2.8-55，全绿）**：release 事件 run [`51115055825`](https://github.com/slamfinger/VeriCarry/actions/runs/51115055825)（tag `v2.2.8-55` @ `958d889b`，attempt 3）与 push run [`51114904518`](https://github.com/slamfinger/VeriCarry/actions/runs/51114904518)（`958d889b`，attempt 3）、[`51126833639`](https://github.com/slamfinger/VeriCarry/actions/runs/51126833639)（`996c50d0`，attempt 2）均 `completed/success`：所有实跑 job success（含 `Attach portable packages to the release`、`VeriCarryRuntime contract tests (isolated source target)`、`macOS P0/P1 HTTP and MCP tests`、`macOS targeted tests`、`LOCALB core package tests`、`Transcript collection package (macos-26)`）。首轮 failure 全是 macOS hosted runner 未获配（`The job was not acquired by Runner of type hosted even after multiple attempts`）导致的 `cancelled`，`gh run rerun --failed` 重跑后转绿，无代码改动。

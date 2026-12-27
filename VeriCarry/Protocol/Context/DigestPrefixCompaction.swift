@@ -64,11 +64,17 @@ enum DigestPrefixCompaction {
     /// Key-anchored: prefix-only truncation keeps the first ~budget chars and drops
     /// later digests, so late-turn precise keys vanish from the rendered prefix.
     /// The digest chain carries those keys verbatim. When truncation would drop
-    /// digests, first preserve the verbatim fact tokens (codes / grades /
-    /// numbers+unit) from ALL digests as a key anchor, then fill the remaining
-    /// budget with the narrative prefix. Precise facts ride the anchor (never
-    /// truncated); only narrative prose is lossy. A model-synthesized judgment
-    /// brief remains the quality upgrade arm.
+    /// digests, the verbatim fact tokens (codes / grades / numbers+unit) of ALL
+    /// digests are tried first as a key anchor, then the remaining budget is
+    /// filled with the narrative prefix. The anchor is sealed at whole-token
+    /// seams and its budget is finite (a grouped brief gives it half the total),
+    /// so with more facts than fit the tail tokens are OMITTED whole, never cut
+    /// mid-token. The label means "every token shown is verbatim", not "every
+    /// fact was kept": how many of a turn's facts survived into its digest is
+    /// measured by `TurnMemoryAccount` (anchorKept < anchorTotal), and what the
+    /// digest dropped is still recoverable from IS. Only narrative prose is
+    /// lossy in the brief. A model-synthesized judgment brief remains the
+    /// quality upgrade arm.
     static func brief(
         _ digests: [(turnIndex: Int, digest: String)], budgetChars: Int
     ) -> String {
@@ -162,7 +168,10 @@ enum DigestPrefixCompaction {
     /// The anchor line, sealed to `budget` Characters at whole-token seams.
     /// Cutting inside a token printed a different fact (`155℃` → `15`) under a
     /// label that calls the tokens verbatim; a token that does not fit whole is
-    /// left out whole.
+    /// left out whole — and so is every token after it, because the anchor is a
+    /// prefix rather than a best-fit selection. A tight budget therefore drops
+    /// facts; the per-turn count of what a digest kept vs. offered is
+    /// `TurnMemoryAccount.Counts.anchorKept/anchorTotal`, not this line.
     private static func anchorLine(_ anchor: String, budget: Int) -> String {
         guard !anchor.isEmpty, budget > 0 else { return "" }
         let label = "事实锚点（逐字保留）："
@@ -203,9 +212,9 @@ enum DigestPrefixCompaction {
             .joined(separator: "\n")
         guard joined.count > budgetChars, budgetChars > 0 else { return joined }
         let anchor = factAnchor(digests.map { $0.digest })
-        // Facts ride the anchor first (never dropped for narrative), but the
-        // anchor itself stays within budget so the prefix bound holds even in
-        // the degenerate many-facts case.
+        // Facts ride the anchor before any narrative, but the anchor itself
+        // stays within budget so the prefix bound holds even in the degenerate
+        // many-facts case — the tokens that no longer fit are omitted whole.
         let boundedAnchor = anchorLine(anchor, budget: budgetChars)
         let narrativeBudget = max(0, budgetChars - boundedAnchor.count)
         let narrative = narrativeBudget == 0
@@ -223,8 +232,10 @@ enum DigestPrefixCompaction {
         // chain, so the mechanism was off exactly when it mattered. Blocks fill
         // from the newest end: the compacted range is the far past, and the end of
         // it is what the next step is most likely to reopen. A block that does not
-        // fit is squeezed, not dropped, and a dropped quote costs no fact: the
-        // anchor line below still carries exact tokens from every digest.
+        // fit is squeezed, not dropped; a squeezed quote can lose the fact tokens
+        // inside it, which the anchor line below re-carries verbatim while its
+        // own budget allows (beyond that the token is omitted, as in every
+        // anchor).
         var carried: [String] = []
         var carriedOriginals = Set<String>()
         var used = 0
