@@ -776,3 +776,57 @@ owner 裁定（2026-12-27）：只有本机一个数据库（已在 schema 69）
 
 - 真模型续接 E2E 未跑（隔离跑被运行中的 App 拒绝，CI 不跑模型门控类）。
 - ad-hoc 签名、未公证。
+
+## 二十八、本构建（75）相对（69）
+
+云端 API 多协议/别名 + Claude Code（`/v1/messages`）适配 + Claude Code 压缩链路，另含
+构建 70–74 之间另一窗的流式与字段撤除改动。
+
+### 云端 API：按协议+模型路由，支持别名（`eb5879f7`、`19d6f9ed`）
+
+- 云端路由表改按 `(wire, modelID)` 存：同一个模型 id 可以同时在 `responses` 与 `anthropic`
+  上各挂一条 profile（如百炼 `…/v1` 与 `…/apps/anthropic`），互不覆盖；`passthroughRoute(modelID:wire:)`
+  按端点自己的 wire 查，新增 `wires(forModelID:)`。
+- `CloudAPIProfile.alias`（可选）：客户端能填的模型名（如 Claude Code 的 Model ID
+  `claude-sonnet-5`），路由 id 用别名，上游 body 的 `model` 仍是 profile 的模型名。
+- 删掉 4 处硬编码的「wire 不匹配」400，改为按路由表列出实际存在的 wire 与端点路径；
+  设置页不再新增输入框（Model ID / Display name 填在 Claude Code 侧）。
+
+### `/v1/messages` 适配 Claude Code（`e3a39ab2`、`d79e3d1a`、`6f17013b`、`ffc6987e`、`96000ad9`、`795ade5d`）
+
+- 入站：`messages` 里的 `role:"system"`（Claude Code 实际会发）纳入 IR；IS 注入、digest 前缀
+  替换、工具腿折叠、出站回写都走通；`responses` 与 `anthropic` 两条 wire 都接上答案复用；
+  settle 轨迹写出自己读的是哪条 wire。
+- 压缩重建：Claude Code 压缩是**整段替换数组**（一条摘要成为首条 user），现在在 Messages
+  线上也重建（`[REBUILD]`），压缩后的下一轮复访同一块（replay）。
+- 压缩请求由 IS 直接回答：`/compact`（及 auto-compact）的调用不再花模型调用，返回与 fork
+  重建一致的块（`[COMPACT_ANSWER] … model_calls=0`），且不计轮次、不写 digest
+  （`[SETTLE_SKIP] reason=compaction_call`）。
+- 摘要前可能带 `<artifact-content-authored-by-others/>` 署名声明：先剥掉声明再认开场白。
+- 认 Claude Code 2.1.358 的 `/compact` 实际 prompt：它以 `CRITICAL: Respond with TEXT ONLY. Do NOT
+  call any tools.` 开头，`Your task is to create a detailed summary…` 在第 8 行（实测抓包发现）。
+
+### 构建 70–74 之间另一窗的改动（同包内）
+
+- 撤除 `/v1/responses` 上 VeriCarry 自造的 7 个续接/消费扩展字段与三条头前拒绝终端（`f41d0c00`），
+  重导发布清单（`26d4cc96`）、修 Release audit 锚点（`84fbcb54`）。
+- 流式/协议修正（`7337e42f`、`36cff370`、`ac7daed3`、`f288beb0`、`31d41744`、`00d3a778`、
+  `1d120d42`、`d54d3b1c`）：Anthropic `stop_reason` 映射、心跳在终端帧前停、chat 流模型名、
+  缓冲文本到达即发、digest 把 `input_text`/`output_text` 当文本、managed 保留 content 部件。
+
+### 测试与验证
+
+- 单测（隔离车道，build 75 树）：`AgentShapeProfileTests`、`AnthropicMessagesTests`、
+  `ChatAnswerReuseHTTPTests`、`DigestPrefixSubstitutionTests`、`ForkRebuildReplacementTests`、
+  `ResponsesAnswerReuseHTTPTests`、`CloudAPIWireTests`、`CloudOutboundTests`、`HTTPChatParamsTests`、
+  `TurnDigestRenderingTests` → 182 tests / 0 failures。
+- CI：PR #579 run `52192366966`（head `f4fb5422`）completed success（第 3 次尝试；前两次
+  macOS/xcode-27 车位未获配被 cancelled）。
+- 真机读数（DMG 身份、装机、`/v1/models` 路由、Claude Code `/compact` → `[COMPACT_ANSWER]`、
+  `[REBUILD]`）见 [`PACK_v2.2.8-build75_20261228.md`](PACK_v2.2.8-build75_20261228.md)。
+
+### 未证明的边界（本构建）
+
+- 合并后 main 的 push run 未等完成；Windows/Linux 便携资产由 `release: published` 车道上产。
+- 真模型实证只走云端 `anthropic` 线；本地大模型路径本轮未发真模型请求。
+- ad-hoc 签名、未公证。

@@ -16,16 +16,16 @@
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (69)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-69)（Latest） |
-| tag | `v2.2.8-69` |
-| 文件 | `VeriCarry-v2.2.8-69-9f57f02d.dmg` |
-| 大小 | 23,691,299 bytes |
-| DMG SHA-256 | `96b6a8bba4889e11697dac8b6c93392547b7dd8276685efd6bcf43f6378e1283` |
-| 可执行文件 SHA-256 | `9f57f02df0221ea8db1fabfa1619604e0754956591cbc514200725600e7d8ca7` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 69` |
+| Release | [VeriCarry v2.2.8 (75)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-75)（Latest） |
+| tag | `v2.2.8-75` |
+| 文件 | `VeriCarry-v2.2.8-75-4bae94ec.dmg` |
+| 大小 | 23,643,011 bytes |
+| DMG SHA-256 | `8edb580c5b6a0dcde9badb86b87146dae6728df295ca8c6c0108581e44637e24` |
+| 可执行文件 SHA-256 | `4bae94ecc2ba07ed94db4ff1bf79f685d27def2ad14a2344877c4f6efd2155de` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 75` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-69-win-x64.zip`、`VeriCarry-v2.2.8-69-linux-x64.tar.gz`、`vericarry_2.2.8-69_x64-setup.exe`、`vericarry_2.2.8-69_amd64.deb`、`vericarry-2.2.8-69.x86_64.rpm` 与 `VeriCarry-v2.2.8-69-SHA256SUMS.txt`（Open Source CI 跨平台车道的构建；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-69.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-75-win-x64.zip`、`VeriCarry-v2.2.8-75-linux-x64.tar.gz`、`vericarry_2.2.8-75_x64-setup.exe`、`vericarry_2.2.8-75_amd64.deb`、`vericarry-2.2.8-75.x86_64.rpm` 与 `VeriCarry-v2.2.8-75-SHA256SUMS.txt`（Open Source CI 跨平台车道在发布后上产；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-75.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,13 +37,21 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 69 是构建 68 之后的文档与测试修正版（第十九轮，云端审核 6 条逐条核对），**无运行时
-行为变化**：`DigestPrefixCompaction` 的锚点注释改成实情（锚点 token 逐字、装不下的整 token
-省略、遗漏由 `TurnMemoryAccount` 计量）；真模型续接 E2E 用回 `input` 并加因果断言（回复须
-含 `GATE-CONTINUATION-PROBE-7143`）；验收索引与代码地图快照刷新。构建 68 的两轮修复
-（多模态内容部件保留、非流式 `usage`、keepalive 占头互斥、CI 隔离车道挂入）与构建 67 的
-一次性建库 v69、构建 66 的修复仍在包内。规则版本仍为 v4。细节与**未证明的边界**见
-[发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md) 第二十七节。
+构建 75 是构建 69 之后的第一个发布构建，包含三条线：
+
+- **云端 API 多协议 + 别名**：路由表按 `(wire, model)` 存，同一个模型 id 可同时挂
+  `responses` 与 `anthropic`；新增可选 `alias` 字段，客户端填的模型名（如 Claude Code 的
+  Model ID）路由到 profile 的上游模型名；硬编码 wire 不匹配 400 改成按路由表列出实际 wire。
+- **Claude Code（`/v1/messages`）适配**：`role:"system"` 入站、IS 注入、digest 前缀替换、
+  工具腿折叠、出站回写；两条 wire 的答案复用；压缩后数组重建（`[REBUILD]`）；压缩请求由
+  IS 直接回答（`[COMPACT_ANSWER] … model_calls=0`）且不写轮次；摘要前署名声明、2.1.358 的
+  `/compact` 文本前导都能认。
+- **构建 70 段的另一窗改动**：撤除 `/v1/responses` 自造的续接/消费扩展字段与三条头前拒绝
+  终端；若干流式/协议修正（Anthropic `stop_reason` 映射、心跳在终端帧前停、chat 流模型名、
+  digest 把 `input_text`/`output_text` 当文本、managed 保留 content 部件）。
+
+规则版本仍为 v4。细节与**未证明的边界**见 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md)
+第二十八节与 [`PACK_v2.2.8-build75_20261228.md`](docs/releases/PACK_v2.2.8-build75_20261228.md)。
 ## 本版未包含
 
 - Developer ID 签名与公证：本机没有相应凭据，发布件是 ad-hoc 签名，离线可分发的
