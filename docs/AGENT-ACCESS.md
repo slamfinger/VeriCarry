@@ -341,6 +341,11 @@ Responses 与 `/v1/completions` 目前不暴露该字段：Responses 的 reasoni
 > 属会话更正与项目简报面，其合同由另一条线负责，本表不代为补全，只在此登记漂移。
 > 工具个数是死数，不进标题也不写进注记。
 
+> **2026-12-28 注记**：`vericarry_es_begin` / `vericarry_es_fail` / `vericarry_es_discard` /
+> `vericarry_es_list` 的实现（`HTTPServerExecutionStateTools.swift`）已删除——`/v1/vericarry/*`
+> 从未映射这四个工具名，`/mcp` 自 2026-12-12 起已关闭；`vericarry_es_settle` 不传 `state_id`
+> 时自行铸造 state（`settle-<digest>`）。表中相关行保留为历史记录。
+
 外脑配置：`VERICARRY_GATEWAY_URL` + `VERICARRY_GATEWAY_TOKEN`，或 `~/.vericarry/external-brain.json`
 （`{"base_url": "...", "token": "..."}`）。未配置时该工具不出现在工具表里。
 

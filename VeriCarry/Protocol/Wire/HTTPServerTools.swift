@@ -176,12 +176,6 @@ extension HTTPServer {
                 name: name, arguments: arguments,
                 databaseURL: databaseURL, clientIdentityID: clientIdentityID)
 
-        case "vericarry_es_list", "vericarry_es_begin", "vericarry_es_fail",
-            "vericarry_es_discard":
-            return try Self.runExecutionStateTool(
-                name: name, arguments: arguments,
-                databaseURL: databaseURL, clientIdentityID: clientIdentityID)
-
         case "vericarry_project_brief", "vericarry_topic", "vericarry_project_note":
             return try Self.runProjectNoteTool(
                 name: name, arguments: arguments,

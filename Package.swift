@@ -246,7 +246,6 @@ let package = Package(
                 "Protocol/Wire/HTTPServerChatTools.swift",
                 "Protocol/Wire/HTTPServerCompletions.swift",
                 "Protocol/Wire/HTTPServerDigestRendering.swift",
-                "Protocol/Wire/HTTPServerExecutionStateTools.swift",
                 "Protocol/Wire/HTTPServerInfoReadTools.swift",
                 "Protocol/Wire/HTTPServerInfoSettle.swift",
                 "Protocol/Wire/HTTPServerInfoSettleTools.swift",

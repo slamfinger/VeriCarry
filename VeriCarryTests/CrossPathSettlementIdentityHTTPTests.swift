@@ -236,15 +236,21 @@ final class CrossPathSettlementIdentityHTTPTests: XCTestCase {
             settlementID: XCTUnwrap(result["retrieval_settlement_id"] as? String))
     }
 
+    /// Begins the execution state the MCP settle below will claim, writing the
+    /// same row the retired `vericarry_es_begin` tool wrote: owner namespace,
+    /// provenance identities, position 0, active lifecycle.
     private func beginMCPState() throws -> String {
-        let begun = try HTTPServer.runInfoTool(
-            name: "vericarry_es_begin",
-            arguments: [
-                "model": "cross-path-cloud-model",
-                "tokenizer": "cross-path-cloud-tokenizer",
-            ],
-            databaseURL: ManagedPaths.databaseURL)
-        return try XCTUnwrap(begun["state_id"] as? String)
+        let db = try HTTPServer.openESISDatabase(ManagedPaths.databaseURL)
+        let stateID = UUID().uuidString
+        try db.recordExecutionState(
+            id: stateID, parentID: nil,
+            modelIdentity: "cross-path-cloud-model",
+            tokenizerIdentity: "cross-path-cloud-tokenizer",
+            graphManaged: false, position: 0,
+            continuationID: "mcp-" + UUID().uuidString,
+            anchor: "", lifecycle: "active", createdAt: Date(),
+            continuityID: nil, clientIdentityID: ESISDatabase.ownerNamespace)
+        return stateID
     }
 
     private func query(_ sql: String) throws -> String {

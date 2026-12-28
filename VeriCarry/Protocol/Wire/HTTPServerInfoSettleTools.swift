@@ -288,7 +288,7 @@ extension HTTPServer {
             }
             guard let position = try db.executionStatePosition(stateID) else {
                 throw InformationToolError.invalidArguments(
-                    "execution \(stateID) was never begun; call vericarry_es_begin first")
+                    "execution \(stateID) was never begun; omit state_id so es/settle mints one")
             }
             // A settlement is bound to the result contract and its declared
             // sources, not to the engine that produced it. A differing or absent
