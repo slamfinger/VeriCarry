@@ -109,6 +109,8 @@ final class ProjectNoteScopeTests: XCTestCase {
         }
         let current = try db.currentProjectNotes(kindPrefix: "brief")
         XCTAssertEqual(current.map(\.noteID), [note.noteID])
+        // The single-kind read follows the same rule.
+        XCTAssertEqual(try db.currentProjectNote(kind: "brief@owner")?.noteID, note.noteID)
     }
 
     /// A prefix is a boundary, not a substring: `brief` selects `brief` and
@@ -123,19 +125,29 @@ final class ProjectNoteScopeTests: XCTestCase {
         XCTAssertFalse(current.contains { $0.noteID == briefcase.noteID })
     }
 
-    /// The list orders by kind and then by the stored time, so the oldest
-    /// first is deterministic when two kinds share the same stamp.
+    /// The list orders by kind and then by the stored time. Two scopes of the
+    /// same prefix are two current rows (their kind orders them), while a
+    /// same-kind re-record supersedes the previous head instead of adding one.
     func testCurrentProjectNotesOrdersByKindThenTime() throws {
         let base = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        let first = try db.recordProjectNote(
-            kind: "brief@owner", claim: "one", at: base).note
-        let second = try db.recordProjectNote(
-            kind: "brief@owner", claim: "two", at: base.addingTimeInterval(60)).note
+        let owner = try db.recordProjectNote(
+            kind: "brief@owner", claim: "owner brief", at: base).note
+        let client = try db.recordProjectNote(
+            kind: "brief@\(clientA)", claim: "client A brief", at: base).note
         let digest = try db.recordProjectNote(
             kind: "digest@owner", claim: "d", at: base).note
-        // One kind at a time: "brief" matches the two brief rows, oldest first.
+        // "brief" matches brief@owner and brief@<clientA>, ordered by kind
+        // ("@a…" < "@owner"); digest@owner is another prefix.
         let briefs = try db.currentProjectNotes(kindPrefix: "brief")
-        XCTAssertEqual(briefs.map(\.noteID), [first.noteID, second.noteID])
+        XCTAssertEqual(briefs.map(\.noteID), [client.noteID, owner.noteID])
         XCTAssertFalse(briefs.contains { $0.noteID == digest.noteID })
+        // A same-kind re-record supersedes the old head; the list keeps the
+        // newest brief@owner row beside the other scope's current row.
+        let newer = try db.recordProjectNote(
+            kind: "brief@owner", claim: "owner brief v2",
+            at: base.addingTimeInterval(60)).note
+        XCTAssertEqual(
+            try db.currentProjectNotes(kindPrefix: "brief").map(\.noteID),
+            [client.noteID, newer.noteID])
     }
 }

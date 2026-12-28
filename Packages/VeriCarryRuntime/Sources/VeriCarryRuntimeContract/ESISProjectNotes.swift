@@ -188,12 +188,13 @@ extension ESISDatabase {
         // pure observation either way; only the composition differs.
         guard try projectNotesHaveAppendColumn() else {
             let legacy = try prepare("""
-            SELECT note_id, kind, claim, supersedes, object_id, recorded_at
-              FROM project_notes
-             WHERE kind = ?
-               AND note_id NOT IN (
-                   SELECT supersedes FROM project_notes WHERE supersedes IS NOT NULL)
-             ORDER BY rowid DESC LIMIT 1;
+            SELECT p.note_id, p.kind, p.claim, p.supersedes, p.object_id, p.recorded_at
+              FROM project_notes p
+             WHERE p.kind = ?
+               AND NOT EXISTS (
+                   SELECT 1 FROM project_notes q
+                    WHERE q.supersedes = p.note_id AND q.kind = p.kind)
+             ORDER BY p.rowid DESC LIMIT 1;
             """)
             defer { sqlite3_finalize(legacy) }
             try bind(legacy, 1, kind)
@@ -201,12 +202,13 @@ extension ESISDatabase {
             return projectNote(from: legacy)
         }
         let stmt = try prepare("""
-        SELECT note_id, kind, claim, supersedes, object_id, recorded_at, append
-          FROM project_notes
-         WHERE kind = ?
-           AND note_id NOT IN (
-               SELECT supersedes FROM project_notes WHERE supersedes IS NOT NULL)
-         ORDER BY rowid DESC LIMIT 1;
+        SELECT p.note_id, p.kind, p.claim, p.supersedes, p.object_id, p.recorded_at, p.append
+          FROM project_notes p
+         WHERE p.kind = ?
+           AND NOT EXISTS (
+               SELECT 1 FROM project_notes q
+                WHERE q.supersedes = p.note_id AND q.kind = p.kind)
+         ORDER BY p.rowid DESC LIMIT 1;
         """)
         defer { sqlite3_finalize(stmt) }
         try bind(stmt, 1, kind)
@@ -408,7 +410,7 @@ extension ESISDatabase {
          WHERE (p.kind = ? OR p.kind LIKE ? || '@%')
            AND NOT EXISTS (
                SELECT 1 FROM project_notes q
-                WHERE q.supersedes = p.note_id)
+                WHERE q.supersedes = p.note_id AND q.kind = p.kind)
          ORDER BY p.kind, p.recorded_at;
         """)
         defer { sqlite3_finalize(stmt) }

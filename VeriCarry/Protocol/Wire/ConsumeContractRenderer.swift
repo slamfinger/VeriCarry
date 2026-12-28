@@ -1,4 +1,7 @@
 import Foundation
+#if VERICARRY_CORE_PACKAGE
+import VeriCarryInferenceHost
+#endif
 
 enum ConsumptionContractWire {
     case chat
