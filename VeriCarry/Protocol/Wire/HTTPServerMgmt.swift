@@ -147,17 +147,6 @@ extension HTTPServer {
                Self.localbPlaintextLoopbackPermissions.contains(permission) {
                 break
             }
-            // A registered Client Bearer resolved over TLS is that Client's
-            // own authority for the IS contract routes; the handlers scope
-            // every read and write to its client_id namespace and the
-            // owner-only routes were already refused above.
-            if Self.clientBearerSatisfies(
-                permission: permission,
-                isTLS: context.transportSecurity.isTLS,
-                clientIdentityID: context.clientIdentityID
-            ) {
-                break
-            }
             request = try verifyLOCALBProtectedRequest(
                 request,
                 tablePermission: permission,

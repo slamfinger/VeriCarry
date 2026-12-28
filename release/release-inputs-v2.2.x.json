@@ -2577,10 +2577,6 @@
       "output": "docs/decisions/ADR_IS_RENDERING_SNAPSHOT_PERSISTENCE_20261122.md"
     },
     {
-      "path": "docs/decisions/ADR_LAN_CLIENT_BEARER_IS_20261228.md",
-      "output": "docs/decisions/ADR_LAN_CLIENT_BEARER_IS_20261228.md"
-    },
-    {
       "path": "docs/decisions/ADR_LOCAL_OFFLINE_PREFILL_AND_CANCEL_20261030.md",
       "output": "docs/decisions/ADR_LOCAL_OFFLINE_PREFILL_AND_CANCEL_20261030.md"
     },
