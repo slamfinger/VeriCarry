@@ -240,6 +240,11 @@ user 之后）含 `role: tool` 项，或父响应 output 含 `function_call` 项
   响应带 `unprotected-by-LOCALB` 语义。任何非回环暴露都必须走 TLS。
 - **TLS 监听**：保留完整 B3 证明链。签名请求**不接受**用 header 选身份（`x-vericarry-agent`、
   `x-session-id`、`x-codex-turn-metadata` 等一律拒绝）；身份只能来自签名 JSON 字段。
+- **TLS 上的注册 Client Bearer**：`Authorization: Bearer <token>` 解析出的注册 `client_id`
+  就是 IS 消费路由的授权（`informationRead` / `srsWrite` / `inference`），无需 LOCALB 证明；
+  读写仍按该 `client_id` 命名空间隔离，owner-only 路由照旧拒绝
+  （`SIMGIO_ROUTE_REQUIRES_OWNER_IDENTITY`）。`.branchControl` 不在此列，仍走完整证明链；
+  TLS 上没有凭证的回环 peer 仍视为 owner 并须证明。
 - **信任前提**：当前按「单机、单人、局域网、生产环境可信」运行；多人多权限所需的是
   VeriCarry 侧的认证与写闸，不属于 IS 语义。裁定见
   `docs/decisions/TRUST_BOUNDARY_SINGLE_USER_VS_MULTI_USER_20261112.md`。
@@ -296,7 +301,9 @@ Responses 与 `/v1/completions` 目前不暴露该字段：Responses 的 reasoni
   与 reuse declaration 按 settlement 所属 Client 单独校验。
 - LOCALB 签名请求授权仍按路由权限独立执行：它验证请求与权限，不创建或选择
   `client_id`，LOCALB `clientKeyID` 也不等同于 ES/IS Client 身份。LAN 客户端仍须
-  满足对应路由的 LOCALB 权限要求，并验证服务端 TLS 证书。
+  验证服务端 TLS 证书；持注册 Client Bearer 时即满足 IS 消费路由
+  （`informationRead` / `srsWrite` / `inference`）的权限要求，无需 LOCALB 证明，
+  `.branchControl` 仍须 LOCALB 证明。
 - **独立信息空间宿主**：App 启动流程可自动拉起一个**不加载模型**的监听器
   （`modelId = vericarry-information-space`，占用同一个 API 端口）；模型服务启动时接管该端口，
   停止模型后自动回落到宿主。宿主持有 HTTP listener、`POST /mcp` 与 IS 读路由，不需要先加载
