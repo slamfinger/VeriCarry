@@ -314,13 +314,13 @@ final class LOCALBTransportWiringTests: XCTestCase {
         }
     }
 
-    func testConcreteInterfaceAddressUsesSinglePortTLSConfiguration() {
+    func testConcreteInterfaceAddressKeepsLoopbackPlaintextOnConfiguredPort() {
         let snapshot = InferenceNodeConfiguration(
             bindHost: "192.168.1.20", port: 8000
         ).snapshot()
         XCTAssertTrue(snapshot.isLANEnabled)
-        XCTAssertEqual(snapshot.listenerPort, 8000)
-        XCTAssertNil(snapshot.localCompatibilityPort)
+        XCTAssertEqual(snapshot.listenerPort, 8001)
+        XCTAssertEqual(snapshot.localCompatibilityPort, 8000)
         XCTAssertEqual(snapshot.internalHost, "127.0.0.1")
 
         XCTAssertTrue(InferenceNodeDefaults.isLANBindHost("2001:db8::20"))

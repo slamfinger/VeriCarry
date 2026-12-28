@@ -71,8 +71,17 @@ public enum InferenceNodeDefaults {
         return nativeLoopback || mappedIPv4Loopback
     }
 
-    /// Listener and configured ports are identical in every bind mode; the
-    /// guard stays fail-closed for out-of-range values instead of clamping.
+    /// LAN mode keeps the loopback plaintext API on the configured port (the
+    /// address local clients already use) and serves LAN TLS on the adjacent
+    /// port, so both surfaces exist at once. Localhost mode has one listener.
+    /// The guard stays fail-closed for out-of-range values instead of clamping.
+    nonisolated public static func lanListenerPort(forConfiguredPort port: Int) -> Int {
+        guard (1...65535).contains(port) else { return 0 }
+        return port == 65535 ? 65534 : port + 1
+    }
+
+    /// Localhost mode's listener port stays identical to the configured port;
+    /// a LAN node's TLS listener is `lanListenerPort(forConfiguredPort:)`.
     nonisolated public static func listenerPort(forConfiguredPort port: Int) -> Int {
         guard (1...65535).contains(port) else { return 0 }
         return port

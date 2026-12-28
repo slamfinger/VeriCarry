@@ -402,7 +402,10 @@ extension HTTPServer {
             // that sent no instructions at all — a system block at index 0 that
             // the adapter creates once and every later turn resends unchanged.
             let json = HTTPServer.carryingContract(
-                try decodeJSONObject(request.body), wire: .responses)
+                try decodeJSONObject(request.body), wire: .responses,
+                origin: ConsumptionContractAddress.origin(
+                    authority: request.authority,
+                    isTLS: context.transportSecurity.isTLS))
 
             if (json["stream"] as? Bool) == true {
                 await handleResponsesStreaming(
@@ -421,7 +424,10 @@ extension HTTPServer {
         case ("POST", "/v1/messages"):
 
             let json = HTTPServer.carryingContract(
-                try decodeJSONObject(request.body), wire: .anthropic)
+                try decodeJSONObject(request.body), wire: .anthropic,
+                origin: ConsumptionContractAddress.origin(
+                    authority: request.authority,
+                    isTLS: context.transportSecurity.isTLS))
 
             await handleAnthropicMessages(
                 json,

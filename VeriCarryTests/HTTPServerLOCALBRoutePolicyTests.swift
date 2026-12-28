@@ -165,7 +165,7 @@ final class HTTPServerLOCALBRoutePolicyTests: XCTestCase {
             .denied(reason: "LOCALB_ROUTE_UNKNOWN"))
     }
 
-    func testLANEndpointUsesOneTLSPortForLoopbackAndRemotePeers() {
+    func testLANModePutsTLSOnAdjacentPortAndLoopbackPlaintextOnConfiguredPort() {
         let node = InferenceNodeConfiguration(
             bindHost: "0.0.0.0",
             advertisedHost: "vericarry-host.local",
@@ -178,15 +178,15 @@ final class HTTPServerLOCALBRoutePolicyTests: XCTestCase {
             port: 8000
         )
         XCTAssertEqual(configuration.configuredPort, 8000)
-        XCTAssertEqual(configuration.port, 8000)
+        XCTAssertEqual(configuration.port, 8001)
         XCTAssertTrue(node.isLANEnabled)
         XCTAssertEqual(node.scheme, "https")
-        XCTAssertEqual(node.listenerPort, 8000)
-        XCTAssertNil(node.localCompatibilityPort)
-        XCTAssertEqual(node.baseURLString, "https://vericarry-host.local:8000")
-        XCTAssertEqual(node.apiBaseURLString, "https://vericarry-host.local:8000/v1")
-        XCTAssertEqual(node.internalBaseURLString, "https://127.0.0.1:8000")
-        XCTAssertEqual(node.healthURLString, "https://127.0.0.1:8000/health")
+        XCTAssertEqual(node.listenerPort, 8001)
+        XCTAssertEqual(node.localCompatibilityPort, 8000)
+        XCTAssertEqual(node.baseURLString, "https://vericarry-host.local:8001")
+        XCTAssertEqual(node.apiBaseURLString, "https://vericarry-host.local:8001/v1")
+        XCTAssertEqual(node.internalBaseURLString, "http://127.0.0.1:8000")
+        XCTAssertEqual(node.healthURLString, "http://127.0.0.1:8000/health")
     }
 
     func testLANAdvertisedHostUsesMachineMDNSNameNotBonjourServiceLabel() {
@@ -222,10 +222,11 @@ final class HTTPServerLOCALBRoutePolicyTests: XCTestCase {
         XCTAssertNotEqual(node.advertisedHost, "0.0.0.0")
     }
 
-    func testLANListenerUsesConfiguredPortWithoutAdjacentPortMapping() {
-        XCTAssertEqual(InferenceNodeDefaults.listenerPort(forConfiguredPort: 65535), 65535)
+    func testLANListenerUsesAdjacentPortAndLocalhostStaysOnConfiguredPort() {
+        XCTAssertEqual(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: 8000), 8001)
+        XCTAssertEqual(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: 65535), 65534)
+        XCTAssertEqual(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: 0), 0)
         XCTAssertEqual(InferenceNodeDefaults.listenerPort(forConfiguredPort: 8000), 8000)
-        XCTAssertEqual(InferenceNodeDefaults.listenerPort(forConfiguredPort: 0), 0)
     }
 
     func testBrowserOriginHeaderIsDetectedCaseInsensitively() {
