@@ -86,9 +86,26 @@ public struct LOCALBRegistryStore {
     private let lockURL: URL
 
     private static let eventDomain = Array("VERICARRY_PERSISTENT_SRS_LOCALB_REGISTRY_EVENT_V1".utf8)
+    /// The journal's hash domain was renamed once with the product
+    /// (SimiGo → VeriCarry, 2026-12-17). A journal written before that rename
+    /// hashes each event under the old string; replaying it with only the new
+    /// domain rejected the host's own LOCALB state as corrupt, which stopped a
+    /// LAN bind from starting at all. Replay accepts either domain per record;
+    /// new records are still written with the current one, and the
+    /// previous-hash link (not the domain string) is what binds the chain.
+    private static let legacyEventDomains: [[UInt8]] = [
+        Array("SIMIGO_PERSISTENT_SRS_LOCALB_REGISTRY_EVENT_V1".utf8)
+    ]
     private static let zeroHash = [UInt8](repeating: 0, count: 32)
     private static let maxJournalBytes = 64 * 1_048_576
     private static let maxEventBytes = 1_048_576
+
+    private static func eventHash(domain: [UInt8], body: [UInt8]) -> [UInt8] {
+        var hashInput = domain
+        hashInput.append(0x00)
+        hashInput.append(contentsOf: body)
+        return LOCALBBinary.sha256(hashInput)
+    }
 
     private struct Event {
         let sequence: UInt64
@@ -727,11 +744,19 @@ public struct LOCALBRegistryStore {
             let storedHash = Array(bytes[(cursor + bodyLength)..<(cursor + recordLength)])
             cursor += recordLength
 
-            var hashInput = Self.eventDomain
-            hashInput.append(0x00)
-            hashInput.append(contentsOf: body)
-            let computedHash = LOCALBBinary.sha256(hashInput)
-            guard LOCALBBinary.constantTimeEqual(storedHash, computedHash) else {
+            let currentHash = Self.eventHash(domain: Self.eventDomain, body: body)
+            let verifiedHash: [UInt8]?
+            if LOCALBBinary.constantTimeEqual(storedHash, currentHash) {
+                verifiedHash = currentHash
+            } else if Self.legacyEventDomains.contains(where: {
+                LOCALBBinary.constantTimeEqual(
+                    storedHash, Self.eventHash(domain: $0, body: body))
+            }) {
+                verifiedHash = storedHash
+            } else {
+                verifiedHash = nil
+            }
+            guard let computedHash = verifiedHash else {
                 throw LOCALBStatus.registryCorrupt
             }
             let event = try Self.decodeEventBody(body)

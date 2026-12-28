@@ -282,5 +282,40 @@ final class LOCALBProductionSignerTests: XCTestCase {
             kSecReturnData as String: true
         ] as CFDictionary, &defaultRef), errSecItemNotFound)
     }
+
+    /// A pre-rename profile keeps its signing key under the old SimiGo service
+    /// name, and an item rewritten through `security … -w` carries the hex
+    /// text of the same 32-byte seed. Both read back as the same key; the
+    /// registry's ACTIVE-entry match stays the identity check.
+    func testKeychainSignerStoreReadsLegacyServiceNameAndHexSeed() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("signer-legacy-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("signer.keychain-db").path
+        let legacy = LOCALBKeychainSignerStore(
+            service: "com.simigo.localb-production-signer",
+            account: "signing-key-v1", keychainPath: path)
+        let created = try legacy.loadOrCreate()
+
+        let renamed = LOCALBKeychainSignerStore(
+            service: "com.vericarry.localb-production-signer",
+            account: "signing-key-v1", keychainPath: path)
+        XCTAssertEqual(try renamed.loadExisting().rawRepresentation,
+                       created.rawRepresentation)
+
+        let hex = created.rawRepresentation
+            .map { String(format: "%02x", $0) }.joined()
+        let query = try renamed.scopedQuery([
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.simigo.localb-production-signer",
+            kSecAttrAccount as String: "signing-key-v1"
+        ])
+        XCTAssertEqual(
+            SecItemUpdate(query as CFDictionary,
+                          [kSecValueData as String: Data(hex.utf8)] as CFDictionary),
+            errSecSuccess)
+        XCTAssertEqual(try renamed.loadExisting().rawRepresentation,
+                       created.rawRepresentation)
+    }
     #endif
 }

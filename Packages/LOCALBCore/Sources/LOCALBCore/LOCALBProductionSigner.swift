@@ -844,13 +844,29 @@ public struct LOCALBKeychainSignerStore {
     /// the isolated root instead.
     public let keychainPath: String?
 
+    /// Service names the same signing key may have been written under before
+    /// the SimiGo → VeriCarry rename moved the default service string. A
+    /// pre-rename profile keeps its only item under the old name; ordinary
+    /// startup reads it there instead of failing closed or minting a new
+    /// identity. The loaded public key is still matched byte for byte against
+    /// the registry's single ACTIVE entry by `LOCALBHostBootstrap`, so a
+    /// fallback is an identity check, not a trust decision.
+    public static let defaultLegacyServices: [String] = [
+        "com.simigo.localb-production-signer"
+    ]
+    public let legacyServices: [String]
+
     public init(service: String = "com.vericarry.localb-production-signer",
                 account: String = "signing-key-v1",
                 keychainPath: String? = LOCALBKeychainScope.scopedDefault(
-                    fileName: "production-signer.keychain-db")) {
+                    fileName: "production-signer.keychain-db"),
+                legacyServices: [String]? = nil) {
         self.service = service
         self.account = account
         self.keychainPath = keychainPath
+        self.legacyServices = legacyServices
+            ?? (service == "com.vericarry.localb-production-signer"
+                ? Self.defaultLegacyServices : [])
     }
 
     private var scope: LOCALBKeychainScope {
@@ -894,24 +910,68 @@ public struct LOCALBKeychainSignerStore {
     }
 
     private func readExisting() throws -> Curve25519.Signing.PrivateKey? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(try scope.queryScope(query) as CFDictionary, &result)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = result as? Data else {
-            throw LOCALBStatus.keychainUnavailable
+        var sawCorrupt = false
+        var candidates = [service]
+        for legacy in legacyServices where legacy != service {
+            candidates.append(legacy)
         }
-        guard data.count == 32,
-              let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: data) else {
-            throw LOCALBStatus.keychainItemCorrupt
+        for candidate in candidates {
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: candidate,
+                kSecAttrAccount as String: account,
+                kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne
+            ]
+            var result: CFTypeRef?
+            let status = SecItemCopyMatching(
+                try scope.queryScope(query) as CFDictionary, &result)
+            if status == errSecItemNotFound { continue }
+            guard status == errSecSuccess, let data = result as? Data else {
+                throw LOCALBStatus.keychainUnavailable
+            }
+            if let key = Self.signingKey(fromStored: data) { return key }
+            sawCorrupt = true
         }
+        if sawCorrupt { throw LOCALBStatus.keychainItemCorrupt }
+        return nil
+    }
+
+    /// The item is the 32-byte seed. An item rewritten through
+    /// `security … -w` carries the hex text of those same 32 bytes; the text
+    /// is decoded rather than rejected so the registry's ACTIVE-entry
+    /// comparison (not the byte layout) stays the authority on identity.
+    private static func signingKey(fromStored data: Data) -> Curve25519.Signing.PrivateKey? {
+        if data.count == 32,
+           let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: data) {
+            return key
+        }
+        guard data.count == 64,
+              let text = String(data: data, encoding: .utf8),
+              let decoded = decodeHex(text),
+              let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: decoded)
+        else { return nil }
         return key
+    }
+
+    private static func decodeHex(_ text: String) -> Data? {
+        var bytes = [UInt8]()
+        bytes.reserveCapacity(text.utf8.count / 2)
+        let chars = Array(text.utf8)
+        func nibble(_ c: UInt8) -> UInt8? {
+            switch c {
+            case UInt8(ascii: "0")...UInt8(ascii: "9"): return c - UInt8(ascii: "0")
+            case UInt8(ascii: "a")...UInt8(ascii: "f"): return c - UInt8(ascii: "a") + 10
+            case UInt8(ascii: "A")...UInt8(ascii: "F"): return c - UInt8(ascii: "A") + 10
+            default: return nil
+            }
+        }
+        for index in stride(from: 0, to: chars.count, by: 2) {
+            guard let high = nibble(chars[index]),
+                  let low = nibble(chars[index + 1]) else { return nil }
+            bytes.append((high << 4) | low)
+        }
+        return Data(bytes)
     }
 }
 

@@ -346,6 +346,52 @@ final class LOCALBRegistryStoreTests: XCTestCase {
         let dataAfterFailure = try Data(contentsOf: journal)
         XCTAssertEqual(dataAfterFailure.last, 0xAA)
     }
+
+    /// A journal written before the SimiGo → VeriCarry rename hashes each
+    /// event under the old domain string. Replay accepts that hash for that
+    /// record, the chain keeps extending from the legacy head, and a hash
+    /// matching no known domain is still corrupt.
+    func testReplayAcceptsLegacySimigoDomainHash() throws {
+        let root = makeRoot()
+        let store = LOCALBRegistryStore(rootURL: root)
+        let checkpoint = try store.initializeNewLineage()
+        let journal = root.appendingPathComponent(".localb-registry.events")
+
+        var bytes = Array(try Data(contentsOf: journal))
+        let bodyEnd = bytes.count - 32
+        let body = Array(bytes[4..<bodyEnd])
+        var legacyInput = Array("SIMIGO_PERSISTENT_SRS_LOCALB_REGISTRY_EVENT_V1".utf8)
+        legacyInput.append(0x00)
+        legacyInput.append(contentsOf: body)
+        let legacyHash = LOCALBBinary.sha256(legacyInput)
+        bytes.replaceSubrange(bodyEnd..<bytes.count, with: legacyHash)
+        let handle = try FileHandle(forWritingTo: journal)
+        try handle.seek(toOffset: 0)
+        try handle.write(contentsOf: Data(bytes))
+        try handle.close()
+
+        let legacyCheckpoint = try LOCALBRegistryCheckpoint(
+            lineageID: checkpoint.lineageID, sequence: 1, headHash: legacyHash)
+        XCTAssertEqual(
+            try store.loadVerified(checkpoint: legacyCheckpoint).currentLineageID,
+            checkpoint.lineageID)
+
+        let key = Curve25519.Signing.PrivateKey()
+        let second = try store.appendKeyRegistration(
+            publicKeyRaw: Array(key.publicKey.rawRepresentation),
+            generation: 1, checkpoint: legacyCheckpoint)
+        XCTAssertEqual(second.sequence, 2)
+        XCTAssertEqual(
+            try store.loadVerified(checkpoint: second).currentLineageID,
+            checkpoint.lineageID)
+
+        // A hash under no accepted domain is still rejected.
+        let tampered = try FileHandle(forWritingTo: journal)
+        try tampered.seek(toOffset: UInt64(bodyEnd))
+        try tampered.write(contentsOf: Data([legacyHash[0] ^ 0xff]))
+        try tampered.close()
+        XCTAssertThrowsError(try store.loadVerified(checkpoint: second))
+    }
 }
 
 #if canImport(Darwin)
