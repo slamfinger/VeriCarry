@@ -1,11 +1,7 @@
 #if canImport(COpenSSL) || canImport(CSChannel)
 import Foundation
-#if canImport(Glibc)
-import Glibc
-#endif
 import XCTest
 import LOCALBCore
-import VeriCarryRuntimeContract
 import VeriCarryPlatformSockets
 import VeriCarryInferenceHost
 @testable import VeriCarryHTTPServer
@@ -57,64 +53,6 @@ final class PortableHostLANTests: XCTestCase {
         ])
         XCTAssertTrue(built.summary.contains("http://127.0.0.1:18765"), built.summary)
         XCTAssertFalse(built.summary.contains("https://"), built.summary)
-    }
-
-    /// An activated LOCALB host on a LAN bind. `PortableHost.make` must resolve
-    /// the trusted checkpoint with stores scoped to the same managed root it
-    /// loaded the transport identity from (its `environment` argument), attach
-    /// request authorization from the verified context, and then: a
-    /// credential-less TLS peer is asked for a proof (401 — not the 503 of a
-    /// transport-only host), and a registered Client Bearer is served.
-    func testActivatedLANHostAttachesRequestAuthFromItsOwnRoot() throws {
-        let root = try Self.makeRoot()
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
-        let hostDirectory = root.appendingPathComponent("localb", isDirectory: true)
-        let keychain = LOCALBKeychainSignerStore(
-            keychainPath: hostDirectory.appendingPathComponent("production-signer.key").path)
-        let transport = LOCALBTransportIdentityStore(rootDirectory: root)
-        let pending = try LOCALBHostBootstrap.prepareFirstRun(
-            rootURL: hostDirectory.appendingPathComponent("registry", isDirectory: true),
-            keychainStore: keychain,
-            transportIdentityStore: transport)
-        try LOCALBHostRuntime.persistTrustedCheckpoint(pending.checkpoint, in: hostDirectory)
-
-        let port = try TLSTestClient.reservePort()
-        let built = try PortableHost.make(environment: [
-            "VERICARRY_HOME": root.path,
-            "VERICARRY_BIND": "0.0.0.0",
-            "VERICARRY_HTTP_PORT": "\(port)",
-            "VERICARRY_UPSTREAMS": """
-            [{"base_url":"http://127.0.0.1:9/v1","model":"stub","api_key":"k"}]
-            """,
-        ])
-        try built.server.start()
-        defer { built.server.stop() }
-
-        let anonymous = try TLSTestClient.httpGet(
-            port: UInt16(port), path: "/v1/vericarry/search?q=lan-operational")
-        XCTAssertTrue(anonymous.response.hasPrefix("HTTP/1.1 401"), anonymous.response)
-
-        #if canImport(Glibc)
-        // The request path opens ManagedPaths.databaseURL, which follows the
-        // process environment: point it inside this test's root instead of the
-        // invoking user's managed state.
-        let previousHome = ProcessInfo.processInfo.environment["VERICARRY_HOME"]
-        setenv("VERICARRY_HOME", root.path, 1)
-        addTeardownBlock {
-            if let previousHome {
-                setenv("VERICARRY_HOME", previousHome, 1)
-            } else {
-                unsetenv("VERICARRY_HOME")
-            }
-        }
-        let credential = try HTTPServer.issueClientCredential(
-            databaseURL: ManagedPaths.databaseURL)
-        let bearer = try TLSTestClient.httpGet(
-            port: UInt16(port),
-            path: "/v1/vericarry/search?q=lan-operational",
-            headers: ["Authorization: Bearer \(credential.token)"])
-        XCTAssertTrue(bearer.response.hasPrefix("HTTP/1.1 200"), bearer.response)
-        #endif
     }
 
     private static func makeRoot() throws -> URL {

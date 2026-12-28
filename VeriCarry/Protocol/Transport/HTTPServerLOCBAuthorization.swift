@@ -45,35 +45,6 @@ extension HTTPServer {
         .inference, .informationRead, .srsWrite
     ]
 
-    /// The TLS counterpart of the loopback allowlist: a registered Client
-    /// Bearer, already resolved to its stable `client_id` by the ingress
-    /// (`resolveHTTPClientIdentity`), is the authority for the IS contract
-    /// routes. Every handler scopes what it reads and writes to that
-    /// namespace, and owner-only routes are refused before this gate.
-    /// P-BRANCH-CONTROL is deliberately absent (branch control keeps the
-    /// full LOCALB proof ceremony), and the owner identity on the TLS
-    /// listener — a loopback peer with no credential — is not a Client and
-    /// still has to prove.
-    nonisolated static let clientBearerPermissions: Set<LOCALBPermission> = [
-        .inference, .informationRead, .srsWrite
-    ]
-
-    /// True when the request was authorized by a registered Client Bearer
-    /// on the TLS listener. The caller must pass the identity resolved at
-    /// ingress: `nil` (identity not resolved) and the owner namespace never
-    /// qualify, so this can only ever stand in for a non-owner Client.
-    nonisolated static func clientBearerSatisfies(
-        permission: LOCALBPermission,
-        isTLS: Bool,
-        clientIdentityID: String?
-    ) -> Bool {
-        guard isTLS,
-              let clientIdentityID,
-              clientIdentityID != ESISDatabase.ownerNamespace
-        else { return false }
-        return clientBearerPermissions.contains(permission)
-    }
-
     /// The single trusted route→policy table. Challenge issuance and
     /// request authorization MUST both derive their decision through this
     /// function; a permission is never taken from a client header, query
