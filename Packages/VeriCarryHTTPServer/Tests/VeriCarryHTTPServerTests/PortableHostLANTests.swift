@@ -64,7 +64,9 @@ final class PortableHostLANTests: XCTestCase {
     /// loaded the transport identity from (its `environment` argument), attach
     /// request authorization from the verified context, and then: a
     /// credential-less TLS peer is asked for a proof (401 — not the 503 of a
-    /// transport-only host), and a registered Client Bearer is served.
+    /// transport-only host), and a registered Client Bearer is not an
+    /// exemption — the protected route still demands the LOCALB proof (owner
+    /// 2026-12-29: the TLS Client Bearer bypass was removed).
     func testActivatedLANHostAttachesRequestAuthFromItsOwnRoot() throws {
         let root = try Self.makeRoot()
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
@@ -113,7 +115,9 @@ final class PortableHostLANTests: XCTestCase {
             port: UInt16(port),
             path: "/v1/vericarry/search?q=lan-operational",
             headers: ["Authorization: Bearer \(credential.token)"])
-        XCTAssertTrue(bearer.response.hasPrefix("HTTP/1.1 200"), bearer.response)
+        XCTAssertTrue(bearer.response.hasPrefix("HTTP/1.1 401"), bearer.response)
+        XCTAssertTrue(
+            bearer.body.contains("LOCALB_CLIENT_PROOF_MISSING"), bearer.body)
         #endif
     }
 
