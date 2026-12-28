@@ -226,4 +226,48 @@ final class ToolGovernanceTests: XCTestCase {
         XCTAssertTrue(recorder.contains("gen=gX"))
     }
 
+    /// RESULT and FAILED are terminal exactly like REJECTED: a later
+    /// `validated` is an illegal transition and the recorded state is not
+    /// overturned. `testTerminalStatesAreSticky` only covers the rejected edge.
+    func testResultAndFailedTerminalStatesRefuseASecondValidated() {
+        governance.requested(
+            requestId: "r1", generationId: "g1", toolCallId: "c-result",
+            tool: "shell", argumentsRaw: "{}")
+        governance.validated(requestId: "r1", generationId: "g1", toolCallId: "c-result")
+        governance.dispatched(requestId: "r1", generationId: "g1", toolCallId: "c-result")
+        governance.resultObserved(
+            requestId: "r1", generationId: "g1", toolCallId: "c-result", sizeBytes: nil)
+        governance.validated(requestId: "r1", generationId: "g1", toolCallId: "c-result")
+
+        XCTAssertTrue(recorder.contains("anomaly=illegal_transition from=result to=validated"))
+        XCTAssertEqual(governance.state(of: "c-result"), .result)
+
+        governance.requested(
+            requestId: "r2", generationId: "g2", toolCallId: "c-failed",
+            tool: "shell", argumentsRaw: "{}")
+        governance.validated(requestId: "r2", generationId: "g2", toolCallId: "c-failed")
+        governance.dispatched(requestId: "r2", generationId: "g2", toolCallId: "c-failed")
+        governance.failed(
+            requestId: "r2", generationId: "g2", toolCallId: "c-failed",
+            code: .executionError, message: "boom")
+        governance.validated(requestId: "r2", generationId: "g2", toolCallId: "c-failed")
+
+        XCTAssertTrue(recorder.contains("anomaly=illegal_transition from=failed to=validated"))
+        XCTAssertEqual(governance.state(of: "c-failed"), .failed)
+    }
+
+    /// The orphan line names the generation recorded at `requested()`, not the
+    /// `requestId` the finalization scan runs under ("finalize"), so the line
+    /// can be joined to its REQUESTED record on (generation_id, tool_call_id).
+    func testOrphanLineKeepsTheCallsGenerationIdNotTheFinalizeRequest() {
+        governance.requested(
+            requestId: "r1", generationId: "g7", toolCallId: "c-orphan",
+            tool: "shell", argumentsRaw: "{}")
+        governance.reportOrphans(requestId: "finalize")
+
+        XCTAssertTrue(recorder.contains("anomaly=orphan(state=requested)"))
+        XCTAssertTrue(recorder.contains("gen=g7"), "the orphan line must carry the call-time generation")
+        XCTAssertFalse(recorder.contains("gen=finalize"), "the scan request id is not the invocation's generation")
+    }
+
 }

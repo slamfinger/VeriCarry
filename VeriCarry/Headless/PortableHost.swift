@@ -172,8 +172,8 @@ public enum PortableHost {
             // The identity lives in this host's own managed root, not the
             // process's: an embedded host must not read the invoking user's.
             let root = ManagedPaths.managedRoot(env: environment)
-            let identity = try LOCALBTransportIdentityStore(rootDirectory: root)
-                .loadOrCreate()
+            let transportIdentityStore = LOCALBTransportIdentityStore(rootDirectory: root)
+            let identity = try transportIdentityStore.loadOrCreate()
             server.configureLOCALBSecurityMode(.secure)
             server.configureLOCALBTransport(identity: identity)
             // The LAN listener is TLS, and its protected routes are governed
@@ -187,7 +187,19 @@ public enum PortableHost {
             // A present-but-broken checkpoint propagates as the typed
             // LOCALBStatus, never as a silent plaintext fallback.
             let hostDirectory = root.appendingPathComponent("localb", isDirectory: true)
-            switch try LOCALBHostRuntime.resolveOperational(hostDirectory: hostDirectory) {
+            // Verification must read the same root the identity above came
+            // from. `resolveOperational`'s default stores follow the process
+            // environment, so a `make(environment:)` caller that redirects
+            // VERICARRY_HOME would otherwise verify this root's checkpoint
+            // against another root's signing key and transport identity.
+            let keychainStore = LOCALBKeychainSignerStore(
+                keychainPath: hostDirectory
+                    .appendingPathComponent("production-signer.key").path)
+            switch try LOCALBHostRuntime.resolveOperational(
+                hostDirectory: hostDirectory,
+                keychainStore: keychainStore,
+                transportIdentityStore: transportIdentityStore
+            ) {
             case .operational(let context):
                 server.configureLOCALBRequestAuth(
                     coordinator: context.pairingCoordinator(),
