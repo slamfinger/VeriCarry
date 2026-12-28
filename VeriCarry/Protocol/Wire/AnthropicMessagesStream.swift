@@ -31,21 +31,29 @@ nonisolated struct AnthropicStreamEncoder {
     /// `inputTokens` is the prompt count. A local generation reports it only
     /// when it ends, so the streaming local path can only say 0 here; the
     /// whole-body path carries the real count (`AnthropicMessageBody`).
-    mutating func start(inputTokens: Int = 0) -> Data {
+    ///
+    /// `messageExtra` rides on the `message` object itself — the zero-call
+    /// reuse puts its `vericarry` block there, the same place the non-streaming
+    /// body carries it.
+    mutating func start(
+        inputTokens: Int = 0, messageExtra: [String: Any] = [:]
+    ) -> Data {
         guard !started else { return Data() }
         started = true
+        var message: [String: Any] = [
+            "id": messageID,
+            "type": "message",
+            "role": "assistant",
+            "model": modelID,
+            "content": [],
+            "stop_reason": NSNull(),
+            "stop_sequence": NSNull(),
+            "usage": ["input_tokens": inputTokens, "output_tokens": 0],
+        ]
+        for (key, value) in messageExtra { message[key] = value }
         return anthropicFrame("message_start", [
             "type": "message_start",
-            "message": [
-                "id": messageID,
-                "type": "message",
-                "role": "assistant",
-                "model": modelID,
-                "content": [],
-                "stop_reason": NSNull(),
-                "stop_sequence": NSNull(),
-                "usage": ["input_tokens": inputTokens, "output_tokens": 0],
-            ],
+            "message": message,
         ])
     }
 

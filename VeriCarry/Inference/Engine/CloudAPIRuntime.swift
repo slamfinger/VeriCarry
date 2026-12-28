@@ -315,14 +315,33 @@ nonisolated public final class CloudAPIRouteRegistry: @unchecked Sendable {
     func install(_ providers: [CloudAPIGenerationProvider]) {
         var table: [RouteKey: CloudAPIGenerationProvider] = [:]
         for provider in providers {
-            table[RouteKey(
-                wire: provider.profile.wire,
-                modelID: provider.routeModelID)] = provider
+            Self.insert(provider, into: &table)
         }
         state.withLock { $0.providers = table }
         // A refresh is a new statement of what the host can reach; an earlier
         // "not listed" observation must not outlive it.
         refused.withLock { $0.removeAll() }
+    }
+
+    /// One row into a route table. Two declarations of the same `(wire, name)`
+    /// — an alias colliding with another profile's model id, or two profiles
+    /// listing the same name — resolve to the last one winning, and the swap is
+    /// reported: silently it would hand the client to an upstream nobody chose.
+    private static func insert(
+        _ provider: CloudAPIGenerationProvider,
+        into table: inout [RouteKey: CloudAPIGenerationProvider]
+    ) {
+        let key = RouteKey(
+            wire: provider.profile.wire,
+            modelID: provider.routeModelID)
+        if let displaced = table[key],
+           displaced.profile.id != provider.profile.id
+               || displaced.providerModelID != provider.providerModelID {
+            RuntimeTraceLogger.shared.trace(
+                "[CLOUD_ROUTE] conflict wire=\(key.wire.rawValue) id=\(key.modelID) "
+                    + "kept=\(provider.profile.name) displaced=\(displaced.profile.name)")
+        }
+        table[key] = provider
     }
 
     var modelEntries: [[String: Any]] {
@@ -411,6 +430,7 @@ nonisolated public final class CloudAPIRouteRegistry: @unchecked Sendable {
         guard !profiles.isEmpty else { return .notListed }
         var failures: [String] = []
         var probedEveryProfile = true
+        var installedAny = false
         for profile in profiles {
             do {
                 try profile.validate()
@@ -447,19 +467,24 @@ nonisolated public final class CloudAPIRouteRegistry: @unchecked Sendable {
                 let provider = try CloudAPIGenerationProvider(
                     profile: profile, apiKey: apiKey, model: model.id,
                     contextWindow: model.contextWindow)
-                state.withLock {
-                    $0.providers[RouteKey(
-                        wire: provider.profile.wire,
-                        modelID: modelID)] = provider
+                state.withLock { current in
+                    var table = current.providers
+                    Self.insert(provider, into: &table)
+                    current.providers = table
                 }
+                installedAny = true
                 RuntimeTraceLogger.shared.trace(
-                    "[CLOUD_ROUTE] probed id=\(modelID) provider=\(profile.name)")
-                return .listed
+                    "[CLOUD_ROUTE] probed id=\(modelID) "
+                        + "wire=\(provider.profile.wire.rawValue) provider=\(profile.name)")
             } catch {
                 probedEveryProfile = false
                 failures.append("\(profile.name): \(error.localizedDescription)")
             }
         }
+        // The same name can be declared on more than one wire (one vendor's
+        // responses and anthropic endpoints): every profile that lists it gets
+        // a route, not only the first one the loop met.
+        if installedAny { return .listed }
         if probedEveryProfile { return .notListed }
         let reason = failures.isEmpty
             ? "provider probe failed" : failures.joined(separator: "; ")

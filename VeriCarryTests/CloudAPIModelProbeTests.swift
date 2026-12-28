@@ -157,4 +157,32 @@ final class CloudAPIModelProbeTests: XCTestCase {
         XCTAssertThrowsError(
             try CloudAPIGenerationProvider(profile: profile, apiKey: "test-key"))
     }
+
+    /// A name one vendor lists on two wires (its responses and anthropic
+    /// endpoints): the probe installs every profile that lists it, not only
+    /// the first one the loop meets.
+    func testProbeInstallsEveryWireThatListsTheName() async throws {
+        let responses = CloudAPIProfile(
+            name: "responses", baseURL: "https://api.example.com/v1",
+            model: "later-model", wire: .responses)
+        let anthropic = CloudAPIProfile(
+            name: "anthropic", baseURL: "https://api.example.com/apps/anthropic",
+            model: "later-model", wire: .anthropic)
+        let routes = CloudAPIRouteRegistry()
+        routes.configuredProfiles = { [responses, anthropic] }
+        routes.credentialReader = { _ in "test-key" }
+        routes.profileModelLoader = { _, _ in
+            [ProbedCloudModel(id: "later-model", contextWindow: nil)]
+        }
+
+        let outcome = await routes.probe(modelID: "later-model")
+
+        XCTAssertEqual(outcome, .listed)
+        XCTAssertEqual(
+            routes.wires(forModelID: "later-model"), [.responses, .anthropic])
+        XCTAssertNotNil(
+            routes.passthroughRoute(modelID: "later-model", wire: .responses))
+        XCTAssertNotNil(
+            routes.passthroughRoute(modelID: "later-model", wire: .anthropic))
+    }
 }

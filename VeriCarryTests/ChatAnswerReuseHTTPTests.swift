@@ -339,14 +339,34 @@ final class ChatAnswerReuseHTTPTests: XCTestCase {
             status: sent.statusCode, raw: responseData ?? Data(), generate: stub.generate)
     }
 
-    /// The `vericarry` block of an Anthropic body (non-streaming) — the
-    /// streaming form carries no block, only `message_start`/`message_stop`.
+    /// The `vericarry` block of an Anthropic body (non-streaming).
     private func anthropicReuseBlock(_ raw: Data) -> [String: Any]? {
         guard let object = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any],
               let block = object["vericarry"] as? [String: Any],
               block["answer_reuse"] != nil
         else { return nil }
         return block
+    }
+
+    /// The same block in the streaming form: it rides the `message` object of
+    /// `message_start`, the place the body form carries it.
+    private func anthropicStreamReuseBlock(_ raw: Data) -> [String: Any]? {
+        for line in String(decoding: raw, as: UTF8.self).split(separator: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix("data:") else { continue }
+            let payload = String(trimmed.dropFirst("data:".count))
+                .trimmingCharacters(in: .whitespaces)
+            guard payload.hasPrefix("{"),
+                  let object = (try? JSONSerialization.jsonObject(
+                      with: Data(payload.utf8))) as? [String: Any],
+                  object["type"] as? String == "message_start",
+                  let message = object["message"] as? [String: Any],
+                  let block = message["vericarry"] as? [String: Any],
+                  block["answer_reuse"] != nil
+            else { continue }
+            return block
+        }
+        return nil
     }
 
     /// The Anthropic body path hands the response to the client BEFORE it
@@ -418,6 +438,11 @@ final class ChatAnswerReuseHTTPTests: XCTestCase {
             XCTAssertTrue(repeatOutcome.sse.contains("event: message_start"))
             XCTAssertTrue(repeatOutcome.sse.contains("CHAT-SETTLED-ANSWER-91C"))
             XCTAssertTrue(repeatOutcome.sse.contains("event: message_stop"))
+            let block = try XCTUnwrap(
+                anthropicStreamReuseBlock(repeatOutcome.raw),
+                "streaming reuse reports its source on message_start")
+            XCTAssertEqual(block["answer_reuse"] as? Bool, true)
+            XCTAssertEqual(block["model_calls"] as? Int, 0)
             XCTAssertFalse(repeatOutcome.sse.contains("event: error"),
                            "a reused answer never ends in an error event")
         }

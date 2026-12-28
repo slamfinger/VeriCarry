@@ -80,6 +80,24 @@ final class AnthropicMessagesTests: XCTestCase {
             (events[4]["delta"] as? [String: Any])?["stop_reason"] as? String, "end_turn")
     }
 
+    /// A zero-call reuse marks the stream the same way the body form does: the
+    /// `message` object of `message_start` carries the `vericarry` block.
+    func testStartCarriesExtraFieldsOnTheMessageObject() throws {
+        var encoder = AnthropicStreamEncoder(modelID: "local", messageID: "msg_2b")
+        var out = encoder.start(messageExtra: [
+            "vericarry": ["answer_reuse": true, "model_calls": 0],
+        ])
+        out.append(encoder.text("reused"))
+        out.append(encoder.finish(stopReason: "end_turn", outputTokens: 0))
+
+        let events = try decodeFrames(out)
+        let message = try XCTUnwrap(events[0]["message"] as? [String: Any])
+        let block = try XCTUnwrap(message["vericarry"] as? [String: Any])
+        XCTAssertEqual(block["answer_reuse"] as? Bool, true)
+        XCTAssertEqual(block["model_calls"] as? Int, 0)
+        XCTAssertEqual(message["role"] as? String, "assistant")
+    }
+
     func testNonStreamingBodyCarriesTextAndToolUse() throws {
         let body = AnthropicMessageBody.message(
             modelID: "local",

@@ -158,7 +158,11 @@ extension HTTPServer {
         if streaming {
             guard sendAnthropicStreamHead(context: context) else { return false }
             var encoder = AnthropicStreamEncoder(modelID: modelID, messageID: messageID)
-            var out = encoder.start()
+            // The source settlement rides the message object, exactly as the
+            // body form carries it; without it a streaming client cannot tell
+            // a zero-call reuse from a generated answer.
+            var out = encoder.start(
+                messageExtra: ["vericarry": reuseVericarryBlock(reuse)])
             out.append(encoder.text(reuse.text))
             out.append(encoder.finish(stopReason: "end_turn", outputTokens: 0))
             sendRaw(out, context: context, close: false)
