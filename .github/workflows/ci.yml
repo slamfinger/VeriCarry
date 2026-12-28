@@ -358,6 +358,7 @@ jobs:
               Path("VeriCarryTests/GGUFManagedEntryHTTPTests.swift"),
               Path("VeriCarryTests/HTTPServerLOCALBRoutePolicyTests.swift"),
               Path("VeriCarryTests/LOCALBTransportWiringTests.swift"),
+              Path("VeriCarryTests/InformationSpaceHostE2ETests.swift"),
           ]
           localb_file = Path("VeriCarryTests/LOCALBRequestAuthWiringTests.swift")
           missing = [str(p) for p in [*core_files, localb_file] if not p.is_file()]
@@ -520,6 +521,7 @@ jobs:
             -only-testing:VeriCarryTests/GGUFManagedEntryHTTPTests \
             -only-testing:VeriCarryTests/HTTPServerLOCALBRoutePolicyTests \
             -only-testing:VeriCarryTests/LOCALBTransportWiringTests \
+            -only-testing:VeriCarryTests/InformationSpaceHostE2ETests \
             2>&1 | tee "$RUNNER_TEMP/p0-p1-core.log"
       # A reuse miss is silent by design (it means "generate"), so a failed
       # answer-reuse case is indistinguishable from a flake unless the gate's

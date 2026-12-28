@@ -92,4 +92,50 @@ final class ProjectNoteScopeTests: XCTestCase {
             try db.projectNotesMatching(prefix: other.noteID, scope: ESISDatabase.ownerNamespace)
                 .isEmpty)
     }
+
+    /// `currentProjectNotes` must not hide a current note because a DIFFERENT
+    /// kind's row points `supersedes` at it: the supersede relation is between
+    /// rows of the same kind, and the old NOT IN spelling dropped the row.
+    func testCurrentProjectNotesDoesNotHideARowSupersededByAnotherKind() throws {
+        let note = try db.recordProjectNote(
+            kind: "brief@owner", claim: "owner brief").note
+        _ = try db.recordProjectNote(kind: "status@owner", claim: "status")
+        // A cross-kind supersede pointer is malformed data, but it exists
+        // (legacy rows and hand edits); the note must still be listed.
+        _ = try db.execBinding(
+            "UPDATE project_notes SET supersedes = ? WHERE kind = 'status@owner'"
+        ) { stmt in
+            try db.bind(stmt, 1, note.noteID)
+        }
+        let current = try db.currentProjectNotes(kindPrefix: "brief")
+        XCTAssertEqual(current.map(\.noteID), [note.noteID])
+    }
+
+    /// A prefix is a boundary, not a substring: `brief` selects `brief` and
+    /// `brief@<scope>`, not `briefcase@owner`.
+    func testCurrentProjectNotesPrefixIsAnchoredAtASegmentBoundary() throws {
+        let brief = try db.recordProjectNote(
+            kind: "brief@owner", claim: "owner brief").note
+        let briefcase = try db.recordProjectNote(
+            kind: "briefcase@owner", claim: "not a brief").note
+        let current = try db.currentProjectNotes(kindPrefix: "brief")
+        XCTAssertEqual(current.map(\.noteID), [brief.noteID])
+        XCTAssertFalse(current.contains { $0.noteID == briefcase.noteID })
+    }
+
+    /// The list orders by kind and then by the stored time, so the oldest
+    /// first is deterministic when two kinds share the same stamp.
+    func testCurrentProjectNotesOrdersByKindThenTime() throws {
+        let base = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let first = try db.recordProjectNote(
+            kind: "brief@owner", claim: "one", at: base).note
+        let second = try db.recordProjectNote(
+            kind: "brief@owner", claim: "two", at: base.addingTimeInterval(60)).note
+        let digest = try db.recordProjectNote(
+            kind: "digest@owner", claim: "d", at: base).note
+        // One kind at a time: "brief" matches the two brief rows, oldest first.
+        let briefs = try db.currentProjectNotes(kindPrefix: "brief")
+        XCTAssertEqual(briefs.map(\.noteID), [first.noteID, second.noteID])
+        XCTAssertFalse(briefs.contains { $0.noteID == digest.noteID })
+    }
 }

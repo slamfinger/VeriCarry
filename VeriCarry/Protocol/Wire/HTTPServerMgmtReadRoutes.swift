@@ -218,6 +218,21 @@ extension HTTPServer {
                 status: 400, on: context.connection, context: context)
             return
         }
+        // The `kind=<kind>` path was sitting outside the readable-kinds whitelist
+        // the brief route enforces: an arbitrary string (`kind=judge@<other
+        // client>`) could name any scoped kind in the caller's namespace. Keep
+        // the same whitelist the brief route uses, and require the kind itself
+        // (the route reads one kind exactly; it does not do prefix matching).
+        if prefix.isEmpty {
+            guard Self.readableProjectKinds.contains(kind) else {
+                sendJSON(
+                    ["error": "INVALID_REQUEST",
+                     "detail": "kind must be one of "
+                        + Self.readableProjectKinds.sorted().joined(separator: ", ")],
+                    status: 400, on: context.connection, context: context)
+                return
+            }
+        }
         guard let db = try? ESISDatabase(
             url: ManagedPaths.databaseURL, createIfNeeded: false, readOnly: true)
         else {
@@ -375,7 +390,11 @@ extension HTTPServer {
         }
     }
 
-    /// SQLite execution faults are 500, an unusable store 503, content-verification failures 409.
+    /// SQLite execution faults are 500, an unusable store 503, content-verification
+    /// failures 409. Only a failure that actually says the stored bytes changed is a
+    /// content conflict; any other DatabaseError (a missing row, a migration-phase
+    /// refusal, a malformed payload) is a read failure 500 and must not be dressed as
+    /// "the content is not what the address says".
     private func vericarryReadFailure(
         _ error: Error, contentCode: String, readCode: String
     ) -> (status: Int, body: [String: Any]) {
@@ -385,8 +404,17 @@ extension HTTPServer {
                 return (500, ["error": readCode, "detail": "\(error)"])
             case .cannotOpen, .notADatabase:
                 return (503, ["error": "DATABASE_UNAVAILABLE", "detail": "\(error)"])
+            case .sql(let detail):
+                let lower = detail.lowercased()
+                let verificationFailure = lower.contains("byte/address mismatch")
+                    || lower.contains("digest mismatch")
+                    || lower.contains("not verifiable")
+                if verificationFailure {
+                    return (409, ["error": contentCode, "detail": "\(error)"])
+                }
+                return (500, ["error": readCode, "detail": "\(error)"])
             default:
-                return (409, ["error": contentCode, "detail": "\(error)"])
+                return (500, ["error": readCode, "detail": "\(error)"])
             }
         }
         return (500, ["error": readCode, "detail": "\(error)"])
@@ -619,24 +647,48 @@ extension HTTPServer {
             return
         }
         do {
+            // Read the object and verify the very bytes that are handed out.
+            // `objectRow` + `verifyObject` read the row twice: the row could
+            // change between the two reads and the response would then carry
+            // bytes its own `verified: true` did not verify.
+            let content: Data
+            do {
+                content = try db.readObject(id)
+            } catch ESISDatabase.DatabaseError.sql(let detail)
+                where detail.lowercased().contains("missing object") {
+                sendJSON(
+                    ["error": "OBJECT_NOT_FOUND", "detail": id],
+                    status: 404, on: context.connection, context: context)
+                return
+            } catch ESISDatabase.DatabaseError.sql(let detail)
+                where detail.lowercased().contains("byte/address mismatch") {
+                sendJSON(
+                    ["error": "OBJECT_CORRUPT", "detail": id],
+                    status: 409, on: context.connection, context: context)
+                return
+            }
             guard let row = try db.objectRow(id) else {
                 sendJSON(
                     ["error": "OBJECT_NOT_FOUND", "detail": id],
                     status: 404, on: context.connection, context: context)
                 return
             }
-            guard try db.verifyObject(id) else {
+            // The address is the SHA-256 of the returned bytes; the row's own
+            // object_id is the only thing that could have moved.
+            guard row.objectID == id,
+                  NativeSHA256.hexDigest(content) == id
+            else {
                 sendJSON(
                     ["error": "OBJECT_CORRUPT", "detail": id],
                     status: 409, on: context.connection, context: context)
                 return
             }
             var body: [String: Any] = [
-                "object_id": row.objectID,
+                "object_id": id,
                 "created_order": row.createdOrder,
                 "verified": true,
             ]
-            body.merge(vericarryPayloadFields(row.content)) { _, new in new }
+            body.merge(vericarryPayloadFields(content)) { _, new in new }
             sendJSON(body, status: 200, on: context.connection, context: context)
         } catch {
             sendJSON(

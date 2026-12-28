@@ -398,16 +398,22 @@ extension ESISDatabase {
     /// Current entries for kinds starting with `prefix` (`brief`, `brief@codex`, …).
     /// Only all-kinds callers use this; default is per client; cross-client explicit.
     public func currentProjectNotes(kindPrefix: String) throws -> [ProjectNote] {
+        // "Not superseded" is a relation between rows of the SAME kind: an
+        // unrelated kind whose `supersedes` points at one of these rows must
+        // not hide it. The prefix is anchored at a boundary — `brief` matches
+        // `brief` and `brief@…`, not `briefcase@owner`.
         let stmt = try prepare("""
-        SELECT note_id, kind, claim, supersedes, object_id, recorded_at
-          FROM project_notes
-         WHERE kind LIKE ? || '%'
-           AND note_id NOT IN (
-               SELECT supersedes FROM project_notes WHERE supersedes IS NOT NULL)
-         ORDER BY kind;
+        SELECT p.note_id, p.kind, p.claim, p.supersedes, p.object_id, p.recorded_at
+          FROM project_notes p
+         WHERE (p.kind = ? OR p.kind LIKE ? || '@%')
+           AND NOT EXISTS (
+               SELECT 1 FROM project_notes q
+                WHERE q.supersedes = p.note_id)
+         ORDER BY p.kind, p.recorded_at;
         """)
         defer { sqlite3_finalize(stmt) }
         try bind(stmt, 1, kindPrefix)
+        try bind(stmt, 2, kindPrefix)
         var notes: [ProjectNote] = []
         while try stepRowOrDone(stmt) { notes.append(projectNote(from: stmt)) }
         return notes

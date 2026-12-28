@@ -224,4 +224,109 @@ final class InformationSpaceHostE2ETests: LOCALBTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: home.path))
     }
 
+    // MARK: - Notes read door and its kind whitelist
+
+    /// `GET /v1/vericarry/notes?kind=…` must obey the same readable-kinds
+    /// whitelist as `GET /v1/vericarry/brief`: an unlisted string must not walk
+    /// the note table, and a listed kind still reads inside the caller's scope.
+    func testNotesReadKindIsWhitelistedAndScoped() async throws {
+        _ = try requireIsolatedHome()
+        useLoopbackNode()
+        setTransportEnvironment(nil)
+
+        let port = randomPort()
+        let runtime = try await startHost(port: port)
+        XCTAssertTrue(runtime.isRunning)
+
+        let db = try ESISDatabase(
+            url: ManagedPaths.databaseURL, createIfNeeded: true)
+        try db.runMigrations()
+        _ = try db.recordProjectNote(
+            kind: ESISDatabase.scopedKind("brief", scope: ESISDatabase.ownerNamespace),
+            claim: "owner brief body")
+        _ = try db.recordProjectNote(
+            kind: ESISDatabase.scopedKind("status", scope: ESISDatabase.ownerNamespace),
+            claim: "not on the whitelist")
+        db.close()
+
+        func get(_ target: String) -> (status: String?, body: [String: Any]?) {
+            let response = sendRequest(
+                port: port, spkiHex: nil,
+                request: "GET \(target) HTTP/1.1\r\n"
+                    + "Host: 127.0.0.1:\(port)\r\n"
+                    + "Connection: close\r\n\r\n")
+            return (statusLine(of: response), jsonBody(of: response))
+        }
+
+        // A readable kind returns its current note.
+        let readable = get("/v1/vericarry/notes?kind=brief")
+        XCTAssertTrue((readable.status ?? "").contains(" 200 "), "\(readable.status ?? "")")
+        let notes = readable.body?["notes"] as? [[String: Any]]
+        XCTAssertEqual(notes?.count, 1)
+        XCTAssertEqual(notes?.first?["claim"] as? String, "owner brief body")
+
+        // An unlisted kind is refused, not silently read by prefix.
+        let refused = get("/v1/vericarry/notes?kind=status")
+        XCTAssertTrue((refused.status ?? "").contains(" 400 "), "\(refused.status ?? "")")
+        XCTAssertEqual(refused.body?["error"] as? String, "INVALID_REQUEST")
+
+        // A scope-shaped suffix does not widen the whitelist: the request names a
+        // kind, the route adds the caller's scope itself.
+        let spoof = get("/v1/vericarry/notes?kind=brief@owner")
+        XCTAssertTrue((spoof.status ?? "").contains(" 400 "), "\(spoof.status ?? "")")
+
+        await runtime.stop()
+        XCTAssertFalse(runtime.isRunning)
+    }
+
+    // MARK: - Object door: verified bytes and a truthful error class
+
+    /// `GET /v1/vericarry/is/object?id=…` returns the stored bytes only after
+    /// their address is verified. A missing object is 404 and a corrupted one is
+    /// 409; a database whose object row is missing must not be reported as a
+    /// content conflict.
+    func testObjectDoorVerifiesTheBytesItReturns() async throws {
+        _ = try requireIsolatedHome()
+        useLoopbackNode()
+        setTransportEnvironment(nil)
+
+        let port = randomPort()
+        let runtime = try await startHost(port: port)
+        XCTAssertTrue(runtime.isRunning)
+
+        let db = try ESISDatabase(
+            url: ManagedPaths.databaseURL, createIfNeeded: true)
+        try db.runMigrations()
+        let objectID = try db.writeObject(Data("verified payload".utf8))
+        db.close()
+
+        func get(_ target: String) -> (status: String?, body: [String: Any]?) {
+            let response = sendRequest(
+                port: port, spkiHex: nil,
+                request: "GET \(target) HTTP/1.1\r\n"
+                    + "Host: 127.0.0.1:\(port)\r\n"
+                    + "Connection: close\r\n\r\n")
+            return (statusLine(of: response), jsonBody(of: response))
+        }
+
+        // The item id spelling and the bare digest both open the object.
+        for target in [
+            "/v1/vericarry/is/object?id=object:\(objectID)",
+            "/v1/vericarry/is/object?id=\(objectID)",
+        ] {
+            let found = get(target)
+            XCTAssertTrue((found.status ?? "").contains(" 200 "), "\(target): \(found.status ?? "")")
+            XCTAssertEqual(found.body?["object_id"] as? String, objectID)
+            XCTAssertEqual(found.body?["verified"] as? Bool, true)
+            XCTAssertEqual(found.body?["payload"] as? String, "verified payload")
+        }
+
+        // An unknown address is 404.
+        let missing = get("/v1/vericarry/is/object?id=deadbeef")
+        XCTAssertTrue((missing.status ?? "").contains(" 404 "), "\(missing.status ?? "")")
+        XCTAssertEqual(missing.body?["error"] as? String, "OBJECT_NOT_FOUND")
+
+        await runtime.stop()
+        XCTAssertFalse(runtime.isRunning)
+    }
 }

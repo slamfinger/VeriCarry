@@ -123,10 +123,15 @@ extension HTTPServer {
                 throw InformationToolError.invalidArguments(
                     "no such settlement: \(settlementID)")
             }
-            return [
+            // A payload is arbitrary result bytes. Decode strictly: an invalid
+            // sequence becomes `\u{FFFD}` and the text no longer matches
+            // `payload_sha256`; the HTTP settlement route already falls back to
+            // base64 (`vericarryPayloadFields`), and this tool must not hand out
+            // a lossy spelling. The `encoding` / `payload` pair is added so the
+            // shape stays stable for both encodings.
+            var response: [String: Any] = [
                 "settlement_id": receipt.settlementID,
                 "state_id": receipt.stateID ?? "",
-                "payload": String(decoding: receipt.payload, as: UTF8.self),
                 "payload_sha256": receipt.payloadSHA256,
                 "validity": receipt.validity,
                 "settled_at": receipt.settledAt ?? "",
@@ -155,6 +160,14 @@ extension HTTPServer {
                     ]
                 },
             ]
+            if let text = String(data: receipt.payload, encoding: .utf8) {
+                response["encoding"] = "utf8"
+                response["payload"] = text
+            } else {
+                response["encoding"] = "base64"
+                response["payload"] = receipt.payload.base64EncodedString()
+            }
+            return response
 
         default:
             throw InformationToolError.unknownTool(name)
