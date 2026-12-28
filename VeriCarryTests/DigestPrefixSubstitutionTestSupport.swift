@@ -336,6 +336,44 @@ class DigestPrefixSubstitutionTestCase: XCTestCase {
         ["role": "assistant", "content": text]
     }
 
+    /// The same signed dispatch on the Anthropic Messages wire Claude Code
+    /// speaks: top-level `system`, content blocks, and the conversation id in
+    /// `metadata.user_id` (a JSON string) instead of a body field.
+    @MainActor
+    func dispatchAnthropic(
+        session: String,
+        messages: [[String: Any]],
+        system: String = "DIGEST-SPIKE-TRUNK-SYSTEM",
+        stream: Bool = false
+    ) async throws -> (status: Int, body: [String: Any], raw: String) {
+        let body: [String: Any] = [
+            "model": "digest-prefix-http-test",
+            "max_tokens": 64,
+            "system": system,
+            "messages": messages,
+            "stream": stream,
+            "metadata": ["user_id": "{\"session_id\":\"\(session)\"}"],
+        ]
+        let payload = try JSONSerialization.data(withJSONObject: body)
+        let result = try await LOCALBAuthorizedE2E.send(
+            host: host, port: port, method: "POST",
+            path: "/v1/messages",
+            contentType: "application/json",
+            body: payload,
+            additionalHeaders: ["anthropic-version": "2023-06-01"])
+        let raw = String(decoding: result.0, as: UTF8.self)
+        let object = (try? JSONSerialization.jsonObject(with: result.0)) as? [String: Any] ?? [:]
+        return (result.1.statusCode, object, raw)
+    }
+
+    func anthropicUser(_ text: String) -> [String: Any] {
+        ["role": "user", "content": [["type": "text", "text": text]]]
+    }
+
+    func anthropicAssistant(_ text: String) -> [String: Any] {
+        ["role": "assistant", "content": [["type": "text", "text": text]]]
+    }
+
     let system: [String: Any] = [
         "role": "system", "content": "DIGEST-SPIKE-TRUNK-SYSTEM",
     ]

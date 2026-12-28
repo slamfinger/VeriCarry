@@ -83,6 +83,146 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
         }
     }
 
+    /// The Anthropic Messages wire Claude Code speaks goes through the same
+    /// substitution: settled history is folded in place on /v1/messages, the
+    /// session is read from `metadata.user_id`, and the leading system entry
+    /// the IR builds from the top-level `system` stays first and untracked.
+    func testAnthropicWireSubstitutesSettledHistory() async throws {
+        setenv("VERICARRY_DIGEST_PREFIX_SUBSTITUTION", "1", 1)
+        let session = "anthropic-on-\(UUID().uuidString)"
+        try await withServer {
+            let first = try await self.dispatchAnthropic(
+                session: session, messages: [self.anthropicUser("Q1-ANTH")])
+            XCTAssertEqual(first.status, 200, "\(first.body)")
+            // The settle write can land after the body reaches the client.
+            try await self.waitUntil("ledger row under metadata.user_id") {
+                try self.queryRows("""
+                SELECT COUNT(*) FROM chat_turn_ledger WHERE session_id='\(session)';
+                """).first?.first == "1"
+            }
+            try await self.waitUntil("turn 1 digest written at settle") {
+                try self.digestText(session: session, turn: 1) != nil
+            }
+            try await self.seedDigest(session: session, turn: 1, text: "DIGEST-ANTH-ONE")
+
+            _ = try await self.dispatchAnthropic(session: session, messages: [
+                self.anthropicUser("Q1-ANTH"),
+                self.anthropicAssistant("A1-ANTH"),
+                self.anthropicUser("Q2-ANTH"),
+            ])
+            let rendered = self.stub.messages
+            // In place: system, Q1, A1, Q2 — the client's own shape survives.
+            XCTAssertEqual(rendered.count, 4)
+            XCTAssertEqual(
+                rendered[0].object?["content"]?.messageText, "DIGEST-SPIKE-TRUNK-SYSTEM")
+            XCTAssertTrue(
+                (rendered[1].object?["content"]?.messageText ?? "").hasSuffix("Q1-ANTH"),
+                "the client's own question is never rewritten")
+            self.assertFolded(self.renderedTexts(rendered), at: 2,
+                              "[Earlier turn t1 digest] DIGEST-ANTH-ONE")
+            XCTAssertEqual(rendered[2].object?["role"]?.string, "assistant",
+                           "a folded element keeps its role")
+            XCTAssertTrue(
+                (rendered[3].object?["content"]?.messageText ?? "").hasSuffix("Q2-ANTH"))
+            XCTAssertFalse(self.renderedTexts(rendered).contains { $0 == "A1-ANTH" })
+            // This turn also settled (turn 2) after the body landed; let its
+            // warm digest and any queued drain finish before tearDown, or the
+            // next case's setUp sees a live digest worker.
+            try await self.waitUntil("turn 2 digest written at settle") {
+                try self.digestText(session: session, turn: 2) != nil
+            }
+            _ = await TurnDigestScheduler.waitForDrainIdleForTesting(
+                timeout: 5, drainQueued: true)
+        }
+    }
+
+    /// Claude Code's compaction call on the Messages wire is a compactor round
+    /// trip, not a conversation turn: it takes no turn number in the ledger
+    /// (and therefore leaves no phantom digest behind).
+    func testAnthropicCompactionRequestTakesNoTurnNumber() async throws {
+        let session = "anthropic-compact-\(UUID().uuidString)"
+        try await withServer {
+            let result = try await self.dispatchAnthropic(
+                session: session,
+                messages: [self.anthropicUser(
+                    "Your task is to create a detailed summary of the conversation "
+                        + "so far, paying close attention to the user's explicit requests.")])
+            XCTAssertEqual(result.status, 200, "\(result.body)")
+            try await Task.sleep(nanoseconds: 200_000_000)
+            XCTAssertEqual(
+                try self.queryRows("""
+                SELECT COUNT(*) FROM chat_turn_ledger WHERE session_id='\(session)';
+                """).first?.first, "0",
+                "a compactor round trip is not a conversation turn")
+        }
+    }
+
+    /// Claude Code's compaction call on the Messages wire is answered from IS —
+    /// the same block the fork rebuild installs — instead of calling a model,
+    /// and the reply is an ordinary Anthropic message body.
+    func testAnthropicCompactionRequestIsAnsweredFromIS() async throws {
+        setenv("VERICARRY_DIGEST_PREFIX_SUBSTITUTION", "1", 1)
+        let session = "anthropic-compact-answer-\(UUID().uuidString)"
+        try await withServer {
+            let first = try await self.dispatchAnthropic(
+                session: session, messages: [self.anthropicUser("Q1-CANS")])
+            XCTAssertEqual(first.status, 200, "\(first.body)")
+            try await self.waitUntil("turn 1 digest written at settle") {
+                try self.digestText(session: session, turn: 1) != nil
+            }
+            let calls = self.stub.generate
+            let compact = try await self.dispatchAnthropic(
+                session: session,
+                messages: [
+                    self.anthropicUser("Q1-CANS"),
+                    self.anthropicAssistant("A1-CANS"),
+                    self.anthropicUser(
+                        "Your task is to create a detailed summary of the conversation "
+                            + "so far, paying close attention to the user's explicit requests."),
+                ])
+            XCTAssertEqual(compact.status, 200, compact.raw)
+            XCTAssertEqual(self.stub.generate, calls,
+                           "the compaction request spends no model call")
+            let blocks = compact.body["content"] as? [[String: Any]]
+            let text = blocks?.first?["text"] as? String ?? ""
+            XCTAssertTrue(text.hasPrefix("[VeriCarry rebuild]"), text)
+            XCTAssertTrue(text.contains("Q1-CANS"), "the block carries the settled turn")
+            XCTAssertEqual(compact.body["stop_reason"] as? String, "end_turn")
+        }
+    }
+
+    /// Streaming form: the same answer in the event sequence Claude Code parses.
+    func testAnthropicCompactionAnswerStreamsInTheClientVocabulary() async throws {
+        setenv("VERICARRY_DIGEST_PREFIX_SUBSTITUTION", "1", 1)
+        let session = "anthropic-compact-stream-\(UUID().uuidString)"
+        try await withServer {
+            let first = try await self.dispatchAnthropic(
+                session: session, messages: [self.anthropicUser("Q1-CASS")], stream: true)
+            XCTAssertEqual(first.status, 200, first.raw)
+            try await self.waitUntil("turn 1 digest written at settle") {
+                try self.digestText(session: session, turn: 1) != nil
+            }
+            let calls = self.stub.generate
+            let compact = try await self.dispatchAnthropic(
+                session: session,
+                messages: [
+                    self.anthropicUser("Q1-CASS"),
+                    self.anthropicAssistant("A1-CASS"),
+                    self.anthropicUser(
+                        "Your task is to create a detailed summary of the conversation "
+                            + "so far, paying close attention to the user's explicit requests."),
+                ],
+                stream: true)
+            XCTAssertEqual(compact.status, 200, compact.raw)
+            XCTAssertEqual(self.stub.generate, calls,
+                           "the streaming compaction request spends no model call")
+            XCTAssertTrue(compact.raw.contains("event: message_start"))
+            XCTAssertTrue(compact.raw.contains("[VeriCarry rebuild]"))
+            XCTAssertTrue(compact.raw.contains("Q1-CASS"))
+            XCTAssertTrue(compact.raw.contains("event: message_stop"))
+        }
+    }
+
     /// R-33: a covered turn folds on first arrival even when its digest is
     /// longer than the short answer it replaces. Rendering adds no separate,
     /// hardcoded VeriCarry-specific instruction block.

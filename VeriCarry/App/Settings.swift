@@ -11,6 +11,7 @@ struct Settings: View {
     @State var cloudAPIName = "Cloud API"
     @State var cloudAPIBaseURL = "https://api.openai.com/v1"
     @State var cloudAPIModel = ""
+    @State var cloudAPIAlias = ""
     @State var cloudAPIWire: CloudAPIProfile.Wire = .chat
     /// Engine parameters expand only after a local model is selected; collapse on save.
     @State var showEngineParams = false

@@ -84,7 +84,8 @@ extension HTTPServer {
         settlementID: String?,
         stateID: String?,
         completion: GenerationCompletion,
-        producedToolCalls: Bool = false
+        producedToolCalls: Bool = false,
+        wire: String = "responses"
     ) throws -> LiveDigestJob? {
         let text = assistantText.trimmingCharacters(in: .whitespacesAndNewlines)
         // The client's compaction round trip is not a conversation turn on this
@@ -92,7 +93,7 @@ extension HTTPServer {
         // settle and the answer must not become a ledger row (it would be the
         // "question" of the resumed turn and a digest of compaction noise).
         guard try settleGatePasses(
-            wire: "responses",
+            wire: wire,
             turn: turn,
             text: text,
             completion: completion,
@@ -110,7 +111,7 @@ extension HTTPServer {
             sameRenderedBytes: turn.renderedBlockMatchesCandidate)
         if rebound {
             RuntimeTraceLogger.shared.trace(
-                "[SETTLE_REBIND] wire=responses session=\(RuntimeTraceLogger.short(turn.sessionID)) "
+                "[SETTLE_REBIND] wire=\(wire) session=\(RuntimeTraceLogger.short(turn.sessionID)) "
                     + "from=\(RuntimeTraceLogger.short(turn.renderedResolution.demandID)) "
                     + "to=\(RuntimeTraceLogger.short(settleResolution.demandID)) basis=resultSHA256")
         }
@@ -121,7 +122,7 @@ extension HTTPServer {
                 let linkedStateID = stateID ?? settleResolution.stateID,
                 !linkedStateID.isEmpty else {
                 RuntimeTraceLogger.shared.trace(
-                    "[SETTLE_SKIP] wire=responses reason=incomplete_continuation_identity "
+                    "[SETTLE_SKIP] wire=\(wire) reason=incomplete_continuation_identity "
                         + "session=\(RuntimeTraceLogger.short(turn.sessionID)) settlement_written=0 chat_committed=0")
                 throw ESISDatabase.DatabaseError.sql(
                     "Responses settlement: continuation identity is incomplete")
@@ -139,7 +140,7 @@ extension HTTPServer {
                     actions: ["responses.completion"], query: turn.query)
             } catch {
                 RuntimeTraceLogger.shared.trace(
-                    "[SETTLE_REJECT] wire=responses reason=\"\(error)\" "
+                    "[SETTLE_REJECT] wire=\(wire) reason=\"\(error)\" "
                         + "session=\(RuntimeTraceLogger.short(turn.sessionID)) settlement_written=0 chat_committed=0")
                 throw error
             }
@@ -170,7 +171,7 @@ extension HTTPServer {
                     eligibility: turn.eligibility, requestID: turn.requestID))
             if committed.reused {
                 RuntimeTraceLogger.shared.trace(
-                    "[SETTLE_REUSE] wire=responses settlement=\(committed.settlementID) "
+                    "[SETTLE_REUSE] wire=\(wire) settlement=\(committed.settlementID) "
                         + "session=\(RuntimeTraceLogger.short(turn.sessionID)) reused=1 settlement_written=0")
             }
             if Self.digestPrefixSubstitutionEnabled {
@@ -179,7 +180,7 @@ extension HTTPServer {
             return nil
         } catch {
             RuntimeTraceLogger.shared.trace(
-                "[SETTLE_REJECT] wire=responses reason=\"\(error)\" "
+                "[SETTLE_REJECT] wire=\(wire) reason=\"\(error)\" "
                     + "session=\(RuntimeTraceLogger.short(turn.sessionID)) settlement_written=0 chat_committed=0")
             throw error
         }
@@ -220,6 +221,97 @@ extension HTTPServer {
                     content: reuse.text, calls: [])),
             output: output,
             response: response)
+    }
+
+    /// Serve a settled answer on a Responses request that bypassed the local
+    /// engine — the cloud passthrough relay runs the shared host half but has
+    /// no local handler to short-circuit, so the zero-call answer has to be
+    /// rendered here in the client's own wire form (body or SSE).
+    @discardableResult
+    func serveResponsesReuse(
+        _ reuse: ReusableAnswer,
+        parsed: ResponsesParsedRequest,
+        json: [String: Any],
+        context: ConnectionContext
+    ) -> Bool {
+        if (json["stream"] as? Bool) == true {
+            return emitResponsesReuseStream(
+                reuse, parsed: parsed, json: json, context: context)
+        }
+        let created = Int(Date().timeIntervalSince1970)
+        let output = buildResponsesOutput(content: reuse.text, calls: [])
+        var response = makeResponseObject(
+            responseId: parsed.responseId,
+            created: created,
+            json: json,
+            output: output,
+            usage: nil,
+            completion: .complete)
+        response["vericarry"] = answerReuseBlock(reuse)
+        storeReusedResponsesAnswer(
+            reuse, parsed: parsed, json: json, output: output, response: response)
+        guard !context.closed else { return false }
+        sendJSON(response, status: 200, on: context.connection, context: context)
+        RuntimeTraceLogger.shared.trace(
+            "[IS_REUSE_SERVE] wire=responses mode=body model_calls=0 "
+                + "session=\(RuntimeTraceLogger.short(parsed.sessionId))")
+        return true
+    }
+
+    /// The streaming counterpart: `created` / `in_progress` / the assistant
+    /// message / `completed`, the same event sequence `emitCompactionAnswer`
+    /// emits, so a client reads the reused text through the machine it already
+    /// parses.
+    private func emitResponsesReuseStream(
+        _ reuse: ReusableAnswer,
+        parsed: ResponsesParsedRequest,
+        json: [String: Any],
+        context: ConnectionContext
+    ) -> Bool {
+        var headers = corsHeaders()
+        headers["Content-Type"] = "text/event-stream; charset=utf-8"
+        headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        headers["X-Accel-Buffering"] = "no"
+        headers["X-Request-Id"] = context.requestId
+        guard sendResponse(
+            status: 200, headers: headers, body: Data(),
+            on: context.connection, context: context, close: false)
+        else { return false }
+        let created = Int(Date().timeIntervalSince1970)
+        let state = ResponsesStreamState()
+        let initial = makeInProgressResponse(
+            responseId: parsed.responseId, created: created, json: json)
+        var events: [[String: Any]] = [
+            [
+                "type": "response.created",
+                "sequence_number": state.nextSequence(),
+                "response": initial,
+            ],
+            [
+                "type": "response.in_progress",
+                "sequence_number": state.nextSequence(),
+                "response": initial,
+            ],
+        ]
+        events += state.appendAssistantText(reuse.text)
+        events += state.closeAssistantMessage()
+        let output = state.snapshotOutputItems()
+        var response = makeResponseObject(
+            responseId: parsed.responseId, created: created, json: json,
+            output: output, usage: nil, completion: .complete)
+        response["vericarry"] = answerReuseBlock(reuse)
+        storeReusedResponsesAnswer(
+            reuse, parsed: parsed, json: json, output: output, response: response)
+        events.append([
+            "type": "response.completed",
+            "sequence_number": state.nextSequence(),
+            "response": response,
+        ])
+        enqueueResponsesEvents(context: context, events: events, close: true)
+        RuntimeTraceLogger.shared.trace(
+            "[IS_REUSE_SERVE] wire=responses mode=stream model_calls=0 "
+                + "session=\(RuntimeTraceLogger.short(parsed.sessionId))")
+        return true
     }
 
 

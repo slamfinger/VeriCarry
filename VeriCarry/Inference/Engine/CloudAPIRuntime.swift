@@ -162,7 +162,8 @@ nonisolated final class CloudAPIGenerationProvider: @unchecked Sendable {
         profile: CloudAPIProfile,
         apiKey: String,
         model: String? = nil,
-        contextWindow: Int? = nil
+        contextWindow: Int? = nil,
+        routeID: String? = nil
     ) throws {
         _ = apiKey
         let trimmedModel = (model ?? profile.model)
@@ -178,7 +179,11 @@ nonisolated final class CloudAPIGenerationProvider: @unchecked Sendable {
             wire: profile.wire)
         try normalized.validate()
         self.profile = normalized
-        self.routeModelID = trimmedModel
+        // The name a client asks for (an alias) and the name the upstream reads
+        // from `model` are two things; absent an alias they are the same string.
+        let trimmedRoute = (routeID ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        self.routeModelID = trimmedRoute.isEmpty ? trimmedModel : trimmedRoute
         self.providerModelID = trimmedModel
         self.contextWindow = contextWindow
     }
@@ -227,9 +232,9 @@ nonisolated final class CloudAPIGenerationProvider: @unchecked Sendable {
         onReasoning: @escaping @Sendable (String) -> Void
     ) async throws -> GenerationResult {
         throw ServiceError.backendNotAvailable(
-            "Cloud model \(routeModelID) is served by its declared "
-                + "\(profile.wire.rawValue) wire; use /v1/chat/completions, "
-                + "/v1/responses or /v1/messages")
+            "Cloud model \(routeModelID) is declared on the "
+                + "\(profile.wire.rawValue) wire; this endpoint does not relay "
+                + "cloud models. Call \(profile.wire.endpointPath).")
     }
 
     func cancel(requestId: String) {}
@@ -253,10 +258,19 @@ nonisolated public struct PassthroughRoute: Sendable {
 /// instance that accepted them, so their cancellation still reaches the right
 /// URLSession task after a profile change.
 nonisolated public final class CloudAPIRouteRegistry: @unchecked Sendable {
+    /// One route row: the wire a client reaches it on plus the name the client
+    /// asks for. The same model id may be declared on two wires at once (one
+    /// vendor's responses and anthropic endpoints), so the name alone is not
+    /// the key.
+    struct RouteKey: Hashable, Sendable {
+        let wire: CloudAPIProfile.Wire
+        let modelID: String
+    }
+
     private struct State {
-        /// The declarations actually in effect, keyed by model name itself. Each
-        /// declaration adds one more entry to `/v1/models`, so Agents can pick.
-        var providers: [String: CloudAPIGenerationProvider] = [:]
+        /// The declarations actually in effect, keyed by wire and client-facing
+        /// name. Each entry adds one row to `/v1/models`, so Agents can pick.
+        var providers: [RouteKey: CloudAPIGenerationProvider] = [:]
         var active: [String: CloudAPIGenerationProvider] = [:]
     }
 
@@ -299,9 +313,11 @@ nonisolated public final class CloudAPIRouteRegistry: @unchecked Sendable {
     /// Replaces the whole declaration table. In-flight requests keep the provider
     /// they were accepted by in their `active` slot, so cancel still reaches it.
     func install(_ providers: [CloudAPIGenerationProvider]) {
-        var table: [String: CloudAPIGenerationProvider] = [:]
+        var table: [RouteKey: CloudAPIGenerationProvider] = [:]
         for provider in providers {
-            table[provider.routeModelID] = provider
+            table[RouteKey(
+                wire: provider.profile.wire,
+                modelID: provider.routeModelID)] = provider
         }
         state.withLock { $0.providers = table }
         // A refresh is a new statement of what the host can reach; an earlier
@@ -311,14 +327,14 @@ nonisolated public final class CloudAPIRouteRegistry: @unchecked Sendable {
 
     var modelEntries: [[String: Any]] {
         state.withLock { current in
-            current.providers.keys.sorted().compactMap {
-                current.providers[$0]?.modelEntry
-            }
+            current.providers.keys
+                .sorted { ($0.modelID, $0.wire.rawValue) < ($1.modelID, $1.wire.rawValue) }
+                .compactMap { current.providers[$0]?.modelEntry }
         }
     }
 
     var modelIDs: [String] {
-        state.withLock { $0.providers.keys.sorted() }
+        state.withLock { Set($0.providers.keys.map(\.modelID)).sorted() }
     }
 
     /// Fallback when no model is specified: the lexicographically first name, so
@@ -332,7 +348,21 @@ nonisolated public final class CloudAPIRouteRegistry: @unchecked Sendable {
     }
 
     func contains(modelID: String) -> Bool {
-        state.withLock { $0.providers[modelID] != nil }
+        state.withLock { current in
+            CloudAPIProfile.Wire.allCases.contains { wire in
+                current.providers[RouteKey(wire: wire, modelID: modelID)] != nil
+            }
+        }
+    }
+
+    /// Every wire a cloud model is declared on. Read only to explain a call on a
+    /// wire that has no route for it, without hard-coding an endpoint list.
+    func wires(forModelID modelID: String) -> [CloudAPIProfile.Wire] {
+        state.withLock { current in
+            CloudAPIProfile.Wire.allCases.filter { wire in
+                current.providers[RouteKey(wire: wire, modelID: modelID)] != nil
+            }
+        }
     }
 
     /// Admits a name no configured list carried at startup. Only a provider's own
@@ -417,7 +447,11 @@ nonisolated public final class CloudAPIRouteRegistry: @unchecked Sendable {
                 let provider = try CloudAPIGenerationProvider(
                     profile: profile, apiKey: apiKey, model: model.id,
                     contextWindow: model.contextWindow)
-                state.withLock { $0.providers[modelID] = provider }
+                state.withLock {
+                    $0.providers[RouteKey(
+                        wire: provider.profile.wire,
+                        modelID: modelID)] = provider
+                }
                 RuntimeTraceLogger.shared.trace(
                     "[CLOUD_ROUTE] probed id=\(modelID) provider=\(profile.name)")
                 return .listed
@@ -435,14 +469,17 @@ nonisolated public final class CloudAPIRouteRegistry: @unchecked Sendable {
     }
 
     /// A same-wire upstream: the provider declared a protocol VeriCarry can forward
-    /// verbatim instead of decoding to Chat Completions and re-encoding. Every
-    /// declared wire qualifies; nil means "not a cloud route".
-    func passthroughRoute(modelID: String) -> PassthroughRoute? {
-        let profile = state.withLock { $0.providers[modelID]?.profile }
+    /// verbatim instead of decoding to Chat Completions and re-encoding. Looked up
+    /// per wire, so the same name may answer on several wires at once; nil means
+    /// "no route for this name on this wire".
+    func passthroughRoute(
+        modelID: String, wire: CloudAPIProfile.Wire
+    ) -> PassthroughRoute? {
+        let profile = state.withLock {
+            $0.providers[RouteKey(wire: wire, modelID: modelID)]?.profile
+        }
         guard let profile else { return nil }
-        guard let key = try? CloudAPIKeychainStore.shared.read(
-            credentialID: profile.credentialID)
-        else { return nil }
+        guard let key = try? credentialReader(profile.credentialID) else { return nil }
         return PassthroughRoute(profile: profile, apiKey: key)
     }
 
@@ -457,9 +494,14 @@ nonisolated public final class CloudAPIRouteRegistry: @unchecked Sendable {
         onReasoning: @escaping @Sendable (String) -> Void
     ) async throws -> GenerationResult {
         let provider = state.withLock { current -> CloudAPIGenerationProvider? in
-            guard let provider = current.providers[modelID] else { return nil }
-            current.active[requestId] = provider
-            return provider
+            for wire in CloudAPIProfile.Wire.allCases {
+                if let provider = current.providers[
+                    RouteKey(wire: wire, modelID: modelID)] {
+                    current.active[requestId] = provider
+                    return provider
+                }
+            }
+            return nil
         }
         guard let provider else {
             // A local id that is on disk but not serving is a switch, not a

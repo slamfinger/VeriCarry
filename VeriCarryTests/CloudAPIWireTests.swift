@@ -59,4 +59,36 @@ final class CloudAPIWireTests: XCTestCase {
         profile.wire = .anthropic
         XCTAssertNoThrow(try profile.validate())
     }
+
+    /// Alias is optional: absent or blank decodes to nil, a real one survives a
+    /// round trip, and the endpoint path table stays the one source of paths.
+    func testAliasIsOptionalAndSurvivesRoundTrip() throws {
+        let profile = CloudAPIProfile(
+            name: "bailian-anthropic",
+            baseURL: "\(bailian)/apps/anthropic",
+            model: "deepseek-v4.1-flash-1214",
+            alias: "  claude-sonnet-5  ",
+            wire: .anthropic)
+        XCTAssertEqual(profile.alias, "claude-sonnet-5")
+        let decoded = try JSONDecoder().decode(
+            CloudAPIProfile.self, from: JSONEncoder().encode(profile))
+        XCTAssertEqual(decoded.alias, "claude-sonnet-5")
+
+        let withoutAlias = Data("""
+            {"id":"p3","name":"x","baseURL":"https://api.example.com/v1",
+             "model":"m","wire":"responses"}
+            """.utf8)
+        XCTAssertNil(try JSONDecoder().decode(
+            CloudAPIProfile.self, from: withoutAlias).alias)
+        let blankAlias = Data("""
+            {"id":"p4","name":"x","baseURL":"https://api.example.com/v1",
+             "model":"m","alias":"   "}
+            """.utf8)
+        XCTAssertNil(try JSONDecoder().decode(
+            CloudAPIProfile.self, from: blankAlias).alias)
+
+        XCTAssertEqual(CloudAPIProfile.Wire.chat.endpointPath, "/v1/chat/completions")
+        XCTAssertEqual(CloudAPIProfile.Wire.responses.endpointPath, "/v1/responses")
+        XCTAssertEqual(CloudAPIProfile.Wire.anthropic.endpointPath, "/v1/messages")
+    }
 }

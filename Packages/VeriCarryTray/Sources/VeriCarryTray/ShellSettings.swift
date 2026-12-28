@@ -48,10 +48,13 @@ public struct ShellSettings: Equatable, Sendable {
         public var name: String
         public var baseURL: String
         public var model: String
+        /// Optional client-facing name (`CloudAPIProfile.alias`); carried through
+        /// so a tray save does not drop a field the app wrote.
+        public var alias: String?
         public var wire: Wire
 
         private enum CodingKeys: String, CodingKey {
-            case id, name, baseURL, model, wire
+            case id, name, baseURL, model, alias, wire
         }
 
         public init(
@@ -59,12 +62,14 @@ public struct ShellSettings: Equatable, Sendable {
             name: String = "",
             baseURL: String = "",
             model: String = "",
+            alias: String? = nil,
             wire: Wire = .chat
         ) {
             self.id = id
             self.name = name
             self.baseURL = baseURL
             self.model = model
+            self.alias = alias
             self.wire = wire
         }
 
@@ -76,6 +81,10 @@ public struct ShellSettings: Equatable, Sendable {
             name = try container.decode(String.self, forKey: .name)
             baseURL = try container.decode(String.self, forKey: .baseURL)
             model = try container.decode(String.self, forKey: .model)
+            let decodedAlias = (try? container.decodeIfPresent(String.self, forKey: .alias)) ?? nil
+            let trimmedAlias = decodedAlias?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            alias = trimmedAlias.isEmpty ? nil : trimmedAlias
             let declared = (try? container.decodeIfPresent(Wire.self, forKey: .wire)) ?? nil
             wire = declared ?? .chat
         }
@@ -245,6 +254,9 @@ public struct ShellSettings: Equatable, Sendable {
                 copy.name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
                 copy.baseURL = profile.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
                 copy.model = profile.model.trimmingCharacters(in: .whitespacesAndNewlines)
+                let alias = profile.alias?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                copy.alias = alias.isEmpty ? nil : alias
                 return copy
             }
             let encoder = JSONEncoder()

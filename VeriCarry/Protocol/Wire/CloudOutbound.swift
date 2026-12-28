@@ -497,12 +497,14 @@ extension CloudOutbound {
             guard let object = entry as? [String: Any],
                   let role = object["role"] as? String,
                   role == "user" || role == "assistant"
+                    || role == "system" || role == "developer"
             else {
                 // The adapter refuses the whole request on this shape, so its
                 // rendered array is empty and no slot may claim an element.
                 return []
             }
             let isAssistant = role == "assistant"
+            let isUser = role == "user"
             if object["content"] is String {
                 slots.append(.message(j))
                 continue
@@ -526,7 +528,7 @@ extension CloudOutbound {
                 case "tool_use" where isAssistant:
                     guard block["id"] is String, block["name"] is String else { return [] }
                     calls += 1
-                case "tool_result" where !isAssistant:
+                case "tool_result" where isUser:
                     guard block["tool_use_id"] is String else { return [] }
                     results.append(b)
                 default:
@@ -535,9 +537,14 @@ extension CloudOutbound {
             }
             if isAssistant {
                 if calls > 0 || !text.isEmpty || hasOpaque { slots.append(.message(j)) }
-            } else {
+            } else if isUser {
                 if !text.isEmpty || hasOpaque { slots.append(.message(j)) }
                 for b in results { slots.append(.block(message: j, block: b)) }
+            } else if !text.isEmpty || hasOpaque {
+                // A `system` / `developer` entry is one rendered message, like
+                // the adapter builds it: its text (and any opaque blocks) keeps
+                // its own slot, never folded into the top-level `system`.
+                slots.append(.message(j))
             }
         }
         return slots

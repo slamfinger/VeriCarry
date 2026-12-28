@@ -171,6 +171,21 @@ final class HTTPChatParamsTests: XCTestCase {
         XCTAssertEqual(recorder.seen, [])
     }
 
+    /// A model declared on another wire is refused with the wire it does have,
+    /// read from the routing table — no hard-coded endpoint list. A name no wire
+    /// declares (a local model) is not refused here: the local path keeps it.
+    func testWireMismatchRefusalNamesTheDeclaredWire() {
+        let server = makeServer(cloudModelWiresProvider: { modelID in
+            modelID == "qwen3.8-max" ? [.responses] : []
+        })
+        let refusal = server.cloudWireMismatchRefusal("qwen3.8-max", wire: .anthropic)
+        XCTAssertEqual(refusal?.status, 400)
+        XCTAssertTrue(refusal?.message.contains("responses (/v1/responses)") == true)
+        XCTAssertTrue(refusal?.message.contains("Anthropic Messages") == true)
+        XCTAssertNil(server.cloudWireMismatchRefusal("qwen3.8-max", wire: .responses))
+        XCTAssertNil(server.cloudWireMismatchRefusal("local", wire: .anthropic))
+    }
+
     func testMalformedModelFieldIsRefusedBeforeProbing() async {
         let recorder = ProbeRecorder(answers: [:])
         let server = makeServer(unknownModelProbe: { await recorder.probe($0) })
@@ -1254,6 +1269,7 @@ final class HTTPChatParamsTests: XCTestCase {
         port: Int = 0,
         additionalModels: @escaping @Sendable () -> [[String: Any]] = { [] },
         unknownModelProbe: (@Sendable (String) async -> CloudModelProbeOutcome)? = nil,
+        cloudModelWiresProvider: (@Sendable (String) -> [CloudAPIProfile.Wire])? = nil,
         baseConfigProvider: @escaping () -> ModelConfig = { ModelConfig() },
         onGenerate: @escaping @Sendable () -> Void = {}
     ) -> HTTPServer {
@@ -1280,6 +1296,7 @@ final class HTTPChatParamsTests: XCTestCase {
             checkHealthHandler: { true },
             additionalModelEntriesProvider: additionalModels,
             baseConfigProvider: baseConfigProvider,
+            cloudModelWiresProvider: cloudModelWiresProvider,
             unknownModelProbe: unknownModelProbe
         )
     }

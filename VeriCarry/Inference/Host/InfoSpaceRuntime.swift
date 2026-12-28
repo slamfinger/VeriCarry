@@ -126,8 +126,11 @@ public final class InformationSpaceRuntime: Runtime, @unchecked Sendable {
             cancelGenerationHandler: { requestId in
                 cloudRoutes.cancel(requestId: requestId)
             },
-            passthroughProfileProvider: { modelID in
-                cloudRoutes.passthroughRoute(modelID: modelID)
+            passthroughProfileProvider: { modelID, wire in
+                cloudRoutes.passthroughRoute(modelID: modelID, wire: wire)
+            },
+            cloudModelWiresProvider: { modelID in
+                cloudRoutes.wires(forModelID: modelID)
             },
             unknownModelProbe: { modelID in
                 await cloudRoutes.probe(modelID: modelID)

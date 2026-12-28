@@ -18,6 +18,7 @@ extension Settings {
         cloudAPIName = profile.name
         cloudAPIBaseURL = profile.baseURL
         cloudAPIModel = profile.model
+        cloudAPIAlias = profile.alias ?? ""
         cloudAPIWire = profile.wire
         cloudAPIKey = ""
         cloudAPICredentialSaved = (try? CloudAPIKeychainStore.shared.read(
@@ -31,6 +32,7 @@ extension Settings {
         cloudAPIName = "Cloud API"
         cloudAPIBaseURL = "https://api.openai.com/v1"
         cloudAPIModel = ""
+        cloudAPIAlias = ""
         cloudAPIWire = .chat
         cloudAPIKey = ""
         cloudAPICredentialSaved = false
@@ -39,11 +41,14 @@ extension Settings {
 
     @discardableResult
     func saveCloudAPISettings() -> Bool {
+        let aliasText = cloudAPIAlias.trimmingCharacters(
+            in: .whitespacesAndNewlines)
         let profile = CloudAPIProfile(
             id: cloudAPIProfileID,
             name: cloudAPIName.trimmingCharacters(in: .whitespacesAndNewlines),
             baseURL: cloudAPIBaseURL.trimmingCharacters(in: .whitespacesAndNewlines),
             model: cloudAPIModel.trimmingCharacters(in: .whitespacesAndNewlines),
+            alias: aliasText.isEmpty ? nil : aliasText,
             wire: cloudAPIWire)
         do {
             try profile.validate()
@@ -90,7 +95,8 @@ extension Settings {
         } else {
             list = models.joined(separator: "、")
         }
-        return "\(list) · \(profile.baseURL)"
+        let alias = profile.alias.map { "别名 \($0) → " } ?? ""
+        return "\(alias)\(list) · \(profile.baseURL)"
     }
 
     /// Delete a declaration: route, settings, Keychain Key go together; empty list

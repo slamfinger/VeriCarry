@@ -215,6 +215,31 @@ final class AnthropicMessagesTests: XCTestCase {
         XCTAssertNil(HTTPServer.anthropicToolChoice(["type": "surprise"]))
     }
 
+    /// The shape reading has to call a Messages request "messages" even when the
+    /// client carries its system prompt only as message entries (no top-level
+    /// `system`): the wire's own `anthropic-version` header decides that case,
+    /// and a chat client's identical body without the header stays "chat".
+    func testShapeWireNameReadsAnthropicWithoutTopLevelSystem() {
+        let body: [String: Any] = [
+            "model": "claude-sonnet-5",
+            "messages": [
+                ["role": "user", "content": [["type": "text", "text": "hi"]]],
+            ],
+        ]
+        XCTAssertEqual(HTTPServer.wireName(json: body), "chat")
+        XCTAssertEqual(
+            HTTPServer.wireName(json: body, headers: ["anthropic-version": "2023-06-01"]),
+            "messages")
+        XCTAssertEqual(
+            HTTPServer.wireName(
+                json: body, headers: ["content-type": "application/json"]),
+            "chat")
+        XCTAssertEqual(
+            HTTPServer.wireName(
+                json: body.merging(["system": "top-level"]) { _, new in new }),
+            "messages")
+    }
+
     /// Each SSE frame is `event: <type>` plus a `data:` JSON line.
     private func decodeFrames(_ data: Data) throws -> [[String: Any]] {
         let frames = String(decoding: data, as: UTF8.self)

@@ -95,21 +95,8 @@ extension HTTPServer {
         // request goes up with the host's render written back onto its `input`
         // items (see `CloudOutbound`), and the provider's own body comes back
         // byte for byte.
-        if let route = passthroughProfileProvider?(
-            parsed.config.requestedModelID ?? modelId) {
-            guard route.profile.wire == .responses else {
-                let endpoint: String =
-                    route.profile.wire == .anthropic
-                    ? "/v1/messages" : "/v1/chat/completions"
-                sendError(
-                    "Model \"\(parsed.config.requestedModelID ?? modelId)\" is "
-                        + "served by an \(route.profile.wire.rawValue) upstream; "
-                        + "use \(endpoint)",
-                    status: 400,
-                    on: context.connection,
-                    context: context)
-                return
-            }
+        let requested = parsed.config.requestedModelID ?? modelId
+        if let route = passthroughProfileProvider?(requested, .responses) {
             await withTurn(
                 json: json, headers: headers, parsed: parsed,
                 endpoint: "responses", context: context
@@ -117,8 +104,14 @@ extension HTTPServer {
                 await forwardWholeBody(
                     route: route,
                     summarize: ResponsesPassthrough.summarizeResponsesBody,
-                    style: .responses, context: context, sink: sink)
+                    style: .responses, headers: headers, context: context, sink: sink)
             }
+            return
+        }
+        if let refusal = cloudWireMismatchRefusal(requested, wire: .responses) {
+            sendError(
+                refusal.message, status: refusal.status,
+                on: context.connection, context: context)
             return
         }
 

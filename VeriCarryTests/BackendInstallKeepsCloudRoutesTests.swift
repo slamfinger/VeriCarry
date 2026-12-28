@@ -22,10 +22,10 @@ final class BackendInstallKeepsCloudRoutesTests: XCTestCase {
         }
         let list: HTTPServer.ListBranchesHandler = { _, _ in [] }
         let health: HTTPServer.CheckHealthHandler = { true }
-        let passthrough: (@Sendable (String) -> PassthroughRoute?)?
+        let passthrough: (@Sendable (String, CloudAPIProfile.Wire) -> PassthroughRoute?)?
         let probe: (@Sendable (String) async -> CloudModelProbeOutcome)?
         if withCloudRoutes {
-            passthrough = { _ in nil }
+            passthrough = { _, _ in nil }
             probe = { _ in .notListed }
         } else {
             passthrough = nil

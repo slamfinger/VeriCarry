@@ -449,6 +449,53 @@ final class CloudOutboundTests: XCTestCase {
         XCTAssertEqual(blocks[2]["type"] as? String, "image")
     }
 
+    /// A Claude Code `role: "system"` entry riding inside `messages` keeps its
+    /// own slot; a prefix written back to it inserts one text block and leaves
+    /// the client's cached block byte-identical, like any other message.
+    func testAnthropicRoleSystemMessageAlignsAndKeepsItsBlock() throws {
+        let json: [String: Any] = [
+            "model": "cloud:route",
+            "system": "client-system",
+            "messages": [
+                ["role": "user", "content": "question"],
+                [
+                    "role": "system",
+                    "content": [[
+                        "type": "text", "text": "ENV-BLOCK",
+                        "cache_control": ["type": "ephemeral"],
+                    ]],
+                ],
+            ],
+        ]
+        let messages: [JSONValue] = [
+            .object(["role": .string("system"), "content": .string("client-system")]),
+            .object(["role": .string("user"), "content": .string("question")]),
+            .object(["role": .string("system"), "content": .string("ENV-BLOCK")]),
+        ]
+        XCTAssertEqual(
+            CloudOutbound.anthropicSlots(system: json["system"], messages: json["messages"]),
+            [.system, .message(0), .message(1)])
+        let out = CloudOutbound.anthropic(json: json, messages: messages)
+        XCTAssertTrue(out.aligned)
+        let rendered: [JSONValue] = [
+            .object(["role": .string("system"), "content": .string("client-system")]),
+            .object(["role": .string("user"), "content": .string("question")]),
+            .object([
+                "role": .string("system"), "content": .string("prefix\n\nENV-BLOCK"),
+            ]),
+        ]
+        let applied = try XCTUnwrap(out.applying(rendered))
+        let rawMessages = try XCTUnwrap(applied.body["messages"] as? [[String: Any]])
+        let blocks = try XCTUnwrap(rawMessages[1]["content"] as? [[String: Any]])
+        XCTAssertEqual(blocks.count, 2)
+        XCTAssertEqual(blocks[0]["type"] as? String, "text")
+        XCTAssertEqual(blocks[0]["text"] as? String, "prefix\n\n")
+        XCTAssertEqual(blocks[1]["text"] as? String, "ENV-BLOCK")
+        XCTAssertEqual(
+            (blocks[1]["cache_control"] as? [String: Any])?["type"] as? String,
+            "ephemeral")
+    }
+
     /// `/v1/messages` writes the contract into `system` before the turn parses
     /// the body. The render sees that marker and leaves the block alone, and
     /// the write-back must not add a second copy.

@@ -96,6 +96,24 @@ final class RequestIdentityRulesTests: XCTestCase {
         XCTAssertNil(RequestIdentityRules.resolveExplicitSession(from: [:], headers: [:]))
     }
 
+    /// Claude Code puts its conversation id inside `metadata.user_id`, a JSON
+    /// string rather than a top-level field. Reading it keeps one Claude Code
+    /// conversation in one information scope instead of falling back to the
+    /// opening-text hash every turn.
+    func testResolveExplicitSessionReadsClaudeCodeMetadataUserId() {
+        let claudeMetadata = """
+            {"device_id":"dev-1","account_uuid":"acct-1","session_id":"cc-session-42"}
+            """
+        XCTAssertEqual(
+            RequestIdentityRules.resolveExplicitSession(
+                from: ["metadata": ["user_id": claudeMetadata]],
+                headers: [:]),
+            "cc-session-42")
+        XCTAssertNil(RequestIdentityRules.resolveExplicitSession(
+            from: ["metadata": ["user_id": "not-json"]],
+            headers: [:]))
+    }
+
     func testResolveExplicitBranchPrecedence() {
         XCTAssertEqual(
             RequestIdentityRules.resolveExplicitBranch(

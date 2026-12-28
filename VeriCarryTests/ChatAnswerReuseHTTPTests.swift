@@ -289,6 +289,140 @@ final class ChatAnswerReuseHTTPTests: XCTestCase {
             status: sent.statusCode, raw: responseData ?? Data(), generate: stub.generate)
     }
 
+    /// The Anthropic Messages wire Claude Code speaks: `messages` carries
+    /// Claude Code's `role:"system"` entries and the conversation id rides in
+    /// `metadata.user_id`, so both the wire adaptation and the reuse gate are
+    /// exercised in the shape the client actually sends.
+    @MainActor
+    private func dispatchAnthropic(
+        session: String, input: String, stream: Bool
+    ) async throws -> Outcome {
+        let stub = self.stub!
+        let body: [String: Any] = [
+            "model": "chat-answer-reuse-http-test",
+            "max_tokens": 64,
+            "system": "You are Claude Code.",
+            "stream": stream,
+            "messages": [
+                ["role": "user", "content": [["type": "text", "text": input]]],
+                ["role": "system", "content": [["type": "text", "text": "<env>cwd=/tmp</env>"]]],
+            ],
+            "metadata": ["user_id": "{\"session_id\":\"\(session)\"}"],
+        ]
+        let payload = try JSONSerialization.data(withJSONObject: body)
+        var lastError: Error?
+        var responseData: Data?
+        var httpResponse: HTTPURLResponse?
+        for _ in 0..<3 {
+            do {
+                let result = try await LOCALBAuthorizedE2E.send(
+                    host: host, port: port, method: "POST",
+                    path: "/v1/messages",
+                    contentType: "application/json", body: payload,
+                    additionalHeaders: [
+                        "anthropic-version": "2023-06-01",
+                        "anthropic-beta": "claude-code-20250219",
+                    ])
+                responseData = result.0
+                httpResponse = result.1
+                break
+            } catch let error as URLError
+            where error.code == .cannotConnectToHost || error.code == .networkConnectionLost {
+                lastError = error
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+        }
+        let sent = try XCTUnwrap(
+            httpResponse,
+            "authorized Anthropic request never reached the server: \(String(describing: lastError))")
+        return Outcome(
+            status: sent.statusCode, raw: responseData ?? Data(), generate: stub.generate)
+    }
+
+    /// The `vericarry` block of an Anthropic body (non-streaming) — the
+    /// streaming form carries no block, only `message_start`/`message_stop`.
+    private func anthropicReuseBlock(_ raw: Data) -> [String: Any]? {
+        guard let object = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any],
+              let block = object["vericarry"] as? [String: Any],
+              block["answer_reuse"] != nil
+        else { return nil }
+        return block
+    }
+
+    /// The Anthropic body path hands the response to the client BEFORE it
+    /// settles (`answerAnthropicWhole` sends, then calls `sink.settle`), so a
+    /// repeat dispatched the instant the body lands can still reach the model
+    /// and flake. Wait for the settlement row that authorizes the reuse.
+    private func waitForSettlement(session: String) async throws {
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            if try scalar(
+                "SELECT COUNT(*) FROM settlement_summaries WHERE session_id='\(session)';"
+            ) > 0 { return }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTFail("no settlement landed for \(session) before the repeat")
+    }
+
+    /// Zero-call repeat on the Anthropic wire: body form. Claude Code sends a
+    /// `role:"system"` entry inside `messages`; the repeat of an already
+    /// answered question must reach no model at all.
+    @MainActor
+    func testAnthropicRepeatIsServedWithoutModelCall() async throws {
+        let session = "anthropic-reuse-\(UUID().uuidString)"
+        let question = "where is the anthropic vault"
+        try await withServer {
+            let first = try await dispatchAnthropic(
+                session: session, input: question, stream: false)
+            XCTAssertEqual(first.status, 200, first.sse)
+            XCTAssertEqual(first.generate, 1, "the first turn generates")
+            XCTAssertTrue(first.sse.contains("CHAT-SETTLED-ANSWER-91C"))
+            XCTAssertNil(anthropicReuseBlock(first.raw),
+                         "a generated answer is not a reuse")
+            try await waitForSettlement(session: session)
+
+            let repeatOutcome = try await dispatchAnthropic(
+                session: session, input: question, stream: false)
+            XCTAssertEqual(repeatOutcome.status, 200, repeatOutcome.sse)
+            XCTAssertEqual(repeatOutcome.generate, 1,
+                           "the repeat spends no model call on /v1/messages")
+            let block = try XCTUnwrap(
+                anthropicReuseBlock(repeatOutcome.raw),
+                "reuse is reported on the Anthropic body")
+            XCTAssertEqual(block["model_calls"] as? Int, 0)
+            XCTAssertEqual(block["answer_reuse"] as? Bool, true)
+            XCTAssertTrue(repeatOutcome.sse.contains("CHAT-SETTLED-ANSWER-91C"))
+        }
+    }
+
+    /// Zero-call repeat on the Anthropic wire: SSE form, which is what Claude
+    /// Code sends. The reuse is answered in the same event sequence as a
+    /// generated turn so the client's parser cannot tell the difference.
+    @MainActor
+    func testAnthropicStreamingRepeatIsServedWithoutModelCall() async throws {
+        let session = "anthropic-reuse-stream-\(UUID().uuidString)"
+        let question = "where is the streaming anthropic vault"
+        try await withServer {
+            let first = try await dispatchAnthropic(
+                session: session, input: question, stream: true)
+            XCTAssertEqual(first.status, 200, first.sse)
+            XCTAssertEqual(first.generate, 1, "the first turn generates")
+            XCTAssertTrue(first.sse.contains("CHAT-SETTLED-ANSWER-91C"))
+            try await waitForSettlement(session: session)
+
+            let repeatOutcome = try await dispatchAnthropic(
+                session: session, input: question, stream: true)
+            XCTAssertEqual(repeatOutcome.status, 200, repeatOutcome.sse)
+            XCTAssertEqual(repeatOutcome.generate, 1,
+                           "the streaming repeat spends no model call on /v1/messages")
+            XCTAssertTrue(repeatOutcome.sse.contains("event: message_start"))
+            XCTAssertTrue(repeatOutcome.sse.contains("CHAT-SETTLED-ANSWER-91C"))
+            XCTAssertTrue(repeatOutcome.sse.contains("event: message_stop"))
+            XCTAssertFalse(repeatOutcome.sse.contains("event: error"),
+                           "a reused answer never ends in an error event")
+        }
+    }
+
     /// Seed digest rows against the exact IS-owned question/answer source hashes.
     /// This avoids relying on the model-free digest producer in a protocol test.
     private func seedDenseDigests(sessionID: String) throws {

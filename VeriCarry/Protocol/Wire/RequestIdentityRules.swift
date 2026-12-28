@@ -115,6 +115,17 @@ enum RequestIdentityRules {
            let value = normalizeIdentifier(metadata["session_id"] as? String) {
             return value
         }
+        // Claude Code carries its conversation id inside `metadata.user_id`, a
+        // JSON string (`{"device_id":…,"session_id":…,"cc_entrypoint":…}`).
+        // Without it every Claude Code session fell back to the opening-text
+        // scope, so two conversations sharing a system prompt collided.
+        if let metadata = json["metadata"] as? [String: Any],
+           let raw = metadata["user_id"] as? String,
+           let data = raw.data(using: .utf8),
+           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let value = normalizeIdentifier(object["session_id"] as? String) {
+            return value
+        }
         return nil
     }
 

@@ -126,7 +126,8 @@ extension HTTPServer {
             }
 
             guard var request = try? Self.passthroughRequest(
-                json: sink.outbound, profile: route.profile, apiKey: route.apiKey)
+                json: sink.outbound, profile: route.profile, apiKey: route.apiKey,
+                headers: headers)
             else {
                 sendPassthroughFailure(context: context, message: "云端凭证不可用")
                 closeStream(context)
@@ -161,13 +162,21 @@ extension HTTPServer {
     /// Ends an SSE stream the way every other path does: a final empty send, then
     /// close the connection. Shared so a new adapter cannot invent its own ending.
     func closeStream(_ context: ConnectionContext) {
-        context.sendWireChunk(Data(), isComplete: true) { [weak self, weak context] error in
+        // The terminal frame rides the same serial send queue as the events
+        // before it (`sendRaw`/`enqueueSend`). Sent straight from here it
+        // overtakes a queued batch and the client reads a body that ended
+        // before its last event arrived — seen as an empty SSE on /v1/messages
+        // when the reuse stream raced its own close.
+        context.sendQueue.async { [weak self, weak context] in
             guard let self, let context else { return }
-            if error != nil {
-                self.terminateForClientGone(context)
-            } else {
-                self.finish(context)
-                context.cancelWireConnection()
+            context.sendWireChunk(Data(), isComplete: true) { [weak self, weak context] error in
+                guard let self, let context else { return }
+                if error != nil {
+                    self.terminateForClientGone(context)
+                } else {
+                    self.finish(context)
+                    context.cancelWireConnection()
+                }
             }
         }
     }
@@ -181,16 +190,32 @@ extension HTTPServer {
     static func passthroughRequest(
         json: [String: Any],
         profile: CloudAPIProfile,
-        apiKey: String
+        apiKey: String,
+        headers: [String: String] = [:]
     ) throws -> URLRequest {
         var request = URLRequest(url: try profile.wireURL())
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        // `Accept` follows the body's own `stream` flag: a non-streaming call
+        // asked for an event stream is a semantic mismatch the provider may
+        // reject or answer in the wrong shape.
+        let streaming = (json["stream"] as? Bool) == true
+        request.setValue(
+            streaming ? "text/event-stream" : "application/json",
+            forHTTPHeaderField: "Accept")
         switch profile.wire {
         case .anthropic:
             request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            request.setValue(
+                headers["anthropic-version"] ?? "2023-06-01",
+                forHTTPHeaderField: "anthropic-version")
+            // Anthropic's beta features are opt-in per request header, and
+            // Claude Code sends its body (`context_management`, `output_config`,
+            // `thinking`, …) assuming those betas are on. Dropping the header
+            // asked the upstream to interpret beta fields without them.
+            if let beta = headers["anthropic-beta"], !beta.isEmpty {
+                request.setValue(beta, forHTTPHeaderField: "anthropic-beta")
+            }
         case .responses, .chat:
             request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
         }
@@ -282,29 +307,23 @@ extension HTTPServer {
         // response into another shape.
         // The resolved id, not the raw field: `cloud:` prefixed names and the
         // `local` alias reach the route table under their normalized form.
-        if let requested = requestedModelID(from: json),
-           let route = passthroughProfileProvider?(requested) {
-            // The body speaks Responses; an Anthropic upstream cannot read it.
-            // Refusing here is the difference between a wrong-body forward and a
-            // 400 that names the right endpoint.
-            guard route.profile.wire == .responses else {
-                let endpoint: String =
-                    route.profile.wire == .anthropic
-                    ? "/v1/messages" : "/v1/chat/completions"
-                sendError(
-                    "Model \"\(requested)\" is served by an "
-                        + "\(route.profile.wire.rawValue) upstream; use \(endpoint)",
-                    status: 400,
-                    on: context.connection,
+        if let requested = requestedModelID(from: json) {
+            // The body speaks Responses, so only a route declared on this wire can
+            // answer it; a model declared on another wire alone is told which one.
+            if let route = passthroughProfileProvider?(requested, .responses) {
+                await handleResponsesPassthrough(
+                    json,
+                    route: route,
+                    headers: headers,
                     context: context)
                 return
             }
-            await handleResponsesPassthrough(
-                json,
-                route: route,
-                headers: headers,
-                context: context)
-            return
+            if let refusal = cloudWireMismatchRefusal(requested, wire: .responses) {
+                sendError(
+                    refusal.message, status: refusal.status,
+                    on: context.connection, context: context)
+                return
+            }
         }
 
         guard

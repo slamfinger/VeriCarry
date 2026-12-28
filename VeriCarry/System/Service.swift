@@ -264,6 +264,18 @@ public final class Service: ObservableObject {
                         providers.append(provider)
                     }
                 }
+                // An alias names one more route onto the declared model: the
+                // client asks for the alias, the upstream body still carries `model`.
+                let alias = (profile.alias ?? "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let upstream = profile.model.trimmingCharacters(
+                    in: .whitespacesAndNewlines)
+                if !alias.isEmpty, !upstream.isEmpty,
+                   let provider = try? CloudAPIGenerationProvider(
+                       profile: profile, apiKey: apiKey, model: upstream,
+                       routeID: alias) {
+                    providers.append(provider)
+                }
             }
             let resolvedProviders = providers
             let resolvedMissing = missing
@@ -293,7 +305,7 @@ public final class Service: ObservableObject {
                 "[CLOUD_ROUTE] enabled id=\(provider.routeModelID) "
                     + "provider=\(provider.providerModelID)")
         }
-        cloudAPIDiscoveredModels = discovered.mapValues { $0.sorted() }
+        cloudAPIDiscoveredModels = discovered.mapValues { Array(Set($0)).sorted() }
         if !missing.isEmpty {
             Self.log(
                 "Cloud API: 未启用 \(missing.joined(separator: ", "))"

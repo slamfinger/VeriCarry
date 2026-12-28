@@ -294,10 +294,22 @@ extension HTTPServer {
     /// a header: `input` is Responses, `prompt` is Completions, a top-level
     /// `system` beside `messages` is Anthropic Messages, and `messages` alone is
     /// chat. A reading for the shape report; no code path branches on it.
-    static func wireName(json: [String: Any]) -> String {
+    ///
+    /// A Messages request without a top-level `system` (a client that carries
+    /// its system prompt only as message entries) looks exactly like chat in the
+    /// body, so the wire's own `anthropic-version` header decides that case: an
+    /// Anthropic client always sends it, an OpenAI chat client never does.
+    static func wireName(
+        json: [String: Any],
+        headers: [String: String] = [:]
+    ) -> String {
         if json["input"] != nil { return "responses" }
         if json["prompt"] != nil { return "completions" }
         if json["system"] != nil, json["messages"] != nil { return "messages" }
+        if json["messages"] != nil,
+           headers["anthropic-version"] != nil {
+            return "messages"
+        }
         if json["messages"] != nil { return "chat" }
         return "unknown"
     }

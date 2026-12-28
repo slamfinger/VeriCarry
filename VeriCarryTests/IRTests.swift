@@ -815,4 +815,65 @@ final class IRTests: XCTestCase {
             conversation.renderResponsesMessages().first?.object?["content"]?
                 .array?.first?.object?["type"]?.string, "image")
     }
+
+    /// Claude Code puts its environment block and runtime token reminder inside
+    /// `messages` as `role: "system"` entries. The adapter has to keep them in
+    /// place (same slot, same order) instead of refusing the whole request —
+    /// one such entry used to fail the IR and leave the host with no history.
+    func testAnthropicAdapterKeepsRoleSystemMessagesInPlace() throws {
+        let conversation = try AnthropicIRAdapter().adapt(
+            system: .string("main system"),
+            messages: [
+                .object([
+                    "role": .string("user"),
+                    "content": .array([
+                        .object(["type": .string("text"), "text": .string("question")]),
+                    ]),
+                ]),
+                .object([
+                    "role": .string("system"),
+                    "content": .array([
+                        .object(["type": .string("text"), "text": .string("ENV-BLOCK")]),
+                    ]),
+                ]),
+                .object([
+                    "role": .string("assistant"),
+                    "content": .array([
+                        .object([
+                            "type": .string("tool_use"), "id": .string("toolu_1"),
+                            "name": .string("bash"),
+                            "input": .object(["cmd": .string("ls")]),
+                        ]),
+                    ]),
+                ]),
+                .object([
+                    "role": .string("user"),
+                    "content": .array([
+                        .object([
+                            "type": .string("tool_result"),
+                            "tool_use_id": .string("toolu_1"),
+                            "content": .string("ok"),
+                        ]),
+                    ]),
+                ]),
+                .object([
+                    "role": .string("system"),
+                    "content": .array([
+                        .object(["type": .string("text"), "text": .string("TOTAL-TOKENS")]),
+                    ]),
+                ]),
+            ])
+
+        XCTAssertEqual(conversation.messages.map(\.role), [
+            .system, .user, .system, .assistant, .tool, .system,
+        ])
+        XCTAssertEqual(conversation.messages[2].content, [.text("ENV-BLOCK")])
+        XCTAssertEqual(conversation.messages[5].content, [.text("TOTAL-TOKENS")])
+        let rendered = conversation.renderResponsesMessages()
+        XCTAssertEqual(rendered.map { $0.object?["role"]?.string }, [
+            "system", "user", "system", "assistant", "tool", "system",
+        ])
+        XCTAssertEqual(rendered[2].object?["content"]?.string, "ENV-BLOCK")
+        XCTAssertEqual(rendered[5].object?["content"]?.string, "TOTAL-TOKENS")
+    }
 }

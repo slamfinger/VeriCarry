@@ -74,4 +74,62 @@ final class CloudAPIRuntimeTests: XCTestCase {
             try local.chatCompletionsURL().absoluteString,
             "http://127.0.0.1:8080/v1/chat/completions")
     }
+
+    /// Same model id may be declared on two wires at once: the route table is
+    /// keyed by (wire, name), so neither declaration displaces the other.
+    func testSameModelIDCoexistsOnTwoWires() throws {
+        let responses = CloudAPIProfile(
+            name: "responses", baseURL: "https://api.example.com/v1",
+            model: "deepseek-v4.1-flash-1214", wire: .responses)
+        let anthropic = CloudAPIProfile(
+            name: "anthropic", baseURL: "https://api.example.com/apps/anthropic",
+            model: "deepseek-v4.1-flash-1214", wire: .anthropic)
+
+        let routes = CloudAPIRouteRegistry()
+        routes.credentialReader = { _ in "test-key" }
+        routes.install([
+            try CloudAPIGenerationProvider(profile: responses, apiKey: "k"),
+            try CloudAPIGenerationProvider(profile: anthropic, apiKey: "k"),
+        ])
+
+        XCTAssertEqual(routes.modelIDs, ["deepseek-v4.1-flash-1214"])
+        XCTAssertEqual(routes.modelEntries.count, 2)
+        XCTAssertEqual(routes.wires(forModelID: "deepseek-v4.1-flash-1214"),
+                       [.responses, .anthropic])
+        XCTAssertEqual(
+            routes.passthroughRoute(
+                modelID: "deepseek-v4.1-flash-1214", wire: .anthropic)?.profile.wire,
+            .anthropic)
+        XCTAssertEqual(
+            routes.passthroughRoute(
+                modelID: "deepseek-v4.1-flash-1214", wire: .responses)?.profile.wire,
+            .responses)
+        XCTAssertNil(routes.passthroughRoute(
+            modelID: "deepseek-v4.1-flash-1214", wire: .chat))
+    }
+
+    /// An alias is the client-facing route id; the upstream body keeps the
+    /// declared model (`provider_model`, `profile.model`).
+    func testAliasRouteKeepsUpstreamModel() throws {
+        let anthropic = CloudAPIProfile(
+            name: "anthropic", baseURL: "https://api.example.com/apps/anthropic",
+            model: "deepseek-v4.1-flash-1214", alias: "claude-sonnet-5",
+            wire: .anthropic)
+        let provider = try CloudAPIGenerationProvider(
+            profile: anthropic, apiKey: "k",
+            model: "deepseek-v4.1-flash-1214", routeID: "claude-sonnet-5")
+        XCTAssertEqual(provider.routeModelID, "claude-sonnet-5")
+        XCTAssertEqual(provider.providerModelID, "deepseek-v4.1-flash-1214")
+        XCTAssertEqual(provider.profile.model, "deepseek-v4.1-flash-1214",
+                       "the body sent upstream reads profile.model")
+
+        let routes = CloudAPIRouteRegistry()
+        routes.install([provider])
+        XCTAssertEqual(routes.modelIDs, ["claude-sonnet-5"])
+        let entry = try XCTUnwrap(routes.modelEntries.first)
+        XCTAssertEqual(entry["id"] as? String, "claude-sonnet-5")
+        XCTAssertEqual(entry["provider_model"] as? String, "deepseek-v4.1-flash-1214")
+        let vericarry = try XCTUnwrap(entry["vericarry"] as? [String: Any])
+        XCTAssertEqual(vericarry["wire"] as? String, "anthropic")
+    }
 }
