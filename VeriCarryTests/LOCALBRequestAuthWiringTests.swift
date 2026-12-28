@@ -4,6 +4,7 @@ import LOCALBCore
 import Network
 import Security
 import XCTest
+import VeriCarryRuntimeContract
 
 @testable import VeriCarry
 
@@ -1021,6 +1022,50 @@ final class LOCALBRequestAuthWiringTests: LOCALBTestCase {
         XCTAssertTrue(
             writeText.contains("LOCALB_PERMISSION_DENIED"),
             "expected an explicit permission denial; got: \(writeText.prefix(300))")
+    }
+
+    /// A registered Client Bearer on the TLS listener is that Client's own
+    /// authority for the IS contract routes: P-SRS-WRITE (search) is a
+    /// permission a paired LOCALB client can never hold, yet the Client
+    /// Bearer serves it without any LOCALB proof — scoped to its client_id.
+    /// Owner over TLS (no credential) and unregistered tokens stay refused.
+    func testRegisteredClientBearerServesISContractRoutesOverTLSWithoutProof() throws {
+        let host = try makeAuthorizedHost()
+        let credential = try HTTPServer.issueClientCredential(
+            databaseURL: ManagedPaths.databaseURL)
+
+        let search = "GET /v1/vericarry/search?q=client-bearer-wiring HTTP/1.1\r\n"
+            + "Host: 127.0.0.1:\(host.port)\r\n"
+            + "Authorization: Bearer \(credential.token)\r\n"
+            + "Connection: close\r\n\r\n"
+        let response = sendRequest(
+            port: host.port, spkiHex: host.spkiHex, request: search)
+        let status = try XCTUnwrap(statusLine(of: response))
+        XCTAssertTrue(
+            status.contains(" 200 "),
+            "a registered Client Bearer must serve search over TLS without "
+                + "a LOCALB proof; got \(status)")
+
+        // A TLS peer with no credential is the owner and still proves.
+        let ownerSearch = "GET /v1/vericarry/search?q=client-bearer-wiring HTTP/1.1\r\n"
+            + "Host: 127.0.0.1:\(host.port)\r\n"
+            + "Connection: close\r\n\r\n"
+        let ownerResponse = sendRequest(
+            port: host.port, spkiHex: host.spkiHex, request: ownerSearch)
+        XCTAssertTrue(
+            try XCTUnwrap(statusLine(of: ownerResponse)).contains(" 401 "),
+            "owner over TLS still has to prove")
+
+        // An unregistered 43-character token fails closed at identity resolution.
+        let stranger = String(repeating: "z", count: 43)
+        let strangerSearch = "GET /v1/vericarry/search?q=client-bearer-wiring HTTP/1.1\r\n"
+            + "Host: 127.0.0.1:\(host.port)\r\n"
+            + "Authorization: Bearer \(stranger)\r\n"
+            + "Connection: close\r\n\r\n"
+        let strangerResponse = sendRequest(
+            port: host.port, spkiHex: host.spkiHex, request: strangerSearch)
+        XCTAssertTrue(
+            try XCTUnwrap(statusLine(of: strangerResponse)).contains(" 401 "))
     }
 
     // MARK: - S2: plaintext allowlist and permission independence

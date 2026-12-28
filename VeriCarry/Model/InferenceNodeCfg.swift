@@ -44,12 +44,19 @@ public struct InferenceNodeConfiguration: Sendable, Equatable {
             InferenceNodeDefaults.isLANBindHost(bindHost)
         }
 
-        /// One listener serves loopback and LAN traffic on the configured port.
-        public var listenerPort: Int { port }
+        /// LAN mode serves TLS on the adjacent port; the configured port stays
+        /// the loopback plaintext owner surface. Localhost mode has one port.
+        public var listenerPort: Int {
+            isLANEnabled
+                ? InferenceNodeDefaults.lanListenerPort(forConfiguredPort: port)
+                : port
+        }
 
-        /// Kept source-compatible; product runtimes no longer create a
-        /// second loopback compatibility listener in LAN mode.
-        public var localCompatibilityPort: Int? { nil }
+        /// LAN mode keeps a loopback-only plaintext listener on the configured
+        /// port so the local clients (Claude Code, the desktop app) keep the
+        /// same `http://127.0.0.1:<port>` address they use in localhost mode.
+        /// Localhost mode's primary listener is already loopback plaintext.
+        public var localCompatibilityPort: Int? { isLANEnabled ? port : nil }
 
         public var scheme: String { isLANEnabled ? "https" : "http" }
 
@@ -66,9 +73,11 @@ public struct InferenceNodeConfiguration: Sendable, Equatable {
         }
 
         public var internalBaseURLString: String {
-            // LAN mode uses the same TLS listener for loopback and remote peers.
-            let internalScheme = isLANEnabled ? "https" : "http"
-            return "\(internalScheme)://\(internalHost):\(port)"
+            // The in-process health probe reads the loopback endpoint in both
+            // modes: in LAN mode that is the plaintext compatibility listener
+            // on the configured port (a self-signed TLS probe would only add
+            // trust setup, not information).
+            "http://\(internalHost):\(port)"
         }
 
         public var healthURLString: String {

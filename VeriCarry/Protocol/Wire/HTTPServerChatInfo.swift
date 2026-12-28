@@ -81,9 +81,11 @@ extension HTTPServer {
     nonisolated static func consumingContractMessages(
         _ messages: [JSONValue],
         claim: String,
-        noteID: String
+        noteID: String,
+        origin: String? = nil
     ) -> [JSONValue] {
         let marker = ConsumptionContractRenderer.marker
+        let claim = ConsumptionContractAddress.addressed(claim, origin: origin)
         guard !claim.isEmpty else { return messages }
         guard var first = messages.first?.object,
               let role = first["role"]?.string,
@@ -153,17 +155,19 @@ extension HTTPServer {
     /// route-level attach on `/v1/responses` and `/v1/messages` that gives the
     /// adapter a system block at index 0.
     static func carryingContract(
-        _ json: [String: Any], wire: ContractRelayWire
+        _ json: [String: Any], wire: ContractRelayWire, origin: String? = nil
     ) -> [String: Any] {
         guard let stored = Self.ownerConsumeFromStore() else { return json }
-        return carryingContract(json, wire: wire, claim: stored.claim, noteID: stored.noteID)
+        return carryingContract(
+            json, wire: wire, claim: stored.claim, noteID: stored.noteID, origin: origin)
     }
 
     static func carryingContract(
-        _ json: [String: Any], wire: ContractRelayWire, claim: String, noteID: String
+        _ json: [String: Any], wire: ContractRelayWire, claim: String, noteID: String,
+        origin: String? = nil
     ) -> [String: Any] {
         let result = ConsumptionContractRenderer.relay(
-            json, wire: wire, claim: claim, noteID: noteID)
+            json, wire: wire, claim: claim, noteID: noteID, origin: origin)
         if let trace = result.trace {
             RuntimeTraceLogger.shared.trace(trace)
         }
@@ -456,6 +460,12 @@ extension HTTPServer {
         // arrives as chat, Responses or Anthropic messages, and the report has to
         // say which one it read.
         let wire = Self.wireName(json: json, headers: headers)
+        // The contract's address line names the origin this caller actually
+        // reached: loopback keeps http://127.0.0.1:<port>; a LAN TLS client
+        // is told its own https://<host>:<port>. Derived from the accepted
+        // Host header, never from a client-supplied address field.
+        let contractOrigin = ConsumptionContractAddress.origin(
+            authority: headers["host"], isTLS: nil)
         if json["turn_index"] != nil {
             throw InformationToolError.invalidArguments(
                 "turn_index is server-owned and must not be supplied by the client")
@@ -537,7 +547,8 @@ extension HTTPServer {
             var contracted = messages
             if let contract = Self.ownerConsumeContract(db) {
                 contracted = Self.consumingContractMessages(
-                    messages, claim: contract.claim, noteID: contract.noteID)
+                    messages, claim: contract.claim, noteID: contract.noteID,
+                    origin: contractOrigin)
             }
             guard Self.digestPrefixSubstitutionEnabled else { return (contracted, nil) }
             let folded = elementOnlySubMessages(
@@ -687,7 +698,8 @@ extension HTTPServer {
             needIndex: needIndex, snapshot: snapshot,
             candidateResolution: candidateResolution,
             refreshedFrozen: refreshedFrozen, selectedModelID: selectedModelID,
-            wire: wire, diagnosticRequestID: diagnosticRequestID, turn: &turn)
+            wire: wire, contractOrigin: contractOrigin,
+            diagnosticRequestID: diagnosticRequestID, turn: &turn)
         return (augmented, turn)
     }
 
@@ -993,6 +1005,7 @@ extension HTTPServer {
         refreshedFrozen: Bool,
         selectedModelID: String,
         wire: String,
+        contractOrigin: String?,
         diagnosticRequestID: String?,
         turn: inout InformationTurn
     ) -> [JSONValue] {
@@ -1001,7 +1014,8 @@ extension HTTPServer {
         // pre-substitution snapshot so a post-admission re-render reproduces it.
         let contracted = Self.ownerConsumeContract(db).map {
             Self.consumingContractMessages(
-                messages, claim: $0.claim, noteID: $0.noteID)
+                messages, claim: $0.claim, noteID: $0.noteID,
+                origin: contractOrigin)
         } ?? messages
         var augmented = Self.injectingContextBlock(
             context, at: target, into: contracted, sessionID: infoSession)

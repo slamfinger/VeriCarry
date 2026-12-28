@@ -1,4 +1,5 @@
 import XCTest
+import LOCALBCore
 import VeriCarryRuntimeContract
 @testable import VeriCarry
 
@@ -165,7 +166,7 @@ final class HTTPServerLOCALBRoutePolicyTests: XCTestCase {
             .denied(reason: "LOCALB_ROUTE_UNKNOWN"))
     }
 
-    func testLANEndpointUsesOneTLSPortForLoopbackAndRemotePeers() {
+    func testLANModePutsTLSOnAdjacentPortAndLoopbackPlaintextOnConfiguredPort() {
         let node = InferenceNodeConfiguration(
             bindHost: "0.0.0.0",
             advertisedHost: "vericarry-host.local",
@@ -178,15 +179,15 @@ final class HTTPServerLOCALBRoutePolicyTests: XCTestCase {
             port: 8000
         )
         XCTAssertEqual(configuration.configuredPort, 8000)
-        XCTAssertEqual(configuration.port, 8000)
+        XCTAssertEqual(configuration.port, 8001)
         XCTAssertTrue(node.isLANEnabled)
         XCTAssertEqual(node.scheme, "https")
-        XCTAssertEqual(node.listenerPort, 8000)
-        XCTAssertNil(node.localCompatibilityPort)
-        XCTAssertEqual(node.baseURLString, "https://vericarry-host.local:8000")
-        XCTAssertEqual(node.apiBaseURLString, "https://vericarry-host.local:8000/v1")
-        XCTAssertEqual(node.internalBaseURLString, "https://127.0.0.1:8000")
-        XCTAssertEqual(node.healthURLString, "https://127.0.0.1:8000/health")
+        XCTAssertEqual(node.listenerPort, 8001)
+        XCTAssertEqual(node.localCompatibilityPort, 8000)
+        XCTAssertEqual(node.baseURLString, "https://vericarry-host.local:8001")
+        XCTAssertEqual(node.apiBaseURLString, "https://vericarry-host.local:8001/v1")
+        XCTAssertEqual(node.internalBaseURLString, "http://127.0.0.1:8000")
+        XCTAssertEqual(node.healthURLString, "http://127.0.0.1:8000/health")
     }
 
     func testLANAdvertisedHostUsesMachineMDNSNameNotBonjourServiceLabel() {
@@ -222,10 +223,11 @@ final class HTTPServerLOCALBRoutePolicyTests: XCTestCase {
         XCTAssertNotEqual(node.advertisedHost, "0.0.0.0")
     }
 
-    func testLANListenerUsesConfiguredPortWithoutAdjacentPortMapping() {
-        XCTAssertEqual(InferenceNodeDefaults.listenerPort(forConfiguredPort: 65535), 65535)
+    func testLANListenerUsesAdjacentPortAndLocalhostStaysOnConfiguredPort() {
+        XCTAssertEqual(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: 8000), 8001)
+        XCTAssertEqual(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: 65535), 65534)
+        XCTAssertEqual(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: 0), 0)
         XCTAssertEqual(InferenceNodeDefaults.listenerPort(forConfiguredPort: 8000), 8000)
-        XCTAssertEqual(InferenceNodeDefaults.listenerPort(forConfiguredPort: 0), 0)
     }
 
     func testBrowserOriginHeaderIsDetectedCaseInsensitively() {
@@ -238,5 +240,33 @@ final class HTTPServerLOCALBRoutePolicyTests: XCTestCase {
         XCTAssertFalse(HTTPServer.hasBrowserOriginHeader([
             "authorization": "Bearer token"
         ]))
+    }
+
+    /// A registered Client Bearer over TLS is that Client's own authority
+    /// for the IS contract permissions — never for branch control, never on
+    /// the plaintext listener, and never for the owner identity.
+    func testClientBearerSatisfiesISContractPermissionsOnlyOverTLS() {
+        let clientID = String(repeating: "a", count: 64)
+        for permission in [
+            LOCALBPermission.inference, .informationRead, .srsWrite,
+        ] {
+            XCTAssertTrue(HTTPServer.clientBearerSatisfies(
+                permission: permission, isTLS: true, clientIdentityID: clientID))
+            XCTAssertFalse(HTTPServer.clientBearerSatisfies(
+                permission: permission, isTLS: false, clientIdentityID: clientID),
+                "the plaintext listener is not a Client credential surface")
+            XCTAssertFalse(HTTPServer.clientBearerSatisfies(
+                permission: permission, isTLS: true,
+                clientIdentityID: ESISDatabase.ownerNamespace),
+                "owner over TLS still has to prove")
+            XCTAssertFalse(HTTPServer.clientBearerSatisfies(
+                permission: permission, isTLS: true, clientIdentityID: nil),
+                "no resolved identity cannot stand in for proof")
+        }
+        XCTAssertFalse(HTTPServer.clientBearerSatisfies(
+            permission: .branchControl, isTLS: true, clientIdentityID: clientID))
+        XCTAssertEqual(
+            HTTPServer.clientBearerPermissions,
+            [.inference, .informationRead, .srsWrite])
     }
 }

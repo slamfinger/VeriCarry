@@ -30,17 +30,22 @@ enum TLSTestClient {
         case reserve
     }
 
-    /// One HTTP/1.1 GET over a real TLS handshake.
-    static func httpGet(port: UInt16, path: String) throws -> Exchange {
+    /// One HTTP/1.1 GET over a real TLS handshake. `headers` are full
+    /// `Name: value` lines (one per entry), inserted after `Host`.
+    static func httpGet(
+        port: UInt16, path: String, headers: [String] = []
+    ) throws -> Exchange {
         #if canImport(COpenSSL)
-        return try openSSLHTTPGet(port: port, path: path)
+        return try openSSLHTTPGet(port: port, path: path, headers: headers)
         #else
-        return try schannelHTTPGet(port: port, path: path)
+        return try schannelHTTPGet(port: port, path: path, headers: headers)
         #endif
     }
 
     #if canImport(COpenSSL)
-    private static func openSSLHTTPGet(port: UInt16, path: String) throws -> Exchange {
+    private static func openSSLHTTPGet(
+        port: UInt16, path: String, headers: [String]
+    ) throws -> Exchange {
         // glibc types the socket type as `__socket_type`, Darwin as an Int32.
         #if canImport(Glibc)
         let streamType = Int32(SOCK_STREAM.rawValue)
@@ -86,9 +91,10 @@ enum TLSTestClient {
         }
         let spki = try spkiSHA256Hex(of: session)
 
-        let request = "GET \(path) HTTP/1.1\r\n"
+        var request = "GET \(path) HTTP/1.1\r\n"
             + "Host: 127.0.0.1:\(port)\r\n"
-            + "Connection: close\r\n\r\n"
+        for header in headers { request += header + "\r\n" }
+        request += "Connection: close\r\n\r\n"
         let payload = Array(request.utf8)
         var sent = 0
         while sent < payload.count {
@@ -119,7 +125,9 @@ enum TLSTestClient {
         return Exchange(response: text, body: body, spkiSHA256Hex: spki)
     }
     #elseif canImport(CSChannel)
-    private static func schannelHTTPGet(port: UInt16, path: String) throws -> Exchange {
+    private static func schannelHTTPGet(
+        port: UInt16, path: String, headers: [String]
+    ) throws -> Exchange {
         let fd = WinSDK.socket(AF_INET, Int32(SOCK_STREAM), 0)
         guard fd != Socket.max else { throw ClientError.socket }
         defer { PlatformSockets.close(fd) }
@@ -163,9 +171,10 @@ enum TLSTestClient {
         let spki = try LOCALBTransportIdentityStore.spkiSHA256Hex(
             ofCertificateDER: certificateDER)
 
-        let request = "GET \(path) HTTP/1.1\r\n"
+        var request = "GET \(path) HTTP/1.1\r\n"
             + "Host: 127.0.0.1:\(port)\r\n"
-            + "Connection: close\r\n\r\n"
+        for header in headers { request += header + "\r\n" }
+        request += "Connection: close\r\n\r\n"
         let payload = Array(request.utf8)
         let wrote = payload.withUnsafeBufferPointer { raw in
             vericarry_schannel_session_write(
