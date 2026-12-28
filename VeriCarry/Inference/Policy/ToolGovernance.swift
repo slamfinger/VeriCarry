@@ -131,11 +131,9 @@ nonisolated public final class ToolGovernance: @unchecked Sendable {
         if overflow > 0 {
             let terminalKeys = invocations
                 .filter { _, invocation in
-                    invocation.state == .result
-                        || invocation.state == .failed
-                        || invocation.state == .rejected
+                    isTerminal(invocation.state)
                 }
-                .sorted { $0.value.requestedAt < $1.value.requestedAt }
+                .sorted { ($0.value.requestedAt, $0.key) < ($1.value.requestedAt, $1.key) }
                 .prefix(overflow)
                 .map { $0.key }
             for key in terminalKeys {
@@ -147,7 +145,7 @@ nonisolated public final class ToolGovernance: @unchecked Sendable {
         let remainingOverflow = max(0, invocations.count - maxRetainedInvocations)
         if remainingOverflow > 0 {
             let oldestKeys = invocations
-                .sorted { $0.value.requestedAt < $1.value.requestedAt }
+                .sorted { ($0.value.requestedAt, $0.key) < ($1.value.requestedAt, $1.key) }
                 .prefix(remainingOverflow)
                 .map { $0.key }
             for key in oldestKeys {
@@ -156,6 +154,10 @@ nonisolated public final class ToolGovernance: @unchecked Sendable {
             removed += oldestKeys.count
         }
         return removed
+    }
+
+    private func isTerminal(_ state: ToolGovernanceState) -> Bool {
+        state == .result || state == .failed || state == .rejected
     }
 
     // MARK: - ① REQUESTED (backend observation → Runtime invocation)
@@ -239,7 +241,7 @@ nonisolated public final class ToolGovernance: @unchecked Sendable {
             lock.unlock()
             emitLine(
                 event: .result,
-                requestId: requestId, generationId: requestId,
+                requestId: requestId, generationId: generationId,
                 toolCallId: toolCallId, tool: "-",
                 state: nil, code: nil,
                 anomaly: "unknown_tc"
@@ -277,7 +279,7 @@ nonisolated public final class ToolGovernance: @unchecked Sendable {
             toolCallId: toolCallId, tool: invocation.tool,
             state: .result, code: nil,
             anomaly: nil,
-            durMs: Int(Date().timeIntervalSince(invocation.requestedAt) * 1000)
+            durMs: max(0, Int(Date().timeIntervalSince(invocation.requestedAt) * 1000))
         )
     }
 
@@ -303,15 +305,22 @@ nonisolated public final class ToolGovernance: @unchecked Sendable {
     public func reportOrphans(requestId: String) {
         lock.lock()
         _ = pruneExpiredLocked(now: Date())
-        let orphans = invocations.values.filter { $0.state != .result && $0.state != .failed }
+        let orphans: [(toolCallId: String, invocation: ToolInvocation)] = invocations
+            .filter { _, invocation in !isTerminal(invocation.state) }
+            .map { ($0.key, $0.value) }
+            .sorted { ($0.1.requestedAt, $0.0) < ($1.1.requestedAt, $1.0) }
         lock.unlock()
-        for invocation in orphans where invocation.state != .failed {
+        // A rejected call is terminal by contract (rule 1: REJECTED / RESULT /
+        // FAILED are the three terminal states), so only a call that never
+        // reached any of them is an orphan. `tc` names the call so the anomaly
+        // line can be joined to its REQUESTED record.
+        for orphan in orphans {
             emitLine(
                 event: nil,
-                requestId: requestId, generationId: requestId,
-                toolCallId: "-", tool: invocation.tool,
-                state: invocation.state, code: nil,
-                anomaly: "orphan(state=\(invocation.state.rawValue))"
+                requestId: requestId, generationId: orphan.invocation.generationId,
+                toolCallId: orphan.toolCallId, tool: orphan.invocation.tool,
+                state: orphan.invocation.state, code: nil,
+                anomaly: "orphan(state=\(orphan.invocation.state.rawValue))"
             )
         }
     }

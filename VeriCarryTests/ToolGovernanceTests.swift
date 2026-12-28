@@ -194,4 +194,36 @@ final class ToolGovernanceTests: XCTestCase {
         XCTAssertEqual(subject.retainedInvocationCount, 2)
     }
 
+
+    // MARK: - Terminal classification and orphan reporting
+
+    func testReportOrphansSkipsRejectedCallsAndNamesTheToolCall() {
+        governance.requested(requestId: "r1", generationId: "g1", toolCallId: "c-rejected", tool: "shell", argumentsRaw: "{}")
+        governance.rejected(requestId: "r1", generationId: "g1", toolCallId: "c-rejected", code: .policyDenied, message: "denied")
+        governance.requested(requestId: "r2", generationId: "g2", toolCallId: "c-pending", tool: "shell", argumentsRaw: "{}")
+
+        governance.reportOrphans(requestId: "finalize")
+
+        XCTAssertFalse(recorder.contains("orphan(state=rejected)"),
+                       "a rejected call is terminal by contract and must not be reported as an orphan")
+        XCTAssertTrue(recorder.contains("anomaly=orphan(state=requested)"),
+                      "a call that never reached a terminal state is an orphan")
+        XCTAssertTrue(recorder.contains("tc=c-pending"),
+                      "the orphan line must name the tool call it belongs to")
+    }
+
+    func testSecondRejectionIsAnIllegalTransitionWithoutASecondTerminalLine() {
+        governance.requested(requestId: "r1", generationId: "g1", toolCallId: "c1", tool: "shell", argumentsRaw: "{}")
+        governance.rejected(requestId: "r1", generationId: "g1", toolCallId: "c1", code: .policyDenied, message: "denied")
+        governance.rejected(requestId: "r1", generationId: "g1", toolCallId: "c1", code: .policyDenied, message: "denied")
+
+        XCTAssertEqual(recorderContainsCount("event=TOOL_REJECTED"), 1)
+        XCTAssertTrue(recorder.contains("anomaly=illegal_transition from=rejected to=rejected"))
+    }
+
+    func testUnknownResultKeepsTheCallersGenerationIdInTheAnomalyLine() {
+        governance.resultObserved(requestId: "rX", generationId: "gX", toolCallId: "nope", sizeBytes: nil)
+        XCTAssertTrue(recorder.contains("gen=gX"))
+    }
+
 }

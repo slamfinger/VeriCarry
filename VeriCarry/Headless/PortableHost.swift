@@ -176,6 +176,25 @@ public enum PortableHost {
                 .loadOrCreate()
             server.configureLOCALBSecurityMode(.secure)
             server.configureLOCALBTransport(identity: identity)
+            // The LAN listener is TLS, and its protected routes are governed
+            // by the LOCALB request-authorization state: without it every
+            // protected route fails closed even for a registered Client Bearer.
+            // Attach it here the same way the app's default wiring does — from
+            // the operational LOCALB host when one exists. This host only
+            // creates a transport identity (loadOrCreate above); a profile
+            // that has never run the first-run ceremony reports notInitialized
+            // and keeps the transport-only secure default (routes stay closed).
+            // A present-but-broken checkpoint propagates as the typed
+            // LOCALBStatus, never as a silent plaintext fallback.
+            let hostDirectory = root.appendingPathComponent("localb", isDirectory: true)
+            switch try LOCALBHostRuntime.resolveOperational(hostDirectory: hostDirectory) {
+            case .operational(let context):
+                server.configureLOCALBRequestAuth(
+                    coordinator: context.pairingCoordinator(),
+                    trustedCheckpoint: { try context.currentTrustedCheckpoint() })
+            case .notInitialized:
+                break
+            }
             scheme = "https"
             #else
             throw SocketTransportError.tlsUnsupported
