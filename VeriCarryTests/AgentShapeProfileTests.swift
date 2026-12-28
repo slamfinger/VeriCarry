@@ -35,6 +35,16 @@ final class AgentShapeProfileTests: XCTestCase {
         XCTAssertTrue(table.opensCompactionRequest(
             "Your task is to create a detailed summary of this conversation. "
                 + "This summary will be placed at the start of a continuing session."))
+        // Claude Code 2.1.358's /compact prompt as it arrived on the wire
+        // (captured 2026-12-28): a text-only preamble in front, the summary
+        // sentence only on its eighth line.
+        XCTAssertTrue(table.opensCompactionRequest(
+            "CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.\n\n"
+                + "- Do NOT use Read, Bash, Grep, Glob, Edit, Write, or ANY other tool.\n"
+                + "- You already have all the context you need in the conversation above.\n"
+                + "\nYour task is to create a detailed summary of the conversation so far, "
+                + "paying close attention to the user's explicit requests."))
+        XCTAssertFalse(table.opensCompactionRequest("CRITICAL: 我的电脑很慢，怎么办？"))
         XCTAssertFalse(table.opensCompactionRequest("继续"))
     }
 

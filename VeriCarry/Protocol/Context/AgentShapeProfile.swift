@@ -25,6 +25,11 @@ nonisolated final class AgentShapeTable: Sendable {
     /// conversation turn.
     private static let compactionRequestOpeners = [
         "You are performing a CONTEXT CHECKPOINT COMPACTION",
+        // Claude Code 2.1.358's /compact prompt opens with this text-only
+        // preamble; the "Your task is to create a detailed summary…" sentence
+        // is the eighth line, not the first (captured 2026-12-28 from a live
+        // /compact). Without it the compaction call reached the model.
+        "CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.",
         // Claude Code's compactor prompt, the auto-compact and the /compact
         // wordings (it addresses "the conversation so far" or "this
         // conversation" and appends any user instructions after it).

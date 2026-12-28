@@ -302,10 +302,17 @@ final class ForkRebuildReplacementTests: XCTestCase {
         try db.recordTurnDigest(
             sessionID: session, turnIndex: 4,
             digest: "问题：问二。回答要点：答二。", keywords: "")
+        try db.recordTurnDigest(
+            sessionID: session, turnIndex: 5,
+            digest: "问题：CRITICAL: Respond with TEXT ONLY. Do NOT call any tools.。回答要点：# 交接。",
+            keywords: "")
         let rebuild = try XCTUnwrap(try db.forkRebuildBlock(sessionID: session))
         XCTAssertFalse(
             rebuild.block.contains("create a detailed summary"),
             "Claude Code's compactor prompt is not history")
+        XCTAssertFalse(
+            rebuild.block.contains("Respond with TEXT ONLY"),
+            "Claude Code 2.1.358's text-only preamble is not history either")
         XCTAssertFalse(
             rebuild.block.contains("This session is being continued"),
             "Claude Code's summary-as-question is not history")
