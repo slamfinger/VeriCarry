@@ -285,6 +285,12 @@ Responses 与 `/v1/completions` 目前不暴露该字段：Responses 的 reasoni
   同一 token 用于 `/v1/*` 和 `/mcp` 会得到同一个 `client_id`；不同 Client 的
   ES、IS demands、settlements、chat sessions 与项目简报彼此隔离。撤销通过本机
   `POST /v1/vericarry/clients/revoke`，body 为 `{"client_id":"<client_id>"}`。
+  注册 Client Bearer 只用于校验凭证并确定 `client_id` 命名空间，不替代 LOCALB
+  路由授权：TLS 上的受保护路由（`informationRead` / `srsWrite` / `inference` 等）
+  仍须通过对应权限的 LOCALB challenge/proof 校验；只带有效 Bearer、
+  缺 LOCALB proof 头的请求返回 401 `LOCALB_CLIENT_PROOF_MISSING`（owner-only 路由
+  在证明检查前即拒：403 `SIMGIO_ROUTE_REQUIRES_OWNER_IDENTITY`）。「TLS 上注册
+  Client Bearer 免 LOCALB 证明」的豁免已于 2026-12-29 删除。
 - MCP `initialize` 只协商协议，不签发、返回或重放身份；`tools/call.params._meta`
   不参与身份解析。所有 LAN API/MCP 请求共用同一 HTTP Bearer ingress，凭证缺失、
   未知或已撤销均拒绝访问；本机 Agent 必须使用 loopback 地址进入 owner。
