@@ -25,7 +25,7 @@ GitHub Release 资产见 `RELEASE.md`。当前发布状态一律以 git 历史�
   | commit | 内容 |
   | --- | --- |
   | `70f1217f` | 云端路由同 `(wire, name)` 冲突留痕 `[CLOUD_ROUTE] conflict`；probe 给每个列出该名字的 profile 装路由；Anthropic 流式 `message_start` 的 message 对象也带 vericarry 复用块 |
-  | `f1532cff` | IS 读路径：`notes?kind=` 白名单；读错误分级（字节/地址/摘要失配 409，其余 500）；`is/object` 只读一次并校验被服务的字节；supersede 查询按 kind 限定 + `@` 段边界；`is/settlement` 非 UTF-8 走 `encoding` + base64 |
+  | `f1532cff` | IS 读路径：`notes?kind=` 白名单；读错误分级（字节/地址/摘要失配 409，其余 500）；`is/object` 单次读取并校验被服务的字节；supersede 查询按 kind 限定 + `@` 段边界；`is/settlement` 非 UTF-8 走 `encoding` + base64 |
   | `44ee5622` | LAN 模式：配置端口（8000）只绑 loopback 明文 owner API，TLS 挪到相邻 `lanListenerPort`（8001）；「地址前缀」按请求实际到达的 origin 改写 |
   | `bff6bafd` | 读改名前的 SimiGo 签名钥匙（`com.simigo.localb-production-signer`）与 `SIMIGO_…` 哈希域 journal |
   | `4bc212fe` | TLS 上已注册 Client Bearer 授权 IS 契约路由（后被 `ca0e33d8` 删除） |

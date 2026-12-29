@@ -355,6 +355,7 @@ jobs:
               Path("VeriCarryTests/ElementDigestSubstitutionTests.swift"),
               Path("VeriCarryTests/CloudOutboundTests.swift"),
               Path("VeriCarryTests/ConsumptionContractAttachTests.swift"),
+              Path("VeriCarryTests/ConsumptionContractRendererTests.swift"),
               Path("VeriCarryTests/GGUFManagedEntryHTTPTests.swift"),
               Path("VeriCarryTests/HTTPServerLOCALBRoutePolicyTests.swift"),
               Path("VeriCarryTests/LOCALBTransportWiringTests.swift"),
@@ -446,6 +447,7 @@ jobs:
             -only-testing:VeriCarryTests/ElementlessRequestTests \
             -only-testing:VeriCarryTests/CloudOutboundTests \
             -only-testing:VeriCarryTests/ConsumptionContractAttachTests \
+            -only-testing:VeriCarryTests/ConsumptionContractRendererTests \
             -only-testing:VeriCarryTests/LOCALBRequestAuthWiringTests \
             -only-testing:VeriCarryTests/GGUFEngineClientTests \
             -only-testing:VeriCarryTests/GGUFManagedEntryHTTPTests \
@@ -517,6 +519,7 @@ jobs:
             -only-testing:VeriCarryTests/ElementlessRequestTests \
             -only-testing:VeriCarryTests/CloudOutboundTests \
             -only-testing:VeriCarryTests/ConsumptionContractAttachTests \
+            -only-testing:VeriCarryTests/ConsumptionContractRendererTests \
             -only-testing:VeriCarryTests/GGUFEngineClientTests \
             -only-testing:VeriCarryTests/GGUFManagedEntryHTTPTests \
             -only-testing:VeriCarryTests/HTTPServerLOCALBRoutePolicyTests \

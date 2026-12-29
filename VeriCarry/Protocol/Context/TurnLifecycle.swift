@@ -150,7 +150,8 @@ extension HTTPServer {
                         ?? ESISDatabase.ownerNamespace,
                     toolChoice: toolChoice,
                     tools: tools,
-                    toolCont: toolCont)
+                    toolCont: toolCont,
+                    isTLS: context.transportSecurity.isTLS)
             }
             prepared = information
             pendingTurn = information.turn
@@ -189,7 +190,9 @@ extension HTTPServer {
         // pass no view and keep their own body.
         let rendered = prepared?.messages ?? messages
         let upstream = Self.cloudOutboundBody(
-            outbound, rendered: rendered, clientBody: json)
+            outbound, rendered: rendered, clientBody: json,
+            origin: ConsumptionContractAddress.origin(
+                authority: headers["host"], isTLS: context.transportSecurity.isTLS))
         let sink = TurnSink(
             turn: turn,
             rendered: rendered,

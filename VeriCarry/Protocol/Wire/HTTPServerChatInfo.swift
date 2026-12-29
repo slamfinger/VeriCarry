@@ -445,7 +445,8 @@ extension HTTPServer {
         diagnosticRequestID: String? = nil,
         toolChoice: ToolChoiceSelection? = nil,
         tools: [JSONValue]? = nil,
-        toolCont: Bool = false
+        toolCont: Bool = false,
+        isTLS: Bool? = nil
     ) throws -> (messages: [JSONValue], turn: InformationTurn?) {
         // Stage timing for the pre-generation half of a turn. Without it a slow
         // turn is indistinguishable from slow inference: the trace only records
@@ -465,7 +466,7 @@ extension HTTPServer {
         // is told its own https://<host>:<port>. Derived from the accepted
         // Host header, never from a client-supplied address field.
         let contractOrigin = ConsumptionContractAddress.origin(
-            authority: headers["host"], isTLS: nil)
+            authority: headers["host"], isTLS: isTLS)
         if json["turn_index"] != nil {
             throw InformationToolError.invalidArguments(
                 "turn_index is server-owned and must not be supplied by the client")

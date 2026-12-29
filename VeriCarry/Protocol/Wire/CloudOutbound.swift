@@ -900,20 +900,21 @@ extension HTTPServer {
     static func cloudOutboundBody(
         _ outbound: CloudOutbound?,
         rendered: [JSONValue],
-        clientBody: [String: Any]
+        clientBody: [String: Any],
+        origin: String? = nil
     ) -> [String: Any] {
         guard let outbound else { return clientBody }
         guard cloudOutboundRenderEnabled else {
             RuntimeTraceLogger.shared.trace(
                 "[CLOUD_OUTBOUND] wire=\(outbound.wire.name) applied=0 reason=switch_off")
-            return carryingContract(clientBody, wire: outbound.wire.contractWire)
+            return carryingContract(clientBody, wire: outbound.wire.contractWire, origin: origin)
         }
         guard let applied = outbound.applying(rendered) else {
             RuntimeTraceLogger.shared.trace(
                 "[CLOUD_OUTBOUND] wire=\(outbound.wire.name) applied=0 reason=misaligned"
                     + " slots=\(outbound.slots.count) messages=\(outbound.messages.count)"
                     + " rendered=\(rendered.count)")
-            return carryingContract(clientBody, wire: outbound.wire.contractWire)
+            return carryingContract(clientBody, wire: outbound.wire.contractWire, origin: origin)
         }
         if let trace = applied.trace { RuntimeTraceLogger.shared.trace(trace) }
         // The render carries the contract itself (`consumingContractMessages`).
@@ -922,7 +923,7 @@ extension HTTPServer {
         // gets the wire's own system slot filled, so the contract can never be
         // lost between the render and the request.
         if bodyCarriesContract(applied.body, wire: outbound.wire) { return applied.body }
-        return carryingContract(applied.body, wire: outbound.wire.contractWire)
+        return carryingContract(applied.body, wire: outbound.wire.contractWire, origin: origin)
     }
 
     /// True when the rendered array already carries the consumption contract.

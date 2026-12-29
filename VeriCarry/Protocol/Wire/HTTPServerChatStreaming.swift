@@ -156,7 +156,8 @@ extension HTTPServer {
                     clientIdentityID: context.clientIdentityID ?? ESISDatabase.ownerNamespace,
                     diagnosticRequestID: context.requestId,
                     toolChoice: config.toolChoice, tools: tools,
-                    toolCont: Self.toolCont(messages, ingress: ingress))
+                    toolCont: Self.toolCont(messages, ingress: ingress),
+                    isTLS: context.transportSecurity.isTLS)
             }
         } catch {
             MessageSignatureDiagnostics.setTerminalReason("prepare_information_turn_failed")

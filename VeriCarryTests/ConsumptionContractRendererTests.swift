@@ -107,6 +107,13 @@ final class ConsumptionContractRendererTests: XCTestCase {
             ConsumptionContractAddress.origin(authority: "[::1]:8000", isTLS: nil),
             "http://[::1]:8000")
         XCTAssertEqual(
+            ConsumptionContractAddress.origin(authority: "[2001:db8::1]:8001", isTLS: true),
+            "https://[2001:db8::1]:8001")
+        XCTAssertEqual(
+            ConsumptionContractAddress.origin(
+                authority: "[::ffff:127.0.0.1]:8000", isTLS: nil),
+            "http://[::ffff:127.0.0.1]:8000")
+        XCTAssertEqual(
             ConsumptionContractAddress.origin(
                 authority: "vericarry-host.local:8001", isTLS: nil),
             "https://vericarry-host.local:8001")
@@ -116,6 +123,17 @@ final class ConsumptionContractRendererTests: XCTestCase {
             "https://vericarry-host.local:8001")
         XCTAssertNil(ConsumptionContractAddress.origin(authority: "  ", isTLS: true))
         XCTAssertNil(ConsumptionContractAddress.origin(authority: nil, isTLS: true))
+        for hostile in [
+            "user@evil.example:8000", "evil.example:8000/path", "evil.example:80:80",
+            "evil.example:99999", "evil example:8000", "evil.example\n",
+            "[::1]evil", "[]:8000", ":8000", "evil.example:",
+            "[:::]", "[1:2:3:4:5:6:7:8:9]", "evil.example:0", "\tevil.example",
+            "еvil.example",
+        ] {
+            XCTAssertNil(
+                ConsumptionContractAddress.origin(authority: hostile, isTLS: false),
+                "Host authority \(hostile) must not become a contract origin")
+        }
     }
 
     func testRelayRewritesOnlyTheAddressLineForTheCallingOrigin() {

@@ -214,7 +214,8 @@ extension HTTPServer {
                         ?? Self.lastGenuineUserText(parsed.canonicalMessages),
                     clientIdentityID: context.clientIdentityID ?? ESISDatabase.ownerNamespace,
                     toolChoice: parsed.config.toolChoice, tools: parsed.tools,
-                    toolCont: Self.isToolCont(parsed))
+                    toolCont: Self.isToolCont(parsed),
+                    isTLS: context.transportSecurity.isTLS)
             }
             pendingInformationTurn = information.turn
             let turnMessages = information.messages

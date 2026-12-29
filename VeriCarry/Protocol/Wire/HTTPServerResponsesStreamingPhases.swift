@@ -107,7 +107,8 @@ extension HTTPServer {
                         ?? Self.lastGenuineUserText(parsed.canonicalMessages),
                     clientIdentityID: context.clientIdentityID ?? ESISDatabase.ownerNamespace,
                     toolChoice: parsed.config.toolChoice, tools: parsed.tools,
-                    toolCont: Self.isToolCont(parsed))
+                    toolCont: Self.isToolCont(parsed),
+                    isTLS: context.transportSecurity.isTLS)
             }
         } catch {
             // Same reason as TurnLifecycle's failure line: the NSError bridge
@@ -344,7 +345,8 @@ extension HTTPServer {
                     ?? Self.lastGenuineUserText(parsed.canonicalMessages),
                 clientIdentityID: context.clientIdentityID ?? ESISDatabase.ownerNamespace,
                 toolChoice: parsed.config.toolChoice, tools: parsed.tools,
-                toolCont: Self.isToolCont(parsed))
+                toolCont: Self.isToolCont(parsed),
+                isTLS: context.transportSecurity.isTLS)
         }
     }
 

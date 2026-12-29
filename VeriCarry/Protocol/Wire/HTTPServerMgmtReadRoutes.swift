@@ -408,7 +408,6 @@ extension HTTPServer {
                 let lower = detail.lowercased()
                 let verificationFailure = lower.contains("byte/address mismatch")
                     || lower.contains("digest mismatch")
-                    || lower.contains("not verifiable")
                 if verificationFailure {
                     return (409, ["error": contentCode, "detail": "\(error)"])
                 }
@@ -647,35 +646,18 @@ extension HTTPServer {
             return
         }
         do {
-            // Read the object and verify the very bytes that are handed out.
-            // `objectRow` + `verifyObject` read the row twice: the row could
-            // change between the two reads and the response would then carry
-            // bytes its own `verified: true` did not verify.
-            let content: Data
-            do {
-                content = try db.readObject(id)
-            } catch ESISDatabase.DatabaseError.sql(let detail)
-                where detail.lowercased().contains("missing object") {
-                sendJSON(
-                    ["error": "OBJECT_NOT_FOUND", "detail": id],
-                    status: 404, on: context.connection, context: context)
-                return
-            } catch ESISDatabase.DatabaseError.sql(let detail)
-                where detail.lowercased().contains("byte/address mismatch") {
-                sendJSON(
-                    ["error": "OBJECT_CORRUPT", "detail": id],
-                    status: 409, on: context.connection, context: context)
-                return
-            }
+            // Single read: the row returned is the bytes handed out; the
+            // address check below is on those same bytes (`byteSize` is the
+            // separate size column of the same row).
             guard let row = try db.objectRow(id) else {
                 sendJSON(
                     ["error": "OBJECT_NOT_FOUND", "detail": id],
                     status: 404, on: context.connection, context: context)
                 return
             }
-            // The address is the SHA-256 of the returned bytes; the row's own
-            // object_id is the only thing that could have moved.
+            let content = row.content
             guard row.objectID == id,
+                  content.count == row.byteSize,
                   NativeSHA256.hexDigest(content) == id
             else {
                 sendJSON(

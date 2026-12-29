@@ -23,11 +23,104 @@ enum ConsumptionContractAddress {
     /// the plaintext owner surface, every other authority is the TLS LAN
     /// surface (non-loopback HTTP is refused at the listener).
     static func origin(authority: String?, isTLS: Bool?) -> String? {
-        guard let authority else { return nil }
-        let host = authority.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !host.isEmpty else { return nil }
-        let secure = isTLS ?? !isLoopbackAuthority(host)
-        return (secure ? "https://" : "http://") + host
+        guard let authority, isAuthority(authority) else { return nil }
+        let secure = isTLS ?? !isLoopbackAuthority(authority)
+        return (secure ? "https://" : "http://") + authority
+    }
+
+    /// `authority = host [ ":" port ]` per RFC 3986, with IPv6 literals bracketed.
+    /// The value came from the request's Host header, which the HTTP parser only
+    /// requires to be non-empty; anything else (userinfo `@`, a path, whitespace,
+    /// control characters, an unbracketed colon) is refused so it can never be
+    /// written into the contract line the model reads.
+    static func isAuthority(_ authority: String) -> Bool {
+        guard !authority.isEmpty, authority.count <= 255 else { return false }
+        guard !authority.contains(where: { ch in
+            ch == " " || ch == "\t" || ch == "@" || ch == "/" || ch == "?"
+                || ch == "#" || ch == "\\" || ch.isNewline
+                || ch.asciiValue.map { $0 < 0x21 || $0 == 0x7F } == true
+        }) else { return false }
+        var hostPart = authority
+        var portPart: Substring?
+        if authority.hasPrefix("[") {
+            guard let close = authority.firstIndex(of: "]") else { return false }
+            hostPart = String(authority[...close])
+            let rest = authority[authority.index(after: close)...]
+            if !rest.isEmpty {
+                guard rest.hasPrefix(":") else { return false }
+                portPart = rest.dropFirst()
+            }
+            let inner = hostPart.dropFirst().dropLast()
+            guard isIPv6Literal(String(inner)) else { return false }
+        } else {
+            if let colon = authority.lastIndex(of: ":") {
+                hostPart = String(authority[..<colon])
+                portPart = authority[authority.index(after: colon)...]
+            }
+            guard !hostPart.isEmpty else { return false }
+            // ASCII only: `CharacterSet.alphanumerics` also carries non-Latin
+            // letters, and a homoglyph host must not become the contract origin.
+            let allowed = CharacterSet(charactersIn:
+                "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
+            guard hostPart.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
+                return false
+            }
+        }
+        if let portPart {
+            guard !portPart.isEmpty, portPart.count <= 5,
+                  portPart.allSatisfy({ $0.isASCII && $0.isNumber }),
+                  let value = Int(portPart), (1...65535).contains(value)
+            else { return false }
+        }
+        return true
+    }
+
+    /// An IPv6 literal as it appears inside `[...]`: eight 16-bit hex groups, or
+    /// one `::` standing for one or more omitted groups; a dotted-quad may fill
+    /// the last 32 bits. Only the shape is checked (no zone, no resolution), so
+    /// a bracketed value like `[:::]` cannot become a contract origin.
+    static func isIPv6Literal(_ text: String) -> Bool {
+        guard !text.isEmpty, text.count <= 45 else { return false }
+        let halves = text.components(separatedBy: "::")
+        guard halves.count <= 2 else { return false }
+        guard let head = ipv6GroupCount(halves[0]) else { return false }
+        if halves.count == 1 { return head == 8 }
+        guard let tail = ipv6GroupCount(halves[1]) else { return false }
+        return head + tail <= 7
+    }
+
+    /// Number of 16-bit groups in one side of an IPv6 literal, `nil` when the
+    /// side is not well formed. A dotted-quad tail counts as two groups.
+    private static func ipv6GroupCount(_ part: String) -> Int? {
+        guard !part.isEmpty else { return 0 }
+        let groups = part.components(separatedBy: ":")
+        var count = 0
+        for (index, group) in groups.enumerated() {
+            if group.contains(".") {
+                guard index == groups.count - 1, isIPv4DottedQuad(group) else { return nil }
+                count += 2
+            } else {
+                guard (1...4).contains(group.count),
+                      group.allSatisfy({ $0.isHexDigit })
+                else { return nil }
+                count += 1
+            }
+        }
+        return count
+    }
+
+    /// Strict dotted-quad: four decimal octets 0...255, no leading zero.
+    private static func isIPv4DottedQuad(_ text: String) -> Bool {
+        let parts = text.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4 else { return false }
+        for part in parts {
+            guard !part.isEmpty, part.count <= 3,
+                  part.allSatisfy({ $0.isASCII && $0.isNumber }),
+                  part.count == 1 || part.first != "0",
+                  let value = Int(part), value <= 255
+            else { return false }
+        }
+        return true
     }
 
     static func isLoopbackAuthority(_ authority: String) -> Bool {

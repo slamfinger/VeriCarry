@@ -841,7 +841,7 @@ owner 裁定（2026-12-27）：只有本机一个数据库（已在 schema 69）
   匹配；`brief` 路由同规则。
 - 读错误分级：只有字节 / 地址 / 摘要失配判 409，其余 SQL 失败是 500 读错误（不再一律
   「content unverified」）。
-- `is/object` 只读一次，并拿被服务的同一份字节做地址校验；缺失 404、损坏 409。
+- `is/object` 单次读取 `objectRow` 并拿同一份字节做地址与长度校验；缺失 404、损坏 409。
 - `currentProjectNotes` / `headProjectNote` 的 supersede 关系限定在同 kind 内，前缀锚在
   `@` 段边界（`briefcase@owner` 不再被 `brief` 前缀命中）；`is/settlement` 非 UTF-8 时按
   `encoding` + base64 回退，不再丢字节。

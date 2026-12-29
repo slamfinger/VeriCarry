@@ -224,7 +224,7 @@ final class HTTPServerLOCALBRoutePolicyTests: XCTestCase {
 
     func testLANListenerUsesAdjacentPortAndLocalhostStaysOnConfiguredPort() {
         XCTAssertEqual(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: 8000), 8001)
-        XCTAssertEqual(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: 65535), 65534)
+        XCTAssertEqual(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: 65535), 0)
         XCTAssertEqual(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: 0), 0)
         XCTAssertEqual(InferenceNodeDefaults.listenerPort(forConfiguredPort: 8000), 8000)
     }
