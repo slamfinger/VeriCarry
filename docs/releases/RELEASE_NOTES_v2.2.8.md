@@ -830,3 +830,66 @@ owner 裁定（2026-12-27）：只有本机一个数据库（已在 schema 69）
 - 合并后 main 的 push run 未等完成；Windows/Linux 便携资产由 `release: published` 车道上产。
 - 真模型实证只走云端 `anthropic` 线；本地大模型路径本轮未发真模型请求。
 - ad-hoc 签名、未公证。
+
+## 二十九、本构建（77）相对（75）
+
+构建 77 在构建 75 之后；构建 76 只在本机打包验证、未发布。
+
+### IS 读路径（`f1532cff`、`c67f8dfd`）
+
+- `GET /v1/vericarry/notes?kind=…` 加可读 kind 白名单（`brief` / `contract` / `digest`）并要求精确
+  匹配；`brief` 路由同规则。
+- 读错误分级：只有字节 / 地址 / 摘要失配判 409，其余 SQL 失败是 500 读错误（不再一律
+  「content unverified」）。
+- `is/object` 只读一次，并拿被服务的同一份字节做地址校验；缺失 404、损坏 409。
+- `currentProjectNotes` / `headProjectNote` 的 supersede 关系限定在同 kind 内，前缀锚在
+  `@` 段边界（`briefcase@owner` 不再被 `brief` 前缀命中）；`is/settlement` 非 UTF-8 时按
+  `encoding` + base64 回退，不再丢字节。
+- Windows / Linux 包构建补 `VeriCarryInferenceHost` 条件 import。
+
+### LAN 模式：8000 明文 loopback + 8001 TLS；TLS 回到 LOCALB proof（`44ee5622`、`4bc212fe`、`ca0e33d8`、`5559a141`）
+
+- LAN 模式下配置端口（8000）只绑 127.0.0.1 明文 owner API（本机 Claude Code、桌面应用），
+  TLS 监听挪到相邻端口（8001）——`https://<host>.local:8001/v1`；消费契约的「地址前缀」
+  按请求实际到达的 origin 改写（含 TLS 判断），不再把 loopback 地址写给 LAN 客户端。
+- 已注册的 Client Bearer 只用于校验凭证并确定 `client_id` 命名空间：TLS 上受保护路由仍走
+  对应权限的 LOCALB challenge / proof（缺 proof 头 → 401 `LOCALB_CLIENT_PROOF_MISSING`；
+  owner-only 路由先 403 `SIMGIO_ROUTE_REQUIRES_OWNER_IDENTITY`）。4bc212fe 一度加过的
+  「Bearer 免 LOCALB 证明」豁免已由 ca0e33d8 删除；5559a141 把这个拒绝钉进
+  `PortableHostLANTests`。
+- `PortableHost` 的 LAN 请求认证与 checkpoint 解析走 host 自己的 store（`cef7dd0c`）。
+- 本轮有过一次整笔 revert 与回退（`b9752f2d` → `7cd11e7f`），净效果是保留 8000/8001 双口，
+  只删 Bearer 豁免。
+
+### LOCALB 改名兼容（`bff6bafd`）
+
+- 改名前的 SimiGo 档案仍能起 LAN：签名钥匙回退读 `com.simigo.localb-production-signer`
+  （含 hex 文本形式），journal 回放接受 `SIMIGO_…` 哈希域；新记录仍用当前域。
+
+### 云端 API、Anthropic 流式与工具治理（`70f1217f`、`a35af8cd`、`1e768f2f`）
+
+- 云端路由同 `(wire, name)` 重复时留痕 `[CLOUD_ROUTE] conflict kept=… displaced=…`，不再
+  静默顶替；`probeAndInstall` 给每个列出该名字的 profile 装路由；Anthropic 流式
+  `message_start` 的 message 对象也带 vericarry 复用块。
+- 删除无路由的 execution-state 工具门（`vericarry_es_begin` / `es_fail` / `es_discard` /
+  `es_list` 及 `HTTPServerExecutionStateTools.swift`），settle 文案改为「omit `state_id` so
+  es/settle mints one」。
+- tool governance：REJECTED / RESULT / FAILED 三终态；孤儿扫描只报非终态、孤儿行带
+  call-time generationId 与 toolCallId；请求过期清理用 (requestedAt, key) 稳定排序。
+
+### 测试与验证
+
+- 单测读数见各提交与 CI（隔离车道）：`ProjectNoteScopeTests` +3、`InformationSpaceHostE2ETests`
+  +2、`ConsumptionContractRendererTests` +3、`ToolGovernanceTests` 17/17、`PortableHost` 17 tests
+  （1 skipped）、`LOCALBCoreTests` 26/26 等。
+- CI：上一提交 `fe354660` 的 push run `52496960569` completed success（12 success + 1 skipped；
+  attempt 1 两条 xcode-27 车位未获配 cancelled，`gh run rerun --failed` 后 attempt 2 全绿）；
+  bump 提交 `b1c5745e` 的 push run `52521680517` 与 release 事件 run 见 Release 页。
+- 打包与装机读数（DMG 身份、擦除、签名、卷内版本、装机后 200 读数、`notes?kind=` 白名单）见
+  [`PACK_v2.2.8-build77_20261229.md`](PACK_v2.2.8-build77_20261229.md)。
+
+### 未证明的边界（本构建）
+
+- 未在装机件 77 上发真模型请求；本轮改动由 CI 与隔离测试覆盖。
+- Windows / Linux 便携资产由 `release: published` 车道上产；本记录不含它们的读数。
+- ad-hoc 签名、未公证。

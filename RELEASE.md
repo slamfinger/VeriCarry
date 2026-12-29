@@ -12,20 +12,20 @@
 
 本表只记录**已发布**的那一颗产物。主线源码的构建号会继续前进，它与本记录不是同一件事：
 主分支版本号不等于正式发布，发行状态一律以本表为准。构建号在发布之间不连续，是因为中间的
-构建（42–47、49、57–60、63–65）只在本机用于验证、从未发布。
+构建（42–47、49、57–60、63–65、76）只在本机用于验证、从未发布。
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (75)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-75)（Latest） |
-| tag | `v2.2.8-75` |
-| 文件 | `VeriCarry-v2.2.8-75-4bae94ec.dmg` |
-| 大小 | 23,643,011 bytes |
-| DMG SHA-256 | `8edb580c5b6a0dcde9badb86b87146dae6728df295ca8c6c0108581e44637e24` |
-| 可执行文件 SHA-256 | `4bae94ecc2ba07ed94db4ff1bf79f685d27def2ad14a2344877c4f6efd2155de` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 75` |
+| Release | [VeriCarry v2.2.8 (77)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-77)（Latest） |
+| tag | `v2.2.8-77` |
+| 文件 | `VeriCarry-v2.2.8-77-56f55c67.dmg` |
+| 大小 | 23,644,431 bytes |
+| DMG SHA-256 | `883d2ea47326a727fd7f2a419d1293e65ec5d6aa5454b46a29ecc4d6f06d2fec` |
+| 可执行文件 SHA-256 | `56f55c672a73a70268aac8e704f9d6817780f215f21338c828318a01f89946be` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 77` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-75-win-x64.zip`、`VeriCarry-v2.2.8-75-linux-x64.tar.gz`、`vericarry_2.2.8-75_x64-setup.exe`、`vericarry_2.2.8-75_amd64.deb`、`vericarry-2.2.8-75.x86_64.rpm` 与 `VeriCarry-v2.2.8-75-SHA256SUMS.txt`（Open Source CI 跨平台车道在发布后上产；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-75.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-77-win-x64.zip`、`VeriCarry-v2.2.8-77-linux-x64.tar.gz`、`vericarry_2.2.8-77_x64-setup.exe`、`vericarry_2.2.8-77_amd64.deb`、`vericarry-2.2.8-77.x86_64.rpm` 与 `VeriCarry-v2.2.8-77-SHA256SUMS.txt`（Open Source CI 跨平台车道在发布后上产；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-77.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,21 +37,26 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 75 是构建 69 之后的第一个发布构建，包含三条线：
+构建 77 是构建 75 之后的下一个发布构建（构建 76 只在本机打包验证、未发布），包含四条线：
 
-- **云端 API 多协议 + 别名**：路由表按 `(wire, model)` 存，同一个模型 id 可同时挂
-  `responses` 与 `anthropic`；新增可选 `alias` 字段，客户端填的模型名（如 Claude Code 的
-  Model ID）路由到 profile 的上游模型名；硬编码 wire 不匹配 400 改成按路由表列出实际 wire。
-- **Claude Code（`/v1/messages`）适配**：`role:"system"` 入站、IS 注入、digest 前缀替换、
-  工具腿折叠、出站回写；两条 wire 的答案复用；压缩后数组重建（`[REBUILD]`）；压缩请求由
-  IS 直接回答（`[COMPACT_ANSWER] … model_calls=0`）且不写轮次；摘要前署名声明、2.1.358 的
-  `/compact` 文本前导都能认。
-- **构建 70 段的另一窗改动**：撤除 `/v1/responses` 自造的续接/消费扩展字段与三条头前拒绝
-  终端；若干流式/协议修正（Anthropic `stop_reason` 映射、心跳在终端帧前停、chat 流模型名、
-  digest 把 `input_text`/`output_text` 当文本、managed 保留 content 部件）。
+- **IS 读路径加固**：`notes?kind=` 加可读 kind 白名单（brief / contract / digest）并精确匹配；
+  读错误分级（字节 / 地址 / 摘要失配 409，其余 500）；`is/object` 只读一次并按地址校验所返回
+  的字节；supersede 查询按 kind 限定、前缀锚在 `@` 段边界；`is/settlement` 非 UTF-8 走
+  `encoding` + base64 回退。
+- **LAN 模式双入口**：配置端口（8000）只绑 127.0.0.1 明文 owner API（本机 Claude Code、桌面
+  应用），TLS 挪到相邻的 8001（`https://<host>.local:8001/v1`）；消费契约的「地址前缀」按请求
+  实际到达的 origin 改写。TLS 上受保护路由统一走 LOCALB challenge / proof；已注册 Client
+  Bearer 只是身份（确定 client_id 命名空间），不是 LOCALB 证明的豁免（4bc212fe 加过的豁免
+  已被 ca0e33d8 删除，5559a141 钉死缺 proof 头 → 401 `LOCALB_CLIENT_PROOF_MISSING`）。
+- **LOCALB 改名兼容**：读改名前的 SimiGo 签名钥匙（`com.simigo.localb-production-signer`
+  及 hex 文本形式）与 `SIMIGO_…` 哈希域的 journal。
+- **云端 API / 协议与工具治理**：路由冲突留痕（`[CLOUD_ROUTE] conflict`）、probe 装全每条
+  wire、Anthropic 流式 `message_start` 的 message 对象也带 vericarry 复用块；删掉无路由的
+  execution-state 工具门（`vericarry_es_begin/fail/discard/list`）；tool governance 的
+  REJECTED / RESULT / FAILED 三终态与孤儿扫描按终态判定、孤儿行带 call-time generationId。
 
 规则版本仍为 v4。细节与**未证明的边界**见 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md)
-第二十八节与 [`PACK_v2.2.8-build75_20261228.md`](docs/releases/PACK_v2.2.8-build75_20261228.md)。
+第二十九节与 [`PACK_v2.2.8-build77_20261229.md`](docs/releases/PACK_v2.2.8-build77_20261229.md)。
 ## 本版未包含
 
 - Developer ID 签名与公证：本机没有相应凭据，发布件是 ad-hoc 签名，离线可分发的
