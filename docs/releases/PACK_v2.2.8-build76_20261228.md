@@ -31,6 +31,12 @@
   | `a35af8cd` | 删除无路由的 `HTTPServerExecutionStateTools.swift`（`vericarry_es_list/begin/fail/discard`）、`runInfoTool` 四名字分派与 Package.swift 行；测试 `beginMCPState()` 直接写 `ESISDatabase.recordExecutionState`；settle 的「call vericarry_es_begin first」文案改为「omit state_id so es/settle mints one」 |
   | `54b0f7a1` | `chore(release): bump build to 76`（`CURRENT_PROJECT_VERSION` 75 → 76，`MARKETING_VERSION` 仍 2.2.8） |
 
+**后续变更**（2026-12-29，`ca0e33d8`）：本文件是 build 76 打包时点的快照，下方「LAN / TLS 实证」
+中的 TLS + Bearer 成功读数也属于该历史状态。此后「TLS 上注册 Client Bearer 免 LOCALB 证明」的
+豁免已删除：注册 Bearer 只用于校验凭证并确定 `client_id` 命名空间，TLS 上受保护路由仍须通过
+对应权限的 LOCALB challenge/proof 校验（只带有效 Bearer、缺 proof 头 → 401
+`LOCALB_CLIENT_PROOF_MISSING`；owner-only 路由先 403 `SIMGIO_ROUTE_REQUIRES_OWNER_IDENTITY`）。
+
 ## 已验证（本机）
 
 - **清单 / 门**：`python3 tools/release_manifest.py check` → `PASS: release manifest complete --
