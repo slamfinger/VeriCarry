@@ -16,16 +16,16 @@
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (77)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-77)（Latest） |
-| tag | `v2.2.8-77` |
-| 文件 | `VeriCarry-v2.2.8-77-56f55c67.dmg` |
-| 大小 | 23,644,431 bytes |
-| DMG SHA-256 | `883d2ea47326a727fd7f2a419d1293e65ec5d6aa5454b46a29ecc4d6f06d2fec` |
-| 可执行文件 SHA-256 | `56f55c672a73a70268aac8e704f9d6817780f215f21338c828318a01f89946be` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 77` |
+| Release | [VeriCarry v2.2.8 (78)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-78)（Latest） |
+| tag | `v2.2.8-78` |
+| 文件 | `VeriCarry-v2.2.8-78-c03b8955.dmg` |
+| 大小 | 23,647,237 bytes |
+| DMG SHA-256 | `33b817bd1c1f7c1b5b3f4d23ff3674cb75e222f5b769adafddacc31906dd14f8` |
+| 可执行文件 SHA-256 | `c03b895524d7c9b228c47dd75034965e054614fdb4c8482a7f0d7308696ca33e` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 78` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-77-win-x64.zip`、`VeriCarry-v2.2.8-77-linux-x64.tar.gz`、`vericarry_2.2.8-77_x64-setup.exe`、`vericarry_2.2.8-77_amd64.deb`、`vericarry-2.2.8-77.x86_64.rpm` 与 `VeriCarry-v2.2.8-77-SHA256SUMS.txt`（Open Source CI 跨平台车道在发布后上产；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-77.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-78-win-x64.zip`、`VeriCarry-v2.2.8-78-linux-x64.tar.gz`、`vericarry_2.2.8-78_x64-setup.exe`、`vericarry_2.2.8-78_amd64.deb`、`vericarry-2.2.8-78.x86_64.rpm` 与 `VeriCarry-v2.2.8-78-SHA256SUMS.txt`（Open Source CI 跨平台车道在发布后上产；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-78.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,26 +37,20 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 77 是构建 75 之后的下一个发布构建（构建 76 只在本机打包验证、未发布），包含四条线：
+构建 78 是构建 77 之后的下一个发布构建：一轮审核补丁与它的测试/CI 收口。
 
-- **IS 读路径加固**：`notes?kind=` 加可读 kind 白名单（brief / contract / digest）并精确匹配；
-  读错误分级（字节 / 地址 / 摘要失配 409，其余 500）；`is/object` 只读一次并按地址校验所返回
-  的字节；supersede 查询按 kind 限定、前缀锚在 `@` 段边界；`is/settlement` 非 UTF-8 走
-  `encoding` + base64 回退。
-- **LAN 模式双入口**：配置端口（8000）只绑 127.0.0.1 明文 owner API（本机 Claude Code、桌面
-  应用），TLS 挪到相邻的 8001（`https://<host>.local:8001/v1`）；消费契约的「地址前缀」按请求
-  实际到达的 origin 改写。TLS 上受保护路由统一走 LOCALB challenge / proof；已注册 Client
-  Bearer 只是身份（确定 client_id 命名空间），不是 LOCALB 证明的豁免（4bc212fe 加过的豁免
-  已被 ca0e33d8 删除，5559a141 钉死缺 proof 头 → 401 `LOCALB_CLIENT_PROOF_MISSING`）。
-- **LOCALB 改名兼容**：读改名前的 SimiGo 签名钥匙（`com.simigo.localb-production-signer`
-  及 hex 文本形式）与 `SIMIGO_…` 哈希域的 journal。
-- **云端 API / 协议与工具治理**：路由冲突留痕（`[CLOUD_ROUTE] conflict`）、probe 装全每条
-  wire、Anthropic 流式 `message_start` 的 message 对象也带 vericarry 复用块；删掉无路由的
-  execution-state 工具门（`vericarry_es_begin/fail/discard/list`）；tool governance 的
-  REJECTED / RESULT / FAILED 三终态与孤儿扫描按终态判定、孤儿行带 call-time generationId。
+- **IS 读路径**：`is/object` 单次读取 `objectRow`，用同一份字节做 byteSize 与 sha256 校验；
+  读错误分级只把字节 / 地址失配与摘要失配判 409（`MIGRATED_LEGACY` 的 "not verifiable" 从
+  409 改回 500 读失败）。
+- **消费契约的 Host 授权门**：改写「地址前缀」前先过 RFC 3986 authority 校验（ASCII host、
+  端口 1…65535、括号 IPv6 字面量形状，拒绝空白 / userinfo / 路径 / 控制字符），非法 Host 不改写；
+  `cloudOutboundBody` 带 `origin:`，`TurnLifecycle` 与 `prepareInfoTurn` 的调用点传 `isTLS`；
+  `lanListenerPort(65535)` fail-closed 为 0。
+- **测试与 CI**：`ConsumptionContractRendererTests` 补 hostile authority 与 IPv6 正例，并加入
+  CI 的 core_files 派生清单与两处 P0/P1 `-only-testing`（此前 CI 不跑它）。
 
 规则版本仍为 v4。细节与**未证明的边界**见 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md)
-第二十九节与 [`PACK_v2.2.8-build77_20261229.md`](docs/releases/PACK_v2.2.8-build77_20261229.md)。
+第三十节与 [`PACK_v2.2.8-build78_20261229.md`](docs/releases/PACK_v2.2.8-build78_20261229.md)。
 ## 本版未包含
 
 - Developer ID 签名与公证：本机没有相应凭据，发布件是 ad-hoc 签名，离线可分发的

@@ -893,3 +893,53 @@ owner 裁定（2026-12-27）：只有本机一个数据库（已在 schema 69）
 - 未在装机件 77 上发真模型请求；本轮改动由 CI 与隔离测试覆盖。
 - Windows / Linux 便携资产由 `release: published` 车道上产；本记录不含它们的读数。
 - ad-hoc 签名、未公证。
+
+## 三十、本构建（78）相对（77）
+
+构建 78 在构建 77 之后，只有一轮审核补丁（Claude Code 对 v2.2.8-75..77 的审核，补丁
+`fix_v2.2.8-build77.patch`，`70ccc788`）与 bump 提交 `667088e7`。
+
+### IS 读路径与错误分级（`70ccc788`）
+
+- `is/object` 单次读取 `objectRow`：同一份字节做 `byteSize` 与 sha256 校验（`row.objectID == id`
+  防损坏行），响应仍是 `object_id` / `created_order` / `verified: true` + payload；缺失 404、
+  内容校验失败 409、读失败 500。
+- `vericarryReadFailure`：只有「byte/address mismatch」与「digest mismatch」判 409；
+  `MIGRATED_LEGACY` 结算的「… is not verifiable」从 409 改回 500 读失败（它是迁移期的拒绝，
+  不是内容与地址不符）。
+
+### 消费契约的 Host 授权门（`70ccc788`）
+
+- `ConsumptionContractAddress.origin` 在改写「地址前缀」前先做 RFC 3986 authority 校验：
+  ASCII host（不接受 Unicode homoglyph）、port 1…65535、括号 IPv6 字面量形状（含 IPv4-mapped
+  尾段）、拒绝空白 / userinfo `@` / 路径 / 查询 / 控制字符；非法 authority 返回 nil，该行不改写。
+- `cloudOutboundBody` 加 `origin:` 参数，三处 `carryingContract` 都传；`TurnLifecycle` 与
+  `prepareInfoTurn` 的 6 个调用点都传 `isTLS: context.transportSecurity.isTLS`（`prepareInfoTurn`
+  此前传 `isTLS: nil`，靠 loopback 结构推断）。
+- `lanListenerPort(65535)` fail-closed 返回 0，不再回绕 65534。
+
+### 测试与 CI（`70ccc788`）
+
+- `ConsumptionContractRendererTests.testOriginFromAuthorityDistinguishesLoopbackFromLAN` 补
+  hostile authority 列表（userinfo、path、双端口、端口 99999 / 0、空白、换行、`[]:8000`、
+  `:8000`、`evil.example:`、`[:::]`、九组 IPv6、制表符、西里尔 е）与 IPv6 / IPv4-mapped 正例；
+  该文件已列入 CI 的 core_files 派生清单与两处 P0/P1 `-only-testing`（此前这两组不跑它）。
+- 本机：VeriCarryRuntime contract 隔离源目标 781 tests / 0 failures；`xcodebuild
+  build-for-testing` `TEST BUILD SUCCEEDED`；应用内隔离套件 107 tests / 0 failures
+  （noninterference 审计因装机实例存活判 false，以 CI 的隔离车道为准）。
+- CI：push run `52531517710`（head `667088e7`）completed success（attempt 2：12 success +
+  1 skipped；attempt 1 的 `LOCALB core package tests` 与 `Transcript collection package
+  (macos-26)` 两条 hosted runner 未获配 cancelled，`gh run rerun --failed` 后全绿）；
+  release 事件 run 见 Release 页。
+
+### 打包与装机
+
+- 读数见 [`PACK_v2.2.8-build78_20261229.md`](PACK_v2.2.8-build78_20261229.md)。
+
+### 未证明的边界（本构建）
+
+- 未在装机件 78 上发真模型请求；本轮改动由 CI 与隔离测试覆盖。
+- Windows / Linux 便携资产由 `release: published` 车道上产；本记录不含它们的读数。
+- ad-hoc 签名、未公证。
+- 上轮审核点名但本构建未处理的：`ToolGovernance` 的 `.requested → .result` 映射、
+  AGENT-ACCESS 表的状态口径、`HTTPServerResponsesStreamingPhases.swift` 一处缩进（不影响逻辑）。
