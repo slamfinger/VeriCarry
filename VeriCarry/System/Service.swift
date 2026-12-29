@@ -153,12 +153,14 @@ public final class Service: ObservableObject {
 
         let node = InferenceNodeConfiguration.fromEnvironment(defaultPort: AppConfig.apiPort)
 
-        InferenceNodeConfiguration.configure(
+        if let reason = InferenceNodeConfiguration.configure(
             bindHost: node.bindHost,
             advertisedHost: node.advertisedHost,
             port: node.configuredPort,
             bonjourEnabled: node.bonjourEnabled
-        )
+        ) {
+            Self.log("⚠️ \(reason)；未启用局域网监听", level: .warning)
+        }
 
         inferenceNode = InferenceNodeConfiguration.shared
         cloudAPIProfiles = AppConfig.cloudAPIProfiles
@@ -450,12 +452,16 @@ public final class Service: ObservableObject {
             return
         }
 
-        InferenceNodeConfiguration.configure(
+        if let reason = InferenceNodeConfiguration.configure(
             bindHost: bindHost,
             advertisedHost: advertisedHost,
             port: port,
             bonjourEnabled: bonjourEnabled
-        )
+        ) {
+            Self.log("⚠️ \(reason)", level: .warning)
+            status = "⚠️ \(reason)"
+            return
+        }
 
         inferenceNode = InferenceNodeConfiguration.shared
 

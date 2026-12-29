@@ -82,6 +82,21 @@ public enum InferenceNodeDefaults {
         return port + 1
     }
 
+    /// Why a port cannot carry a LAN node, or nil when it can. LAN TLS listens
+    /// on `lanListenerPort`, so 65535 has no adjacent port; localhost-only mode
+    /// still accepts 65535 because its listener uses the configured port itself.
+    /// The configuration boundary refuses with this reason instead of letting a
+    /// `:0` LAN address be published.
+    nonisolated public static func lanPortRejection(forConfiguredPort port: Int) -> String? {
+        guard (1...65535).contains(port) else {
+            return "apiPort \(port) 不在 1...65535 内"
+        }
+        guard port < 65535 else {
+            return "局域网模式要求 apiPort ≤ 65534（TLS 用 apiPort+1），当前 apiPort=\(port)"
+        }
+        return nil
+    }
+
     /// Localhost mode's listener port stays identical to the configured port;
     /// a LAN node's TLS listener is `lanListenerPort(forConfiguredPort:)`.
     nonisolated public static func listenerPort(forConfiguredPort port: Int) -> Int {

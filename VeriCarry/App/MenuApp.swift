@@ -229,6 +229,16 @@ struct MenuPanelView: View {
     private func switchNetworkMode(toLAN: Bool) async {
         guard !isChangingNetworkMode, toLAN != networkModeIsLAN else { return }
 
+        // LAN serves TLS on the adjacent port, so 65535 cannot be a LAN port:
+        // refuse before stopping the running service (a stop would otherwise be
+        // followed by a localhost restart that overwrites the message).
+        if toLAN,
+           let reason = InferenceNodeDefaults.lanPortRejection(
+               forConfiguredPort: AppConfig.apiPort) {
+            svc.status = "⚠️ \(reason)"
+            return
+        }
+
         let oldMode = networkModeIsLAN
         let wasRunning = svc.isRunning
         let wasModel = wasRunning && svc.hostMode == .model

@@ -229,6 +229,70 @@ final class HTTPServerLOCALBRoutePolicyTests: XCTestCase {
         XCTAssertEqual(InferenceNodeDefaults.listenerPort(forConfiguredPort: 8000), 8000)
     }
 
+    func testLANConfigurationRejectsConfiguredPort65535WithAReason() {
+        XCTAssertNil(InferenceNodeDefaults.lanPortRejection(forConfiguredPort: 8000))
+        XCTAssertNil(InferenceNodeDefaults.lanPortRejection(forConfiguredPort: 65534))
+        let refusal = InferenceNodeDefaults.lanPortRejection(forConfiguredPort: 65535)
+        XCTAssertNotNil(refusal)
+        XCTAssertTrue(refusal?.contains("65534") == true)
+        XCTAssertNotNil(InferenceNodeDefaults.lanPortRejection(forConfiguredPort: 0))
+        XCTAssertNotNil(InferenceNodeDefaults.lanPortRejection(forConfiguredPort: 65536))
+    }
+
+    func testLANConfigurationBoundaryRefusesPort65535AndKeepsThePreviousNode() {
+        let saved = InferenceNodeConfiguration.shared.snapshot()
+        addTeardownBlock {
+            InferenceNodeConfiguration.configure(
+                bindHost: saved.bindHost,
+                advertisedHost: saved.advertisedHost,
+                port: saved.port,
+                bonjourEnabled: saved.bonjourEnabled)
+        }
+
+        XCTAssertNil(InferenceNodeConfiguration.configure(bindHost: "0.0.0.0", port: 8000))
+        XCTAssertEqual(InferenceNodeConfiguration.shared.port, 8001)
+
+        let refusal = InferenceNodeConfiguration.configure(bindHost: "0.0.0.0", port: 65535)
+        XCTAssertNotNil(refusal)
+        XCTAssertTrue(refusal?.contains("65534") == true)
+        XCTAssertEqual(
+            InferenceNodeConfiguration.shared.port, 8001,
+            "a refused LAN configuration must leave the previous node in place")
+
+        XCTAssertNil(InferenceNodeConfiguration.configure(bindHost: "0.0.0.0", port: 65534))
+        XCTAssertEqual(InferenceNodeConfiguration.shared.port, 65535)
+
+        XCTAssertNil(
+            InferenceNodeConfiguration.configure(bindHost: "127.0.0.1", port: 65535),
+            "localhost-only mode still accepts 65535")
+        XCTAssertFalse(InferenceNodeConfiguration.shared.isLANEnabled)
+        XCTAssertEqual(InferenceNodeConfiguration.shared.port, 65535)
+    }
+
+    @MainActor
+    func testServiceLANSwitchRefusesPort65535AndShowsTheReason() async {
+        let saved = InferenceNodeConfiguration.shared.snapshot()
+        let service = Service.shared
+        let savedStatus = service.status
+        defer {
+            service.status = savedStatus
+            InferenceNodeConfiguration.configure(
+                bindHost: saved.bindHost,
+                advertisedHost: saved.advertisedHost,
+                port: saved.port,
+                bonjourEnabled: saved.bonjourEnabled)
+        }
+
+        service.configureLocalNode(port: 8000)
+        service.configureLANNode(port: 65535)
+
+        XCTAssertFalse(service.inferenceNode.isLANEnabled)
+        XCTAssertEqual(service.inferenceNode.port, 8000)
+        XCTAssertTrue(
+            service.status.contains("65534"),
+            "the refused LAN switch must say why; got: \(service.status)")
+    }
+
     func testBrowserOriginHeaderIsDetectedCaseInsensitively() {
         XCTAssertTrue(HTTPServer.hasBrowserOriginHeader([
             "origin": "https://attacker.example"

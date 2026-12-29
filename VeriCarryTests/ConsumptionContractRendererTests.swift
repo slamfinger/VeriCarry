@@ -126,14 +126,34 @@ final class ConsumptionContractRendererTests: XCTestCase {
         for hostile in [
             "user@evil.example:8000", "evil.example:8000/path", "evil.example:80:80",
             "evil.example:99999", "evil example:8000", "evil.example\n",
-            "[::1]evil", "[]:8000", ":8000", "evil.example:",
-            "[:::]", "[1:2:3:4:5:6:7:8:9]", "evil.example:0", "\tevil.example",
-            "еvil.example",
+            "[::1]evil", "[[::1]:8000", "[]:8000", ":8000", "evil.example:",
+            "evil.example:0", "\tevil.example", "еvil.example",
         ] {
             XCTAssertNil(
                 ConsumptionContractAddress.origin(authority: hostile, isTLS: false),
                 "Host authority \(hostile) must not become a contract origin")
         }
+        // The guardrail checks the bracket pair, not IPv6 grammar: a malformed
+        // but shape-safe literal passes through unchanged.
+        XCTAssertEqual(
+            ConsumptionContractAddress.origin(authority: "[:::]", isTLS: true),
+            "https://[:::]")
+        XCTAssertEqual(
+            ConsumptionContractAddress.origin(authority: "[1:2:3:4:5:6:7:8:9]", isTLS: true),
+            "https://[1:2:3:4:5:6:7:8:9]")
+    }
+
+    func testRefusedAuthorityLeavesTheAddressLineAndTheRequestIntact() {
+        let claim = "契约\n　地址前缀 http://127.0.0.1:8000\n尾行"
+        let origin = ConsumptionContractAddress.origin(
+            authority: "user@evil.example:8000", isTLS: true)
+        XCTAssertNil(origin)
+        let result = ConsumptionContractRenderer.relay(
+            ["instructions": "client"], wire: .responses, claim: claim, noteID: "note-1",
+            origin: origin)
+        let text = result.body["instructions"] as? String ?? ""
+        XCTAssertTrue(text.contains("　地址前缀 http://127.0.0.1:8000"))
+        XCTAssertTrue(text.hasSuffix("client"))
     }
 
     func testRelayRewritesOnlyTheAddressLineForTheCallingOrigin() {

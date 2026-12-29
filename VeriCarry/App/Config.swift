@@ -723,11 +723,15 @@ public struct AppConfig: Sendable {
         URL(string: "http://\(InferenceNodeDefaults.defaultBindHost):\(apiPort)/v1")!
     }
 
-    nonisolated public static var lanAPIBaseURL: URL {
-        URL(string: "https://\(InferenceNodeDefaults.localAdvertisedHost):\(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: apiPort))/v1")!
+    /// LAN's TLS address; nil when the configured port has no adjacent port
+    /// (65535, which the LAN configuration boundary refuses).
+    nonisolated public static var lanAPIBaseURL: URL? {
+        guard InferenceNodeDefaults.lanPortRejection(forConfiguredPort: apiPort) == nil
+        else { return nil }
+        return URL(string: "https://\(InferenceNodeDefaults.localAdvertisedHost):\(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: apiPort))/v1")
     }
 
-    nonisolated public static var currentAPIBaseURL: URL {
+    nonisolated public static var currentAPIBaseURL: URL? {
         switch apiListenMode {
         case .localhost:
             return localAPIBaseURL
@@ -740,8 +744,13 @@ public struct AppConfig: Sendable {
         "http://\(InferenceNodeDefaults.defaultBindHost):\(apiPort)/v1"
     }
 
+    /// The LAN row in Settings: a refused port is shown as the reason instead
+    /// of a `:0` URL.
     nonisolated public static var lanAPIAddress: String {
-        "https://\(InferenceNodeDefaults.localAdvertisedHost):\(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: apiPort))/v1"
+        if let reason = InferenceNodeDefaults.lanPortRejection(forConfiguredPort: apiPort) {
+            return reason
+        }
+        return "https://\(InferenceNodeDefaults.localAdvertisedHost):\(InferenceNodeDefaults.lanListenerPort(forConfiguredPort: apiPort))/v1"
     }
 
     nonisolated public static var currentAPIAddress: String {

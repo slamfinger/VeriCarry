@@ -148,13 +148,23 @@ public struct InferenceNodeConfiguration: Sendable, Equatable {
         }
     }
 
+    /// Applies the node configuration. LAN mode serves TLS on the adjacent
+    /// port, so a LAN configuration with no adjacent port (65535) is refused:
+    /// the previous snapshot stays in place and the operator-facing reason is
+    /// returned. Localhost-only mode still accepts 65535. Returns nil when
+    /// applied.
+    @discardableResult
     public static func configure(
         bindHost: String,
         advertisedHost: String? = nil,
         port: Int = InferenceNodeDefaults.apiPort,
         bonjourEnabled: Bool = true
-    ) {
+    ) -> String? {
         let normalizedBindHost = normalizeHost(bindHost)
+        if InferenceNodeDefaults.isLANBindHost(normalizedBindHost),
+           let reason = InferenceNodeDefaults.lanPortRejection(forConfiguredPort: port) {
+            return reason
+        }
         let resolvedAdvertisedHost = normalizeHost(
             advertisedHost ?? defaultAdvertisedHost(for: normalizedBindHost))
 
@@ -168,6 +178,7 @@ public struct InferenceNodeConfiguration: Sendable, Equatable {
         sharedStore.withLock { value in
             value = snapshot
         }
+        return nil
     }
 
     public static func configureLocal(
