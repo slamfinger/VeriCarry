@@ -401,6 +401,10 @@
       "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/FileSecretStoreTests.swift"
     },
     {
+      "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/ISRefineTurnTests.swift",
+      "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/ISRefineTurnTests.swift"
+    },
+    {
       "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/ModelInstallerTests.swift",
       "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/ModelInstallerTests.swift"
     },
@@ -717,6 +721,22 @@
       "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISProjectNotes.swift"
     },
     {
+      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISRefinement.swift",
+      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISRefinement.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISRefinementEngine.swift",
+      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISRefinementEngine.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISRefinementGeneration.swift",
+      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISRefinementGeneration.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISRefinementSweep.swift",
+      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISRefinementSweep.swift"
+    },
+    {
       "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISRenderingSnapshots.swift",
       "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISRenderingSnapshots.swift"
     },
@@ -889,6 +909,10 @@
       "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/WindowsFileSystem.swift"
     },
     {
+      "path": "Packages/VeriCarryRuntime/Sources/is-refine/main.swift",
+      "output": "Packages/VeriCarryRuntime/Sources/is-refine/main.swift"
+    },
+    {
       "path": "Packages/VeriCarryRuntime/Tests/ExternalBrainTests/GatewayExternalSourceTests.swift",
       "output": "Packages/VeriCarryRuntime/Tests/ExternalBrainTests/GatewayExternalSourceTests.swift"
     },
@@ -967,6 +991,10 @@
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISImportedConversationProbeTests.swift",
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISImportedConversationProbeTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISRefinementTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISRefinementTests.swift"
     },
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ESISRootDependencyTests.swift",
@@ -1431,6 +1459,10 @@
     {
       "path": "VeriCarry/App/FirstRunWizard.swift",
       "output": "VeriCarry/App/FirstRunWizard.swift"
+    },
+    {
+      "path": "VeriCarry/App/ISRefineDaily.swift",
+      "output": "VeriCarry/App/ISRefineDaily.swift"
     },
     {
       "path": "VeriCarry/App/MenuApp.swift",
@@ -1945,6 +1977,14 @@
       "output": "VeriCarry/Protocol/Wire/HTTPServerTools.swift"
     },
     {
+      "path": "VeriCarry/Protocol/Wire/ISConsumptionProtocol.swift",
+      "output": "VeriCarry/Protocol/Wire/ISConsumptionProtocol.swift"
+    },
+    {
+      "path": "VeriCarry/Protocol/Wire/ISRefineProtocol.swift",
+      "output": "VeriCarry/Protocol/Wire/ISRefineProtocol.swift"
+    },
+    {
       "path": "VeriCarry/Protocol/Wire/InformationTurnProducer.swift",
       "output": "VeriCarry/Protocol/Wire/InformationTurnProducer.swift"
     },
@@ -2255,6 +2295,10 @@
     {
       "path": "VeriCarryTests/IRTests.swift",
       "output": "VeriCarryTests/IRTests.swift"
+    },
+    {
+      "path": "VeriCarryTests/ISRefineProtocolTests.swift",
+      "output": "VeriCarryTests/ISRefineProtocolTests.swift"
     },
     {
       "path": "VeriCarryTests/InformationPreparationDegradeTests.swift",
