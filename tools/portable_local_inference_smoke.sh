@@ -39,11 +39,14 @@ trap cleanup EXIT
 
 # A fresh VERICARRY_HOME: an empty IS cannot answer from a settled result, so a
 # 200 here means the engine produced the text.
+# The built-in IS consumption protocol rides the instruction slot of every turn
+# (ISConsumptionProtocol.base, ~1200 tokens), so the tiny 1024 window no longer
+# fits the protocol plus the question; 4096 matches PortableHostRequestTests.
 VERICARRY_HOME=$home \
 VERICARRY_HTTP_PORT=$port \
 VERICARRY_ENGINE_BIN=$engine \
 VERICARRY_ENGINE_GGUF=$model \
-VERICARRY_ENGINE_CTX=1024 \
+VERICARRY_ENGINE_CTX=4096 \
 VERICARRY_ENGINE_NGL=0 \
   "$binary" >"$log" 2>&1 &
 pid=$!
