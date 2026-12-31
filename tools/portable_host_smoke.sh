@@ -134,18 +134,31 @@ esac
 # retry still fails a broken route — a broken route answers with the wrong
 # shape immediately — while not failing on a busy one.
 search=
+last=
 deadline=$((SECONDS + 30))
 while [ "$SECONDS" -lt "$deadline" ]; do
+  if ! kill -0 "$pid" 2>/dev/null; then
+    echo "SMOKE|is-only|FAIL host exited before the search answered" >&2
+    tail -20 "$log" >&2
+    exit 1
+  fi
   search=$(curl -sS -m 10 "http://127.0.0.1:$port/v1/vericarry/search?query=smoke" 2>/dev/null || true)
   case $search in
     *'"status":"settled"'*) break ;;
   esac
+  # Keep the last answer for the failure line: an error body says why the
+  # route refused, while a bare timeout leaves it empty.
+  last=$search
   search=
   sleep 1
 done
 case $search in
   *'"status":"settled"'*) echo "SMOKE|is-only|search" ;;
-  *) echo "SMOKE|is-only|FAIL search did not settle: $search" >&2; exit 1 ;;
+  *)
+    echo "SMOKE|is-only|FAIL search did not settle: ${last:-<no response>}" >&2
+    tail -20 "$log" >&2
+    exit 1
+    ;;
 esac
 
 # An empty index is not evidence that the stack works: the round has to go in,
