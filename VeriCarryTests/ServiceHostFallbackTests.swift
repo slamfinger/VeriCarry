@@ -2,8 +2,8 @@ import XCTest
 import Network
 @testable import VeriCarry
 
-/// Gap measured 2026-11-10: after llama.cpp fails to start (`❌ llama.cpp 异常退出 (Exit Code: 6)`
-/// → `❌ 启动失败: 服务启动超时`) there is no listener on port 8000 any more — `/mcp` disappears
+/// Gap measured 2026-11-10: after llama.cpp fails to start (`llama.cpp exited abnormally (Exit Code: 6)`
+/// → `startup failed: service start timed out`) there is no listener on port 8000 — `/mcp` disappears
 /// entirely until the app restarts.
 ///
 /// The cause is not "the model did not start": `internalStart` calls `stop()` on the information

@@ -50,7 +50,7 @@ def main() -> None:
     with (HERE / "amount-v1.csv").open("w", newline="", encoding="utf-8") as fh:
         csv.writer(fh).writerows(ROWS)
 
-    # 抽取结果：agent 的动作，落成文本。
+    # Extraction result: agent actions rendered as text.
     def paragraphs(path: pathlib.Path) -> str:
         return "\n".join(p.text for p in docx.Document(path).paragraphs if p.text).strip()
 

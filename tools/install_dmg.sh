@@ -1,11 +1,11 @@
 #!/bin/zsh
-# install_dmg.sh — 把发布 DMG 装到 /Applications，退出实例一次。
-# 用法: tools/install_dmg.sh VeriCarry-v2.2.7-61-2e4b85c1.dmg [--dry-run]
+# install_dmg.sh — install a release DMG to /Applications, quitting the app once.
+# Usage: tools/install_dmg.sh VeriCarry-v2.2.7-61-2e4b85c1.dmg [--dry-run]
 #
-# 为什么要这个脚本：DMG 的卷名固定是「VeriCarry 安装」，上一次装机没卸载就会
-# 挂成「VeriCarry 安装 1」。按卷名找，会把旧包拷进去（2026-12-05 真发生过，
-# 而且多退了一次实例，正在跑的会话因此多断一条流）。这里改成挂到唯一临时
-# 挂载点，并且在退出实例之前先核对二进制 hash 与文件名里的 8 位一致。
+# Why: the DMG volume name is fixed; a previous install left mounted becomes " 1",
+# and looking up by name would copy the old bundle (happened 2026-12-05, and quit
+# the app an extra time, cutting a live stream). Now mount at a unique temp
+# mountpoint and verify the binary hash matches the 8 chars in the file name first.
 set -e
 DMG="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 [ -f "$DMG" ] || { echo "找不到 $DMG"; exit 1; }

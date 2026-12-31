@@ -238,7 +238,7 @@ extension NativeMLX {
 
         // The transcript ledger stores the reply in the same rendered form the
         // next request's element fold will produce from the client's echo. A
-        // raw reply stored here and folded to `[元素摘要…]` on the next request
+        // raw reply stored here and folded to the element-summary placeholder on the next request
         // is a false prefix fork at this exact index (reuseMiss prefix=false,
         // full cold prefill). Same pure rule, both sides.
         let committedText = TurnDigestRendering.foldedElementText(

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""isq — 只读 IS 检索（无副作用、不写 demand）。
+"""isq — read-only IS search (no side effects, no demand written).
 
-用法:  isq "前缀稳定 时序"          # 先查 IS，再问 owner
-       isq --open <note_id前缀>      # 判断全文（含 supersedes / object_id）
-       isq --get <object_id前缀|rowid>  # 对象全文（ISQ_GET_MAX 默认 200000 字符）
-两路:  ① project_notes（判断/账本，取命中上下文）  ② is_objects_fts（文件/会话原文，trigram）
-只读：file:...?mode=ro；不产生 settlement。
-安装：cp tools/isq ~/.vericarry/bin/isq && chmod +x ~/.vericarry/bin/isq
+Usage:  isq "prefix stability timing"     # search IS first, then ask the owner
+       isq --open <note_id prefix>        # verdict full text (supersedes / object_id)
+       isq --get <object_id prefix|rowid> # object full text (ISQ_GET_MAX 200000 chars)
+Two lanes: 1) project_notes (verdicts/ledger, hit context)  2) is_objects_fts (file/chat text, trigram)
+Read-only: file:...?mode=ro; writes no settlement.
+Install: cp tools/isq ~/.vericarry/bin/isq && chmod +x ~/.vericarry/bin/isq
 """
 import os, re, sqlite3, sys
 
@@ -41,7 +41,7 @@ def notes(con, ts):
                 continue
             seen.add(r[0]); rows.append(r)
     rows.sort(key=lambda r: float(r[2]), reverse=True)
-    # 同一 kind 只留最新一条（brief 有几代全文，只报最新）
+    # Keep only the latest row per kind (brief has several generations; report newest)
     out, kinds = [], set()
     seen_body = set()
     for r in rows:

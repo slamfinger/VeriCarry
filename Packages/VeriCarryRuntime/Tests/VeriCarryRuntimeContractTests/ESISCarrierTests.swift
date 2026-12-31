@@ -1136,7 +1136,7 @@ final class ESISCarrierTests: XCTestCase {
 
         _ = try db.recordTurnDigest(
             sessionID: "s1", turnIndex: 1, digest: "d1", keywords: "vericarry 检索")
-        // Two rows from the last verdict: project axis → "Other", nature axis → "本地推理".
+        // Two rows from the last verdict: project axis → "Other", nature axis → "local inference".
         try rawExec(url, """
         INSERT INTO space_turns(session_id, turn_index, space_id, assigned_by, assigned_at)
         VALUES('s1', 1, 'space-room-other', 'other', '2026-11-13T00:00:00Z'),

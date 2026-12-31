@@ -5,7 +5,7 @@ import XCTest
 /// Change identity from "path" to "item name"; test rename and content change each once.
 ///
 /// Status quo: dependency identity = `settlement:<id> -> file:work/<path>`, path embedded.
-/// Try another scheme here: identity = `item:合同额`, path only recorded as provenance in reason.
+/// Try another scheme here: identity = `item:contract-amount`, path only recorded as provenance in reason.
 /// One thing measured: after the swap, does a rename touch it, a content change leave a version.
 ///
 ///   swift test --filter ESISStableIdentityProbeTests 2>&1 | grep '^STABLE_'

@@ -696,7 +696,7 @@ public enum MechanicalDigest {
     /// `[1/37] Compiling`); a config section header (`[profile.release]`, `[[bin]]`)
     /// ends at the bracket and is not log evidence.
     ///
-    /// The tag must be an ASCII token, not a prose label: `[背景] ...` heads a
+    /// The tag must be an ASCII token, not a prose label: `[background] ...` heads a
     /// document paragraph, `[INFO] ...` heads a log line. A Markdown link
     /// (`[text](url)`) continues with `(` and is not a tag either.
     static func bracketPrefix(_ line: String) -> Bool {

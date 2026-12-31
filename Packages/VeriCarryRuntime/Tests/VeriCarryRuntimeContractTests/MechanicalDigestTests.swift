@@ -494,7 +494,7 @@ final class MechanicalDigestTests: XCTestCase {
         XCTAssertEqual(MechanicalDigest.toolDigest(spaced), spaced)
     }
 
-    /// A bracketed prose label is not a log tag: `[背景] …` heads a document
+    /// A bracketed prose label is not a log tag: `[background] …` heads a document
     /// paragraph, `[INFO] …` heads a log line.
     func testBracketedProseLabelsAreNotLogEvidence() {
         XCTAssertFalse(MechanicalDigest.bracketPrefix("[背景] 这一段说明约束"))

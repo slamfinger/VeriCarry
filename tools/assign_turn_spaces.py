@@ -36,9 +36,9 @@ from datetime import datetime, timezone
 
 DB = os.path.expanduser("~/.vericarry/vericarry.sqlite3")
 
-# 会话型房间：(space_id, 标题, 轴, 判别词正则)。判别词只收有区分度的，别收
-# 「修复」「编译」这种满库都有的词，否则每个房间都被命中。
-# 这里只放产品自己的轴，不放任何客户/项目目录名（那些从库里读）。
+# Session rooms: (space_id, title, axis, discriminator regex). Only distinctive terms; skip
+# words like "fix"/"build" that every store already has, or every room gets hit.
+# Only the product's own axes here; customer/project directory names come from the store.
 ROOMS = [
     ("space-room-vericarry", "VeriCarry", "project",
      r"vericarry|SettingsView|HTTPServer|McpClient|chat_round"),
@@ -47,8 +47,8 @@ ROOMS = [
     ("space-room-is", "信息空间", "nature",
      r"信息空间|拓扑|结算|is_objects|turn_digests|检索"),
 ]
-# 目录型房间里，除了标题本身的判别词，再补一组通用业务词。这些是词，不是身份，
-# 换个项目也成立，所以留在代码里。
+# Directory rooms: besides the title discriminator, add generic business words. Words, not identity —
+# they hold for any project, so they stay in code.
 DIRECTORY_BUSINESS_WORDS = r"合同|招标|考核|造价"
 OTHER = ("space-room-other", "其他", "fallback")
 
@@ -65,11 +65,11 @@ def directory_rules(con):
         rules.append((sid, title, axis, pat))
     return rules
 
-# 一个会话要够这么多条判别词命中，才有资格给「没命中的轮次」当默认房间。
-# 少了就会出这种事：整场 201 轮只碰上 1 个「信息空间」，全场被判成信息空间。
+# A session needs this many discriminator hits to be the default room for unmatched turns.
+# Too low: a 201-turn session hits "info space" once and all 201 turns go there.
 MAJORITY_MIN_HITS = 3
-# 还要占本会话轮数的 10%。否则一个 475 轮的会话碰上 17 次 VeriCarry（3.6%），
-# 就把那 475 轮全判进 VeriCarry——那不是内容归属，是顺带提了一句。
+# And at least 10% of the session turns. Otherwise 17 VeriCarry hits in 475 turns (3.6%)
+# send all 475 turns there — a passing mention is not content ownership.
 MAJORITY_MIN_SHARE = 0.10
 
 
@@ -125,7 +125,7 @@ def main():
         PRIMARY KEY(session_id, turn_index, space_id))""")
     con.execute("CREATE INDEX IF NOT EXISTS idx_space_turns_space"
                 " ON space_turns(space_id, session_id, turn_index)")
-    # 合并过的房间：源判据记在目标名下，否则每次跑都会把源房间造回来。
+    # Merged rooms: keep the source criteria under the target, or the source room returns.
     con.execute("""CREATE TABLE IF NOT EXISTS space_room_aliases(
         source_id TEXT PRIMARY KEY,
         target_space_id TEXT NOT NULL,
@@ -167,7 +167,7 @@ def main():
             chosen[key] = {axis: (sid, "content") for axis, sid in got.items()}
             hits += 1
 
-    # 会话多数（按轴各算一份），给「本轮在该轴没命中」的轮次继承
+    # Session majority (per axis), inherited by turns with no hit on that axis
     from collections import Counter
     maj = {}
     for (s, _t), per_axis in chosen.items():
@@ -200,7 +200,7 @@ def main():
            for sid, title, axis, _p in all_rooms}
     ids[OTHER[0]] = resolve_space(con, *OTHER)
     ts = now()
-    # 有摘要的轮次先清空再重写：一轮的房间只由这一次判断决定。
+    # Turns with a digest: clear then rewrite — this pass alone decides a turn's room.
     con.execute(
         "DELETE FROM space_turns WHERE EXISTS ("
         " SELECT 1 FROM turn_digests d"

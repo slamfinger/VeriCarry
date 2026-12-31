@@ -175,7 +175,7 @@ public enum TurnDigestText {
     /// the material a rebuilt prefix reads: one line per turn that can be
     /// checked, not a paraphrase nobody can follow. Stored rows are immutable,
     /// so this only changes digests written from now on.
-    /// A one-word acknowledgement ("接受。") is a sentence, not a conclusion:
+    /// A one-word acknowledgement ("accepted.") is a sentence, not a conclusion:
     /// keep taking sentences until the line carries this much substance. The
     /// caller's `limit` still bounds the result.
     static let digestMinimumSentenceChars = 80
@@ -202,8 +202,8 @@ public enum TurnDigestText {
         func firstSentence(_ text: String, limit: Int, joinLines: Bool) -> String {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return "" }
-            // Structure is not prose. A reply that opens with "## 结论" or a
-            // table row used to make every digest read "回答要点：## 结论。":
+            // Structure is not prose. A reply that opens with "## conclusion" or a
+            // table row used to make every digest read "Answer: ## conclusion.":
             // the rebuilt prefix then carried question text and a heading,
             // no conclusion. Skip leading structural lines and take the first
             // prose sentence; a structural-only answer keeps the old text.

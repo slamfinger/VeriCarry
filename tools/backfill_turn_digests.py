@@ -23,13 +23,13 @@ import urllib.request
 DB = os.path.expanduser("~/.vericarry/vericarry.sqlite3")
 ENDPOINT = "http://127.0.0.1:8000/v1/chat/completions"
 MODEL = "local"
-# 记账调用：不带这个头，请求会走一遍检索并注入约 2,500 tokens 上下文，还会
-# 把摘要自己写成一对假问答（35e7ebc 之前实测 796 行）。摘要问的不是「空间里
-# 有什么」，是「这段文本说了什么」。
+# Ledger call: without this header the request runs retrieval, injects ~2,500 tokens, and
+# writes the digest as a fake Q&A pair (796 rows before 35e7ebc). The digest asks what
+# this text says, not what is in the space.
 SCOPE_HEADER = {"X-VeriCarry-Request-Scope": "internal"}
-# 分层投喂：散文行全留，代码块只留前 6 行、声明行与报错行，散文太薄才补标题行。
-# 长回答里代码占 86%–97%，而语义全在散文里（2026-11-11 实测：纯散文那一路
-# 用 178 字写出比喂 3004 字更具体的摘要）。与 TurnDigestText 同一把尺子。
+# Tiered feed: keep all prose, only first 6 lines / declarations / errors of code; titles
+# Code is 86–97% of long answers while meaning is in the prose (2026-11-11: prose only
+# gave a more specific digest in 178 chars than 3004). Same ruler as TurnDigestText.
 MAX_QUESTION = 1200
 MAX_FEED = 1800
 MAX_DECL_LINES = 12
@@ -98,8 +98,8 @@ INSTRUCTION = """你在给一个信息空间写轮次摘要。下面是一轮会
 关键词：<5 到 8 个词，空格分隔。每个词 2 到 8 个字，是以后要拿它检索的东西的名字（如 依赖区间 双时钟 FTS5），不要标点，不要整句>
 """
 
-# 说明写在指令区、不塞进正文（塞正文会被当成原文缺陷）。而且不能只说「别提」，
-# 要说清「这一层你看不到、也不在摘要范围内」——只说别提，模型照样写「代码未全部提供」。
+# Notes go in the instruction area, not the body (body text reads as a source defect).
+# Say "this layer is out of your view and out of scope" — "don't mention" alone still leaks.
 NOTE = """注意：回答里的代码体已略去，只留下散文、声明行与报错行。所以你**看不到**代码是否完整，\
 这一层也不在摘要范围内——不要评价代码完不完整、有没有给全、是否只是片段。\
 原文只要出现代码块，就说明这一轮把代码给出了，不要写「只给了片段」「未提供完整代码」。\
@@ -297,7 +297,7 @@ def ingest(rw, path, model):
 
 
 def store(con, session, turn, qid, aid, digest, terms, model):
-    # 和 `Self.stamp` 同一把尺子：%.17g 的「2001-01-01 起秒数」，不是 Unix 秒。
+    # Same ruler as `Self.stamp`: %.17g reference-date seconds, not Unix seconds.
     now = f"{time.time() - 978307200:.17g}"
     with con:
         con.execute("""

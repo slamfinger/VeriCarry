@@ -150,7 +150,7 @@ final class SettlementDependencyChainTests: XCTestCase {
             try f.db.transitiveDependents(seeds: [ids[0]]).count, 5,
             "默认上限之内的链不受影响")
 
-        // 拒绝发生在写失效之前：同一事务里闭包超限 → 整笔回滚，一行都不该被改成 invalid。
+        // Rejection happens before writing invalidity: closure over limit in one transaction → full rollback, no row invalid.
         XCTAssertThrowsError(try f.db.transactionResult {
             let closure = try f.db.transitiveDependents(seeds: [ids[0]], limit: 2)
             try f.db.markSettlesInvalidTx(closure, cause: "test-bound")

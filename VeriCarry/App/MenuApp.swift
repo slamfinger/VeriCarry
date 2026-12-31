@@ -44,7 +44,7 @@ struct MenuPanelView: View {
 
             MenuRowButton(
                 // This row only opens the list; stopping is the loaded model's
-                // own row. A "（停止）" label here would promise an action this
+                // own row. A "(stop)" label here would promise an action this
                 // row never had.
                 title: "启动 / 切换",
                 icon: "arrow.2.squarepath"

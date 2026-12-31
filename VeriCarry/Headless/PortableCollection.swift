@@ -2,7 +2,7 @@ import Foundation
 import VeriCarryRuntimeContract
 
 /// The export-import entry for hosts with no AppKit folder picker: the
-/// `vericarry-server --collect <dir>` command and the settings windows' 采集 button
+/// `vericarry-server --collect <dir>` command and the settings windows' Collect button
 /// both call this. The format detection, dedupe and write rules stay in
 /// `MultiFormatCollection`; this only exposes its one-shot result outside the
 /// module.

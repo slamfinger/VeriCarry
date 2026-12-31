@@ -25,9 +25,9 @@ import shutil
 import subprocess
 import sys
 
-# 这几个字面量是本文件要搜索的目标，而本文件本身也在发布树的隐私扫描范围内，
-# 所以按片段拼装而不是原样写出：扫描器看到的是运行时才出现的完整串，文件字节
-# 里没有可命中的连续序列。
+# These literals are this file's search targets, and this file is also scanned for privacy,
+# so they are assembled from pieces: the scanner sees the full string only at runtime;
+# the file bytes hold no matchable sequence.
 HOME_PREFIX = b"/" + b"Users" + b"/"
 _LOCAL_USER = b"mr" + b"." + b"simi"
 _TEAM = b"YPXU" + b"8M53F9"
@@ -82,8 +82,8 @@ def main():
         return 0
 
     if not counts:
-        # 已经是干净的：不写备份、不重新签名，免得把一颗 76 MB 的副本
-        # 留在 staging 目录里被打进 DMG。
+        # Already clean: no backup, no re-sign, so a 76 MB copy is not left
+        # in staging and packed into the DMG.
         print("already clean: nothing to rewrite")
         return 0
 

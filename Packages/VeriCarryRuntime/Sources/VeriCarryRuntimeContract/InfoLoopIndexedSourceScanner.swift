@@ -39,8 +39,8 @@ extension InformationLoop {
                     else { continue }
                     emitted += 1
                     // A judgment is read by a person and then followed in full
-                    // through `is/object`; the hit line alone usually says "是" or
-                    // "不", so the line above and below ride along and `lineNo`
+                    // through `is/object`; the hit line alone usually says "yes" or
+                    // "no", so the line above and below ride along and `lineNo`
                     // marks where the quoted range starts.
                     let start = max(0, idx - 1)
                     let end = min(lines.count - 1, idx + 1)

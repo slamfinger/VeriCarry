@@ -237,7 +237,7 @@ final class FakeDBusTests: XCTestCase {
               layoutReply.signature == "u(ia{sv}av)"
         else { throw FakeBusError("GetLayout reply was malformed") }
 
-        // A click on 复制地址.
+        // A click on copy-address.
         try writeAll(
             fd: descriptor,
             DBusMessageBuilder.methodCall(

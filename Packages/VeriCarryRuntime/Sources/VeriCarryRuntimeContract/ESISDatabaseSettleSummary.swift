@@ -382,7 +382,7 @@ extension ESISDatabase {
         let prefix = "settlement:\(settlementID) -> "
         // SQLite's substr() and length() both count CHARACTERS (Unicode code
         // points), never UTF-8 bytes. Binding `prefix.utf8.count` as the substr
-        // length over-reads every multi-byte prefix (e.g. "结算-1"), so the
+        // length over-reads every multi-byte prefix (e.g. "settlement-1"), so the
         // prefix never matches and the settlement's dependencies read back
         // empty. Take the length in the same unit the comparison uses.
         let stmt = try prepare("""

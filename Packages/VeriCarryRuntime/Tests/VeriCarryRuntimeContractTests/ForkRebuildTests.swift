@@ -92,8 +92,8 @@ final class ForkRebuildTests: XCTestCase {
         XCTAssertEqual(report.lastTurn, 4)
     }
 
-    /// 已结算轮超过 `maxTurns` 时留最新的：水位会推到最新 digest，这次没取到的
-    /// 旧轮不会再被下一次增量取到，取错了就是永久丢最新历史。
+    /// Over `maxTurns`, settled turns keep the newest: the water mark moves to the latest
+    /// digest, so turns not fetched this time never come back — a wrong pick loses history.
     func testOverLimitBuildKeepsTheNewestTurns() throws {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("vericarry-fork-rebuild-\(UUID().uuidString).sqlite3")

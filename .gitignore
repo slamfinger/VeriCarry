@@ -10,17 +10,17 @@ xcuserdata/
 # SPM build artifacts
 .build/
 
-# 个人开发笔记（不上传；如需纳入版本控制，删除此行）
+# Personal dev notes (never uploaded; delete this line to track them)
 .learnings/
 
-# 回归骨架编译产物
+# Regression skeleton build artifacts
 tools/harness/.build/
 __pycache__/
 
-# 发布物走 GitHub Release 附件，不入 git 树
+# Release artifacts go to GitHub Release attachments, not the git tree
 *.dmg
 
-# 发布物走 GitHub Release 附件，app 二进制不入 git 树
+# Release artifacts go to GitHub Release attachments; app binaries stay out of git
 VeriCarry.app/
 default.profraw
 
@@ -51,8 +51,8 @@ research/**/*.pem
 research/lab/vendor/
 research/lab/.transfer/
 
-# ── 研究线已整体迁出到 slamfinger/ES-IS-research（2026-12-06，R-24）──
-# 本仓不再接收研究件与实验证据：需要时按 (repo, commit, path) 引用，不复制。
+# -- Research line moved to slamfinger/ES-IS-research (2026-12-06, R-24) --
+# This repo takes no research work or experiment evidence; cite by (repo, commit, path), never copy.
 
 # Xcode/SwiftPM local state
 .swiftpm/

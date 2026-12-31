@@ -29,12 +29,12 @@ enum InfoLoopTextMatcher {
                 && !identifiers.contains(value) && !terms.contains(value)
         }
         // Function characters mark where a word ends but carry no meaning:
-        // without them "相关的文件" stays one five-character run and "文件"
+        // without them "related files" stays one run and "files"
         // never becomes a term of its own.
         let boundaries = SegmentationTables.boundaries
         // Cut a run at every boundary character and stop word. What is left is a
         // candidate word; the 2-character window this replaces turned one
-        // question into twelve overlapping fragments ("里关", "关前"), which
+        // question into twelve overlapping fragments ("in f", "n fi"), which
         // matched everything and meant nothing.
         func words(_ part: String) -> [String] {
             var pieces: [String] = []
@@ -75,7 +75,7 @@ enum InfoLoopTextMatcher {
                 } else {
                     // The trigram index is what the space stores, so a word is
                     // read as its 3-grams. The 2-character window this replaces
-                    // cut across words ("同额" out of "合同额"), and the whole
+                    // cut across words ("amount" out of "contract amount"), and the whole
                     // word matched nothing the index had.
                     var start = 0
                     while start + 3 <= wordChars.count,

@@ -1,18 +1,18 @@
 #!/bin/bash
-# VeriCarry DMG 打包（V1.6+ 发布流程固化）。
-# 用法: tools/package_dmg.sh <版本号，如 1.6>
-# 前置: 已完成 xcodebuild build -derivedDataPath build/release-v2.1
-#（v2.1 起发布构建根 = fresh build/release-v2.1；v1.7 构建根退役）
-# 效果: 刷新 bundle 目录时间戳为打包时刻（消除 Finder 显示旧
-#       创建日期的观感混淆），产出 VeriCarry-v<版本>.dmg 并 hdiutil verify。
+# VeriCarry DMG packaging (fixed for the V1.6+ release flow).
+# Usage: tools/package_dmg.sh <version, e.g. 1.6>
+# Requires: xcodebuild build -derivedDataPath build/release-v2.1 done
+# (from v2.1 the release build root = fresh build/release-v2.1; v1.7 retired)
+# Effect: stamp the bundle dirs with pack time (removes Finder showing the old
+#       creation date), produce VeriCarry-v<version>.dmg and hdiutil verify.
 set -e
 VER="$1"
 [ -z "$VER" ] && { echo "用法: $0 <版本号>"; exit 1; }
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$DIR/build/release-v2.1/Build/Products/Release/VeriCarry.app"
-# 签名身份解析（2026-10-16 收口）：显式 env 恒优先；否则从钥匙串运行时
-# 发现唯一的 "Apple Development" 签名身份——私人标识不得进跟踪树
-# （与 VeriCarry-Lab 零豁免审计对齐）。零个/多个匹配都响亮失败并列出候选。
+# Signing identity (2026-10-16): explicit env wins; else discover the only
+# "Apple Development" identity at runtime from the keychain — no personal ids in the tree
+# (aligned with the zero-exemption audit). Zero or many matches fail loudly listing candidates.
 if [ -n "${CODE_SIGN_IDENTITY:-}" ]; then
     IDENTITY="$CODE_SIGN_IDENTITY"
 else
@@ -35,7 +35,7 @@ ENTITLEMENTS="$DIR/build/release-v2.1/Build/Intermediates.noindex/VeriCarry.buil
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 ditto "$APP" "$STAGE/VeriCarry.app"
-# 刷新 bundle 目录与内容的 mtime 为打包时刻（Finder 观感=真实打包时间）
+# Stamp bundle dir and content mtimes with pack time (Finder shows real pack time)
 touch "$STAGE/VeriCarry.app"
 find "$STAGE/VeriCarry.app" -exec touch {} +
 

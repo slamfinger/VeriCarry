@@ -1,11 +1,11 @@
 #!/bin/zsh
-# 产"自启动安装"形态 DMG 到仓库根（owner 2026-10-26）。
-# 形态：双击 DMG → Finder 自动打开安装窗口（App + Applications 拖放目标 +
-# 安装说明背景）；双击 App 即进入首启安装向导（工作目录/引擎二进制/自举/
-# 自动落位 /Applications 并重启）。
-# 用法：tools/make_release_dmg.sh [VeriCarry.app]
-# 不给 .app 时按 README 的发布口径自建 Release（关覆盖率插桩）再打包；
-# 给了 .app 也会先验二进制里没有插桩计数器，带插桩直接拒绝。
+# Builds the self-installing DMG into the repo root (owner 2026-10-26).
+# Shape: double-click DMG → Finder opens the install window (App + Applications +
+# instructions background); double-click App → first-run wizard (work dir/engine/bootstrap/
+# relocate to /Applications and restart).
+# Usage: tools/make_release_dmg.sh [VeriCarry.app]
+# Without .app: build Release per README (coverage off) then package;
+# With .app: still verify no coverage counters in the binary; refuse if found.
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="${1:-}"
@@ -19,8 +19,8 @@ if [ -z "$APP" ]; then
   APP="$DD/Build/Products/Release/VeriCarry.app"
 fi
 [ -d "$APP" ] || { echo "未找到 Release VeriCarry.app"; exit 1; }
-# 插桩在二进制里看得见、在目录名上看不出来：有 ___profc_ 就拒绝，别让他交给用户。
-# （带插桩的包大六成，且 __llvm_prf_names 里写着构建机的绝对路径。）
+# Instrumentation is visible in the binary, not the dir name: refuse on ___profc_.
+# (Instrumented builds are 60% bigger and __llvm_prf_names holds the build path.)
 if nm -a "$APP/Contents/MacOS/VeriCarry" 2>/dev/null | grep -q "___profc_"; then
   echo "拒绝打包：$APP 带覆盖率插桩（二进制里有 ___profc_）。" >&2
   echo "用 ENABLE_CODE_COVERAGE=NO CLANG_COVERAGE_MAPPING=NO 重编，或不带参数跑本脚本。" >&2
@@ -32,11 +32,11 @@ STAGE="$(mktemp -d)/dmg"
 TMPAPPLES="$(mktemp -d)/install.applescript"
 mkdir -p "$STAGE"
 cp -R "$APP" "$STAGE/VeriCarry.app"
-# 发布门要求产物里不含构建路径（家目录前缀 + 用户名）。Release 编译会把 __FILE__ /
-# #filePath 原样写进 __cstring，文本级清洗救不了 Mach-O，所以在此做等长擦除并
-# 重新 adhoc 签名。只动路径字符串，不动指令；见 tools/redact_binary_paths.py。
+# Release requires no build paths (home prefix + user). Release puts __FILE__ /
+# #filePath into __cstring; text cleaning cannot fix Mach-O, so scrub equal-length here
+# and re-sign adhoc. Strings only, no instructions; see tools/redact_binary_paths.py.
 python3 "$ROOT/tools/redact_binary_paths.py" "$STAGE/VeriCarry.app/Contents/MacOS/VeriCarry" --apply --no-backup
-# 名字里的 hash 取擦除之后的那颗二进制：文件名必须描述真正发出去的东西。
+# The name hash comes from the scrubbed binary: the name must describe what ships.
 EXE8="$(shasum -a 256 "$STAGE/VeriCarry.app/Contents/MacOS/VeriCarry" | cut -c1-8)"
 OUT="$ROOT/VeriCarry-v${VER}-${BUILD}-${EXE8}.dmg"
 ln -s /Applications "$STAGE/Applications"

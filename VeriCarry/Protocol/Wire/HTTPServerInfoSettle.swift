@@ -121,7 +121,7 @@ extension HTTPServer {
     ) throws -> LiveDigestJob? {
         let text = assistantText.trimmingCharacters(in: .whitespacesAndNewlines)
         // A leg's text can be its own tool-argument JSON. qoder's first leg on
-        // 0e124ca9 wrote {"title":"更新 VeriCarry 代码图谱"} as content plus a tool
+        // 0e124ca9 wrote {"title":"update the VeriCarry code graph"} as content plus a tool
         // call, and that JSON was booked as a turn, a digest and a settlement
         // summary. Text that only restates the call IS the call, not an answer.
         let echoesCall = producedToolCalls

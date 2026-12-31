@@ -1,8 +1,8 @@
 #!/bin/zsh
-# dev_install.sh — 构建 VeriCarry 并部署到 build/VeriCarry.app（开发试验稳定入口）。
-# 用法: tools/dev_install.sh [--release]
-# 流程: xcodebuild 构建（产品自动落在派生数据目录）→ 复制到 build/VeriCarry.app。
-# 启动前先退出旧实例（两个实例允许复用 8000 端口，会串流）。
+# dev_install.sh — build VeriCarry and deploy to build/VeriCarry.app (dev entry point).
+# Usage: tools/dev_install.sh [--release]
+# Flow: xcodebuild (product lands in DerivedData) → copy to build/VeriCarry.app.
+# Quit the old instance first (two instances share port 8000 and cross the streams).
 set -e
 cd "$(dirname "$0")/.."
 

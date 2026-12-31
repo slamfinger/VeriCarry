@@ -147,7 +147,7 @@ final class SideCallClassifierTests: XCTestCase {
             "<conversation><user>只有一半"))
     }
 
-    /// A user writing "User: 你好" as a first question is not handing over a
+    /// A user writing "User: hello" as a first question is not handing over a
     /// transcript. Only a line with an answer behind it is.
     func testLoneUserLineIsAQuestionNotATranscript() {
         let text = "User: 你好\n请解释这句话"

@@ -107,7 +107,7 @@ final class TurnDigestMechanicalTests: XCTestCase {
     /// always survives — that is where the reply states its conclusion — and no
     /// sentence is rewritten.
     func testAssistantFoldsBySelection() {
-        let answer = "先给结论：替换成立，前缀稳定。" + String(repeating: "这一段是过程叙述，不含判定。", count: 90)  // ~1400 字
+        let answer = "先给结论：替换成立，前缀稳定。" + String(repeating: "这一段是过程叙述，不含判定。", count: 90)  // ~1400 chars
         let folded = TurnDigestText.elementDigest(role: "assistant", text: answer)
         XCTAssertTrue(folded.hasPrefix("[元素摘要·assistant"), "it must fold")
         XCTAssertTrue(folded.contains("先给结论：替换成立"), "the conclusion sentence is always kept")

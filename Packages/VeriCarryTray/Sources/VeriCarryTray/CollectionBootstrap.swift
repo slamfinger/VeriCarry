@@ -1,6 +1,6 @@
 import Foundation
 
-/// The settings windows' 采集 button. It runs `vericarry-server --collect <dir>`
+/// The settings windows' Collect button. It runs `vericarry-server --collect <dir>`
 /// so the format detection, dedupe and write rules stay in the host's
 /// `MultiFormatCollection` instead of being copied into the shell.
 enum CollectionBootstrap {

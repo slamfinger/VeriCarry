@@ -42,7 +42,7 @@ final class TurnDigestSearchTests: XCTestCase {
             sessionID: "s-d", turnIndex: 1, answerMessageID: answerID,
             digest: "这一轮定的是泵房布置的选型口径", keywords: "选型口径 泵房")
 
-        // "选型口径" appears only in the digest, not the source — only the digest route can hit it.
+        // "selection criteria" appears only in the digest, not the source — only the digest route hits it.
         let hits = try loop.resolve(.init(
             sessionID: "s-d", query: "选型口径", includeChat: true,
             chatSessionIDs: ["s-d"]))

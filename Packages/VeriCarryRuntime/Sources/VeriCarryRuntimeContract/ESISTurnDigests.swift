@@ -613,7 +613,7 @@ extension ESISDatabase {
     public static let forkRebuildHeader = "[VeriCarry rebuild]"
 
     /// A digest carved from the client's own compaction machinery, not from a
-    /// user turn. Mechanical digests start with "问题：" followed by the question,
+    /// user turn. Mechanical digests start with "Question:" followed by the question,
     /// so the two client prompts are recognised by their opening words.
     static func isCompactionArtifact(_ digest: String) -> Bool {
         digest.hasPrefix("问题：You are performing a CONTEXT CHECKPOINT COMPACTION")

@@ -132,7 +132,7 @@ enum DigestPrefixCompaction {
         return boundedAnchor + body
     }
 
-    /// Exact repeats only. A round that adds nothing new (a bare "继续", a repeated
+    /// Exact repeats only. A round that adds nothing new (a bare "continue", a repeated
     /// receipt) must not spend the group's budget twice; near-duplicates need a
     /// similarity measure this layer does not have, and inventing one here would
     /// make the brief non-recomputable.
@@ -191,7 +191,7 @@ enum DigestPrefixCompaction {
 
     /// Per-item trim: keep both ends and mark the elision.
     ///
-    /// A round's conclusion usually sits at its tail ("因此把 X 改成 Y") and the
+    /// A round's conclusion usually sits at its tail ("so change X to Y") and the
     /// next round cites it there, so a head-only cut drops the part the reader
     /// came for. The fact anchor still carries exact tokens; what this keeps is
     /// the sentence shape at both ends.

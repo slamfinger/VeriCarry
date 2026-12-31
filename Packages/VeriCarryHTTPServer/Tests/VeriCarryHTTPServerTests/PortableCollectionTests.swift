@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import VeriCarryHTTPServer
 
-/// `vericarry-server --collect <dir>` and the settings windows' 采集 button both
+/// `vericarry-server --collect <dir>` and the settings windows' Collect button both
 /// go through `PortableCollection`, which owns no rules of its own: it runs the
 /// same `MultiFormatCollection` the macOS settings window uses against the one
 /// information-space database.

@@ -139,7 +139,7 @@ final class ISObjectFTSTests: XCTestCase {
         XCTAssertEqual(short.unindexedTerms, ["合同"])
 
         // A three-character word is exactly one trigram term, so the index answers
-        // it whole. The bigram split that used to run here reported "合同"/"同额"
+        // it whole. The bigram split that used to run here reported "contract"/"amount"
         // as index misses for a word the index had, and cut across words besides.
         let long = try loop.resolve(.init(sessionID: "r2", query: "合同额", limit: 5))
         XCTAssertTrue(long.unindexedTerms.isEmpty)

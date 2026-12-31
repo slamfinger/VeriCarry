@@ -1,10 +1,10 @@
 #!/bin/sh
-# trace 日志是外部证据，不是运行期输入（2026-11-06 纪律检查）。
+# Trace logs are external evidence, not runtime input (discipline check 2026-11-06).
 #
-# 允许：RuntimeTraceLogger 写日志；EnvManager 生成人看的 `tail -f` 命令。
-# 禁止：任何产品源码读取 logs/ 下的文件、或把 trace 文本当作判断依据。
-# 进程内状态请用 RuntimeLifecycleCoordinator.snapshot()；
-# 跨进程状态请读 state/runtime.json。
+# Allowed: RuntimeTraceLogger writes; EnvManager prints a human `tail -f` command.
+# Forbidden: product code reading files under logs/ or reasoning from trace text.
+# In-process state: use RuntimeLifecycleCoordinator.snapshot();
+# cross-process state: read state/runtime.json.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -28,9 +28,9 @@ fi
 
 echo "PASS: trace 日志在产品源码中只写不读"
 
-# 测试侧的 trace 读取是「真机证据」，不是运行期输入。它不是零成本债务：
-# 日志格式一改、行一降噪，断言就静默失效。允许保留的只有已登记的真机电池；
-# 出现新的读取方就 fail，逼着先想清楚该读哪个结构化面。
+# Test-side trace reads are device evidence, not runtime input — but not free:
+# a format change or denoise silently kills assertions. Only registered batteries stay;
+# a new reader fails the check, forcing a decision on which structured surface to use.
 allowed="
 VeriCarryTests/CancelPathSupport.swift
 VeriCarryTests/RealModelStreamingCancelRetryE2ETests.swift
@@ -39,7 +39,7 @@ VeriCarryTests/GenerationCompletionRealModelE2ETests.swift
 VeriCarryTests/LiveSessionCeilingEvictionRealModelTests.swift
 VeriCarryTests/ToolEchoContinuationRealModelE2ETests.swift
 "
-# 只看真正读文件/解析文本的用法；`CancelTrace.shortID` 是纯字符串工具。
+# Only real file reads / text parsing count; `CancelTrace.shortID` is a pure string helper.
 readers=$(grep -rn --include="*.swift" -E \
   "native_mlx_trace|CancelTrace\.(size|lines|window|count|waitForLine|token|timestamp|shortArriveID)" \
   VeriCarryTests/ \

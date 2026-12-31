@@ -1,4 +1,4 @@
-// 构建: swiftc -O -parse-as-library tools/note_locator.swift -lsqlite3 -o note_locator
+// Build: swiftc -O -parse-as-library tools/note_locator.swift -lsqlite3 -o note_locator
 import Foundation
 import SQLite3
 import Darwin

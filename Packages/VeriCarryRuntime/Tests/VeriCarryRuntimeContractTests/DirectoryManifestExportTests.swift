@@ -5,7 +5,7 @@ import XCTest
 /// Directory manifest export: add a dir → one scan → CSV titles editable in Excel/WPS.
 ///
 /// Three things measured and agreed:
-/// 1. title = name minus extension and 「附件N：」 — the file name is people's title;
+/// 1. title = name minus extension and the "attachment N:" prefix — the file name is people's title;
 /// 2. only a whole-file attachment label becomes "name + label"; unknown main file → must_fix;
 /// 3. UTF-8 with BOM + CRLF; hidden items, Office locks, symlinks, the output file are excluded.
 final class DirectoryManifestExportTests: XCTestCase {
@@ -132,7 +132,7 @@ final class DirectoryManifestExportTests: XCTestCase {
         XCTAssertEqual(titles["附件：安全生产责任书.docx"], "安全生产责任书")
     }
 
-    /// The title 「附件管理办法」 is a real noun, not a label: no number and no separator means no split.
+    /// The title "attachment management rules" is a real noun, not a label: no number/separator, no split.
     func testOrdinaryWordStartingWithAttachmentIsKeptWhole() throws {
         let db = try open()
         let root = try makeRoot()

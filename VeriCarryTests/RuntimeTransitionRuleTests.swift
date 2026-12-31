@@ -1,7 +1,7 @@
 import XCTest
 @testable import VeriCarry
 
-/// LC state machine contract test: legal transition boundaries (VeriCarry架构收敛.md §3 + measured edges).
+/// LC state machine contract test: legal transition boundaries (VeriCarry architecture convergence doc §3 + measured edges).
 final class RuntimeTransitionRuleTests: XCTestCase {
     func testNormalLadderIsLegal() {
         XCTAssertTrue(RuntimeTransitionRule.isValid(from: .created, to: .queued))

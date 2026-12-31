@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import VeriCarryTray
 
-/// The settings windows' 采集 button runs the host's own `--collect` command;
+/// The settings windows' Collect button runs the host's own `--collect` command;
 /// these pin the argument, the returned report and the failure message without
 /// touching real exports.
 final class CollectionBootstrapTests: XCTestCase {

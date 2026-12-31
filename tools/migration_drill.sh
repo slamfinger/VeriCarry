@@ -1,14 +1,14 @@
 #!/bin/bash
-# 迁移演练：证明「旧包读得开 56 → 停在 56 → 新包升到 57 且行数不变 → 旧包再开被拒」。
+# Migration drill: old build reads 56 → stays 56 → new build upgrades to 57, rows equal → old build refused.
 #
 #   tools/migration_drill.sh --new build/drill-dd/Build/Products/Release/VeriCarry.app
 #
-# 这个脚本是**可判定的**：每一条判据都程序化比较，任一不符就以非零退出。
-# 只打印数字不算证据——第二轮代码审核指出过这一点，这里按它改。
+# This script is **decidable**: every criterion is compared in code; any mismatch exits non-zero.
+# Printing numbers is not evidence — flagged in review round 2; changed accordingly.
 #
-# 全程用 VERICARRY_HOME 指向副本库，不碰 ~/.vericarry/vericarry.sqlite3。
-# 注意 VERICARRY_HOME 就是 `.vericarry` 那一层（ManagedPaths.managedRoot 直接返回它），
-# 所以库在 $VERICARRY_HOME/vericarry.sqlite3，不在它下面的 .vericarry/ 里。
+# VERICARRY_HOME points at the copy throughout; touches no live store.
+# Note VERICARRY_HOME is the `.vericarry` level itself (ManagedPaths.managedRoot returns it),
+# so the store is $VERICARRY_HOME/vericarry.sqlite3, not under a nested .vericarry/.
 set -uo pipefail
 
 OLD_APP="/Applications/VeriCarry.app"
@@ -47,7 +47,7 @@ contains() {  # $1=判据 $2=子串 $3=实际
   esac
 }
 
-# 副本是 WAL 模式且没有 -wal/-shm，只读打开必须 immutable=1，否则开不了。
+# The copy is WAL mode with no -wal/-shm: read-only opens need immutable=1.
 head_of() {
   sqlite3 "file:$1?mode=ro&immutable=1" ".timeout 10000" \
     "select max(version) from schema_migrations;" 2>/dev/null
@@ -83,7 +83,7 @@ run_app() {  # $1=app $2=home $3=秒 $4=日志名 → 退出码进 APP_EXIT
   for _ in $(seq 1 "$3"); do sleep 1; kill -0 $pid 2>/dev/null || break; done
   kill $pid 2>/dev/null; wait $pid 2>/dev/null
   APP_EXIT=$?
-  # 变量后紧跟中文必须加花括号：这个 locale 下 bash 会把中文首字节当成变量名的一部分。
+  # A variable followed by non-ASCII needs braces: bash in this locale eats the first byte into the name.
   echo "-- $4 退出码 ${APP_EXIT}，关键行 --"
   grep -iE "migration|schema|refus|bootstrap" "$2/$4" | head -4
 }
