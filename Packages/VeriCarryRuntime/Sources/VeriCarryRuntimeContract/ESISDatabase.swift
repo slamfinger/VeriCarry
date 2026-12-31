@@ -348,6 +348,19 @@ public final class ESISDatabase {
     public func close() { closeHandleIfNeeded() }
     deinit { closeHandleIfNeeded() }
 
+    /// Identity of the database file at `url` (device + inode as the file
+    /// system reports them). A generation swap (`isrefine finish`) renames a
+    /// new file onto the live path: afterwards the path resolves to a
+    /// different identity while a connection opened earlier still points at
+    /// the old inode (now the backup). A long-lived holder compares this
+    /// identity before reusing a cached handle and reopens when it moved.
+    public static func storeFileIdentity(at url: URL) -> String? {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let device = attrs[.systemNumber] as? NSNumber,
+              let inode = attrs[.systemFileNumber] as? NSNumber else { return nil }
+        return "\(device.stringValue):\(inode.stringValue)"
+    }
+
     public static func probeWritable(
         at url: URL, busyTimeoutMS: Int32 = 250
     ) -> (ok: Bool, detail: String) {
@@ -552,16 +565,45 @@ public final class ESISDatabase {
         // historical 1–69 gate ladder is retired; a brand-new store is built in
         // one shot from the captured current schema. A store that is behind the
         // head but non-empty cannot be upgraded by this build and fails loud.
-        let incoming = try schemaVersion()
+        var incoming = try schemaVersion()
         if incoming == 0 {
             try createCurrentSchemaV69()
-        } else if incoming < Self.currentSchemaVersion {
+            incoming = 69
+        }
+        // The upgrades this build carries are the steps it authored: 69 → 70
+        // (IS refinement layer) → 71 (knowledge structure) → 72 (versioned
+        // knowledge, attributable evidence and incremental dispositions).
+        // Everything older stays refused.
+        if incoming == 69, Self.currentSchemaVersion >= 70 {
+            try applyRefinementSchemaV70()
+            incoming = 70
+        }
+        if incoming == 70, Self.currentSchemaVersion >= 71 {
+            try applyRefinementKnowledgeSchemaV71()
+            incoming = 71
+        }
+        if incoming == 71, Self.currentSchemaVersion >= 72 {
+            try applyRefinementVersionsSchemaV72()
+            incoming = 72
+        }
+        if incoming == 72, Self.currentSchemaVersion >= 73 {
+            try applyRefinementInboxSchemaV73()
+            incoming = 73
+        }
+        if incoming == 73, Self.currentSchemaVersion >= 74 {
+            try applyKnowledgeStructureSchemaV74()
+            incoming = 74
+        }
+        if incoming == 74, Self.currentSchemaVersion >= 75 {
+            try applySourceGuardSchemaV75()
+            incoming = 75
+        }
+        if incoming < Self.currentSchemaVersion {
             // A policy refusal, not a SQL fault: the store is intact but this
             // build does not carry the pre-baseline upgrade path.
             throw DatabaseError.migrationMismatch(
-                "database at schema \(incoming) predates the one-shot v"
-                + "\(Self.currentSchemaVersion) baseline; this build creates fresh "
-                + "stores only and cannot upgrade a pre-baseline store")
+                "database at schema \(incoming) predates the one-shot v69 baseline; "
+                + "this build creates fresh stores only and cannot upgrade a pre-baseline store")
         }
 
         // A store that is *ahead* of the declared head is not a bug — it is the
@@ -616,7 +658,7 @@ public final class ESISDatabase {
     }
 
     /// The version `runMigrations` brings a store to.
-    public static let currentSchemaVersion = 69
+    public static let currentSchemaVersion = 75
 
     public var lastVacuumFailure: String? {
         guard let data = try? Data(contentsOf: maintenanceURL),

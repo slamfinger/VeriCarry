@@ -11,7 +11,10 @@ let package = Package(
         .library(name: "VeriCarryHTTPServer", targets: ["VeriCarryHTTPServer"]),
         .executable(name: "vericarry-headless", targets: ["VeriCarryHeadlessEntry"]),
         .executable(name: "vericarry-server", targets: ["VeriCarryServerEntry"]),
-        .executable(name: "vericarry-tray", targets: ["VeriCarryTrayEntry"])
+        .executable(name: "vericarry-tray", targets: ["VeriCarryTrayEntry"]),
+        // Room-level IS refinement: the dedicated `isrefine` command. Same
+        // VeriCarry build as the other executables — not a standalone package.
+        .executable(name: "isrefine", targets: ["IsRefineEntry"])
     ],
     dependencies: [
         .package(path: "Packages/LOCALBCore"),
@@ -267,6 +270,8 @@ let package = Package(
                 "Protocol/Wire/HTTPServerSettleRoutes.swift",
                 "Protocol/Wire/HTTPServerToolArguments.swift",
                 "Protocol/Wire/HTTPServerTools.swift",
+                "Protocol/Wire/ISConsumptionProtocol.swift",
+                "Protocol/Wire/ISRefineProtocol.swift",
                 "Protocol/Wire/RequestIdentityRules.swift",
                 "Protocol/Wire/ResponsesHistory.swift",
                 "Protocol/Wire/ResponsesOutput.swift",
@@ -321,6 +326,13 @@ let package = Package(
                     ["-Xlinker", "-rpath", "-Xlinker", "$ORIGIN"],
                     .when(platforms: [.linux])),
             ]
+        ),
+        // The IS refinement command's entry shell. The guardrail and the
+        // generation code live in VeriCarryRuntimeContract.
+        .executableTarget(
+            name: "IsRefineEntry",
+            dependencies: ["VeriCarryRuntimeContract"],
+            path: "Packages/VeriCarryRuntime/Sources/is-refine"
         ),
         .testTarget(
             name: "VeriCarryTrayTests",

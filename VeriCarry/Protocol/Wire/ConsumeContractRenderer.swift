@@ -92,19 +92,41 @@ enum ConsumptionContractAddress {
         return InferenceNodeDefaults.isLoopbackBindHost(host)
     }
 
-    /// Rewrite the single `地址前缀 …` line to `origin`. A claim without the
+    /// Rewrite the single address-prefix line to `origin`. A claim without the
     /// line, or a call without a resolved origin, passes through unchanged.
     static func addressed(_ claim: String, origin: String?) -> String {
         guard let origin, !origin.isEmpty, claim.contains(linePrefix) else { return claim }
         var lines = claim.components(separatedBy: "\n")
         for index in lines.indices {
-            guard lines[index].trimmingCharacters(in: .whitespaces).hasPrefix(linePrefix)
-            else { continue }
-            lines[index] = "　" + linePrefix + " " + origin
+            let line = lines[index]
+            guard let range = line.range(of: linePrefix) else { continue }
+            // Only the URL token is request-scoped. The rest of the line — the
+            // Claude Code VM / container address — is fixed guidance and must
+            // survive the rewrite.
+            // Skip the separator too: the line may read `地址前缀：<url>` (full
+            // width or ASCII colon) as well as `地址前缀 <url>`. Without this
+            // the colon is taken for the end of the URL token and the origin is
+            // inserted in front of the old address, leaving two URLs.
+            let tail = line[range.upperBound...].drop(while: {
+                $0 == " " || $0 == "\u{3000}" || $0 == ":" || $0 == "："
+            })
+            let urlEnd = tail.firstIndex(where: { character in
+                character.unicodeScalars.contains { !urlScalars.contains($0) }
+            }) ?? tail.endIndex
+            lines[index] = String(line[..<range.upperBound]) + " " + origin
+                + String(tail[urlEnd...])
             break
         }
         return lines.joined(separator: "\n")
     }
+
+    /// The scalar set a URL token may contain (RFC 3986 unreserved + reserved +
+    /// percent escape). The token ends at the first scalar outside it, so the
+    /// guidance text that follows (CJK punctuation, a dash, a space) is kept
+    /// without naming each separator.
+    private static let urlScalars = CharacterSet(charactersIn:
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        + "-._~:/?#[]@!$&'()*+,;=%")
 }
 
 /// Pure cloud-relay contract mounting, lifted out of the HTTPServer extension.
@@ -119,44 +141,80 @@ enum ConsumptionContractAddress {
 /// attach plus `CloudOutbound`'s write-back is what put it on the request the
 /// upstream normally receives.
 enum ConsumptionContractRenderer {
-    static let marker = "[VeriCarry IS 消费协议]"
+    static let marker = ISConsumptionProtocol.marker
 
     struct RelayResult {
         let body: [String: Any]
         let trace: String?
     }
 
+    /// The consumption protocol is a code constant (`ISConsumptionProtocol`);
+    /// `additions` are the optional extras (`contract@owner`, the Settings
+    /// append field). The block is written into the wire's own system slot.
     static func relay(
         _ json: [String: Any],
         wire: ConsumptionContractWire,
-        claim: String,
-        noteID: String,
+        additions: [String],
         origin: String? = nil
     ) -> RelayResult {
-        let claim = ConsumptionContractAddress.addressed(claim, origin: origin)
-        guard !claim.isEmpty else { return RelayResult(body: json, trace: nil) }
-        let block = marker + " note_id: " + noteID + "\n" + claim
+        let block = ISConsumptionProtocol.block(additions: additions, origin: origin)
+        return relayBlock(
+            json, wire: wire, block: block, marker: marker,
+            tag: "CONTRACT", bytes: block.utf8.count, note: "")
+    }
+
+    /// `/is-refine`: the same slot, the IS refinement protocol instead of the
+    /// consumption contract.
+    static func relayRefine(
+        _ json: [String: Any], wire: ConsumptionContractWire, mode: String
+    ) -> RelayResult {
+        let block = ISRefineProtocol.block(mode: mode)
+        return relayBlock(
+            json, wire: wire, block: block, marker: ISRefineProtocol.marker,
+            tag: "REFINE", bytes: block.utf8.count, note: " mode=\(mode)")
+    }
+
+    /// Writes `block` into the wire's own system slot. The marker is what an
+    /// already-prefixed slot is recognised by; `note` is the extra trace text
+    /// (the contract has none — its trace line is a fixed shape).
+    /// The other protocol's marker counts too: consumption and refinement share
+    /// this slot and are alternatives, never stacked — a slot carrying one must
+    /// not get the other written on top of it.
+    private static func slotCarriesProtocol(_ text: String, marker: String) -> Bool {
+        let other = marker == ISConsumptionProtocol.marker
+            ? ISRefineProtocol.marker : ISConsumptionProtocol.marker
+        return text.contains(marker) || text.contains(other)
+    }
+
+    private static func relayBlock(
+        _ json: [String: Any],
+        wire: ConsumptionContractWire,
+        block: String,
+        marker: String,
+        tag: String,
+        bytes: Int,
+        note: String
+    ) -> RelayResult {
         var body = json
         let trace: String
         switch wire {
         case .responses:
             let existing = body["instructions"] as? String ?? ""
-            guard !existing.contains(marker) else {
+            guard !slotCarriesProtocol(existing, marker: marker) else {
                 return RelayResult(body: json, trace: nil)
             }
             body["instructions"] = existing.isEmpty ? block : block + "\n\n" + existing
-            trace = "[CONTRACT] relay wire=responses slot=instructions bytes="
-                + "\(claim.utf8.count)"
+            trace = "[\(tag)] relay wire=responses slot=instructions bytes=\(bytes)\(note)"
         case .anthropic:
             switch body["system"] {
             case let text as String:
-                guard !text.contains(marker) else {
+                guard !slotCarriesProtocol(text, marker: marker) else {
                     return RelayResult(body: json, trace: nil)
                 }
                 body["system"] = block + "\n\n" + text
             case let blocks as [[String: Any]]:
                 guard !blocks.contains(where: {
-                    ($0["text"] as? String)?.contains(marker) == true
+                    ($0["text"] as? String).map { slotCarriesProtocol($0, marker: marker) } ?? false
                 }) else {
                     return RelayResult(body: json, trace: nil)
                 }
@@ -164,19 +222,22 @@ enum ConsumptionContractRenderer {
             default:
                 body["system"] = block
             }
-            trace = "[CONTRACT] relay wire=anthropic slot=system"
+            trace = "[\(tag)] relay wire=anthropic slot=system"
+                + (note.isEmpty ? "" : " bytes=\(bytes)\(note)")
         case .chat:
             var messages = body["messages"] as? [[String: Any]] ?? []
             var inserted = 0
             if var first = messages.first, (first["role"] as? String) == "system" {
                 if let text = first["content"] as? String {
-                    guard !text.contains(marker) else {
+                    guard !slotCarriesProtocol(text, marker: marker) else {
                         return RelayResult(body: json, trace: nil)
                     }
                     first["content"] = block + "\n\n" + text
                 } else if let parts = first["content"] as? [[String: Any]] {
                     guard !parts.contains(where: {
-                        ($0["text"] as? String)?.contains(marker) == true
+                        ($0["text"] as? String).map {
+                            slotCarriesProtocol($0, marker: marker)
+                        } ?? false
                     }) else {
                         return RelayResult(body: json, trace: nil)
                     }
@@ -190,7 +251,8 @@ enum ConsumptionContractRenderer {
                 inserted = 1
             }
             body["messages"] = messages
-            trace = "[CONTRACT] relay wire=chat slot=messages[0] inserted=\(inserted)"
+            trace = "[\(tag)] relay wire=chat slot=messages[0] inserted=\(inserted)"
+                + (note.isEmpty ? "" : " bytes=\(bytes)\(note)")
         }
         return RelayResult(body: body, trace: trace)
     }

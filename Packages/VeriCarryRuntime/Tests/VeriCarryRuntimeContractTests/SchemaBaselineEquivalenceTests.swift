@@ -77,7 +77,9 @@ final class SchemaBaselineEquivalenceTests: XCTestCase {
         let url = tempURL("golden")
         defer { cleanup(url) }
         let db = try ESISDatabase(url: url)
-        try db.runMigrations()
+        // Pinned to the v69 baseline itself: v70 (the IS refinement layer) is
+        // applied on top by runMigrations and is not part of this fingerprint.
+        try db.createCurrentSchemaV69()
         defer { db.close() }
 
         XCTAssertEqual(try db.schemaVersion(), 69)

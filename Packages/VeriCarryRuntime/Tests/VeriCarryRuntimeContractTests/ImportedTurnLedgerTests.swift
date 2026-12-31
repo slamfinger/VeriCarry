@@ -212,4 +212,23 @@ final class ImportedTurnLedgerTests: XCTestCase {
         XCTAssertEqual(try db.turnLedger(sessionID: "info-unkeyed").highest, 0)
     }
 
+    /// After a generation swap numbering continues from the high water: this ledger starts
+    /// at 49 (1..48 belong to the last generation, no leading gap); gaps inside still report.
+    func testLedgerNumberingContinuingTheHighWaterHasNoLeadingGap() throws {
+        let (url, db) = try open("highwater")
+        defer { db.close(); cleanup(url) }
+        _ = try db.recordTurnIndex(
+            sessionID: "codex-hw", turnIndex: 49, requestID: "t49")
+        _ = try db.recordTurnIndex(
+            sessionID: "codex-hw", turnIndex: 50, requestID: "t50")
+        var report = try db.turnLedger(sessionID: "codex-hw")
+        XCTAssertEqual(report.highest, 50)
+        XCTAssertTrue(report.missing.isEmpty, "\(report.missing)")
+
+        _ = try db.recordTurnIndex(
+            sessionID: "codex-hw", turnIndex: 52, requestID: "t52")
+        report = try db.turnLedger(sessionID: "codex-hw")
+        XCTAssertEqual(report.missing, [51], "本代内部的缺号照旧要报")
+    }
+
 }

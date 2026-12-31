@@ -189,6 +189,24 @@ extension HTTPServer {
         guard !currentInputMessages.isEmpty else {
             return nil
         }
+        // The host prepends the consumption protocol to `instructions` before
+        // this parse (HTTPServer.carryingContract). That block is a system
+        // message, so it must not make an `input` that produced no readable
+        // message look like a turn: check the input on its own, or a malformed
+        // request comes back 200 with nothing to answer.
+        let inputOnly: IRConversation
+        do {
+            inputOnly = try ResponsesIRAdapter().adapt(
+                input: rawInput.map { JSONValue.any($0) } ?? .null,
+                instructions: nil, tools: nil)
+        } catch {
+            return nil
+        }
+        guard !inputOnly.renderResponsesMessages().isEmpty else {
+            RuntimeTraceLogger.shared.trace(
+                "[PROTOCOL] responses_input_unreadable route=\(selectedModelID)")
+            return nil
+        }
 
         // One reader: the IR above already read `tools`, flattening codex's
         // namespace groups into their members and keeping `custom` / host tools

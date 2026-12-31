@@ -15,7 +15,7 @@ final class ConsumeContractRelayTests: XCTestCase {
     private func relay(
         _ json: [String: Any], wire: ConsumptionContractWire
     ) -> ConsumptionContractRenderer.RelayResult {
-        ConsumptionContractRenderer.relay(json, wire: wire, claim: claim, noteID: noteID)
+        ConsumptionContractRenderer.relay(json, wire: wire, additions: [claim])
     }
 
     private func chatBody(content: Any) -> [String: Any] {

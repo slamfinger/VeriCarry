@@ -233,7 +233,6 @@ extension ESISDatabase {
         defer { sqlite3_finalize(existing) }
         try bind(existing, 1, objectID)
         if try stepRowOrDone(existing) {
-            let size = Int(sqlite3_column_int64(existing, 0))
             let bytes = Int(sqlite3_column_bytes(existing, 1))
             let stored: Data
             if let base = sqlite3_column_blob(existing, 1), bytes > 0 {
@@ -241,7 +240,11 @@ extension ESISDatabase {
             } else {
                 stored = Data()
             }
-            guard size == data.count, stored == data else {
+            // The identity is the sha256 of the bytes themselves: compare the
+            // stored content, not the size column. Legacy rows were written as
+            // TEXT with byte_size = SQLite length() (characters, not bytes);
+            // their content is still exactly the bytes the id hashes.
+            guard stored == data else {
                 throw DatabaseError.sql("object \(objectID) already exists with different bytes")
             }
             return (objectID, false)

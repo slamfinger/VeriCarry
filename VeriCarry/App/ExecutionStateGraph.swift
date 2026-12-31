@@ -110,6 +110,7 @@ final class ExecutionStateGraphStore: ObservableObject {
     // only commits results that cleared that gate.
     private(set) var esis: ESISDatabase?
     private var esisOpenAttempted = false
+    private var esisIdentity: String?
     private var didImportLegacy = false
     @Published private(set) var persistError: String?
     private var legacyJSONData: Data?
@@ -724,7 +725,20 @@ final class ExecutionStateGraphStore: ObservableObject {
     /// first open transactionally migrate any pre-existing JSON reference graph
     /// (validated row-by-row inside `importLegacyGraph`, rolled back on mismatch).
     private func ensureESIS() -> ESISDatabase? {
-        if esisOpenAttempted { return esis }
+        let identity = ESISDatabase.storeFileIdentity(at: dbURL)
+        if esisOpenAttempted {
+            // A generation swap (`isrefine finish`) renames a new file onto the
+            // live path: a handle opened earlier keeps the old inode (now the
+            // backup), so every write would land there instead of the store
+            // the host reads next. Reopen when the path moved to a new file;
+            // an unopened store (esis nil) stays failed-closed as before.
+            guard let current = esis, let resolved = identity,
+                  resolved != esisIdentity else { return esis }
+            current.close()
+            self.esis = nil
+            esisOpenAttempted = false
+            esisIdentity = nil
+        }
         esisOpenAttempted = true
         do {
             let db = try ESISDatabase(url: dbURL)
@@ -736,6 +750,7 @@ final class ExecutionStateGraphStore: ObservableObject {
                 didImportLegacy = true
             }
             esis = db
+            esisIdentity = ESISDatabase.storeFileIdentity(at: dbURL)
             persistError = nil
         } catch {
             // Fail closed: never overwrite an unreadable / unwritable authority.

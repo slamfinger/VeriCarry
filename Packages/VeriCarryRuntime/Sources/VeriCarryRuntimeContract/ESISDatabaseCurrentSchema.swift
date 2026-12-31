@@ -814,6 +814,565 @@ INSERT INTO schema_migrations(version, applied_at, checksum) VALUES(68, datetime
 INSERT INTO schema_migrations(version, applied_at, checksum) VALUES(69, datetime('now'), 'vericarry-element-digest-cache-retired-v69');
 """
 
+    /// v70: IS refinement — room-level knowledge layer. A room brief and its
+    /// topics anchor back to the turn digests they were distilled from; lineage
+    /// maps old refs to new ones across a rebuild (e.g. a turn moved to another
+    /// room). This is knowledge, not run bookkeeping: how a generation was
+    /// produced stays outside the store (a rebuilt database is just a new file).
+    static let schemaV70Refinement = """
+CREATE TABLE refine_edges(
+    from_node TEXT NOT NULL REFERENCES refine_nodes(node_id),
+    to_node TEXT NOT NULL REFERENCES refine_nodes(node_id),
+    kind TEXT NOT NULL CHECK(kind IN ('part_of','supports','derived_from','supersedes','conflicts_with','same_topic')),
+    PRIMARY KEY(from_node, to_node, kind)
+);
+CREATE TABLE refine_lineage(
+    old_ref TEXT NOT NULL,
+    new_ref TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    PRIMARY KEY(old_ref, new_ref, kind)
+);
+CREATE TABLE refine_node_sources(
+    node_id TEXT NOT NULL REFERENCES refine_nodes(node_id),
+    source_kind TEXT NOT NULL CHECK(source_kind IN ('turn','digest','settlement','note','object')),
+    source_ref TEXT NOT NULL,
+    recorded_at TEXT,
+    PRIMARY KEY(node_id, source_kind, source_ref)
+);
+CREATE INDEX idx_refine_node_sources_ref ON refine_node_sources(source_kind, source_ref);
+CREATE TABLE refine_nodes(
+    node_id TEXT PRIMARY KEY,
+    room_id TEXT REFERENCES spaces(space_id),
+    kind TEXT NOT NULL CHECK(kind IN ('room_brief','topic','digest')),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    keywords TEXT,
+    conflict INTEGER NOT NULL DEFAULT 0 CHECK(conflict IN (0,1)),
+    created_at TEXT NOT NULL,
+    supersedes TEXT
+);
+CREATE INDEX idx_refine_nodes_room ON refine_nodes(room_id, kind);
+CREATE VIEW refine_inbox AS
+SELECT st.session_id, st.turn_index, st.space_id, td.created_at AS digest_created_at
+  FROM space_turns st
+  LEFT JOIN turn_digests td
+         ON td.session_id = st.session_id AND td.turn_index = st.turn_index
+ WHERE NOT EXISTS (
+       SELECT 1 FROM refine_node_sources ns
+        WHERE ns.source_kind = 'turn'
+          AND ns.source_ref = 'session:' || st.session_id || '#t' || st.turn_index
+ );
+INSERT INTO schema_migrations(version, applied_at, checksum) VALUES(70, datetime('now'), 'vericarry-is-refinement-v70');
+"""
+
+    /// Apply the v70 refinement layer to a store that is at v69.
+    func applyRefinementSchemaV70() throws {
+        try transaction {
+            try rawExec(Self.schemaV70Refinement)
+        }
+    }
+
+    /// v71: IS refinement — the knowledge structure. v70 stored only room
+    /// briefs and generic topics; v71 gives a node its semantic role
+    /// (question / fact / explanation / conclusion / condition) and gives an
+    /// edge an evidence anchor (source refs proving a basis relation), plus a
+    /// recheck view: nodes whose source went invalid or lost its digest.
+    static let schemaV71RefinementKnowledge = """
+CREATE TABLE refine_nodes_v71(
+    node_id TEXT PRIMARY KEY,
+    room_id TEXT REFERENCES spaces(space_id),
+    kind TEXT NOT NULL CHECK(kind IN (
+        'room_brief','question','fact','explanation','conclusion','condition',
+        'digest','topic')),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    keywords TEXT,
+    conflict INTEGER NOT NULL DEFAULT 0 CHECK(conflict IN (0,1)),
+    created_at TEXT NOT NULL,
+    supersedes TEXT
+);
+INSERT INTO refine_nodes_v71(
+    node_id, room_id, kind, title, body, keywords, conflict, created_at, supersedes)
+SELECT node_id, room_id, kind, title, body, keywords, conflict, created_at, supersedes
+  FROM refine_nodes;
+DROP TABLE refine_nodes;
+ALTER TABLE refine_nodes_v71 RENAME TO refine_nodes;
+CREATE INDEX idx_refine_nodes_room ON refine_nodes(room_id, kind);
+
+CREATE TABLE refine_edges_v71(
+    from_node TEXT NOT NULL REFERENCES refine_nodes(node_id),
+    to_node TEXT NOT NULL REFERENCES refine_nodes(node_id),
+    kind TEXT NOT NULL CHECK(kind IN (
+        'part_of','supports','derived_from','supersedes','conflicts_with',
+        'supplements','same_topic','qualifies')),
+    evidence TEXT,
+    PRIMARY KEY(from_node, to_node, kind)
+);
+INSERT INTO refine_edges_v71(from_node, to_node, kind, evidence)
+SELECT from_node, to_node, kind, NULL FROM refine_edges;
+DROP TABLE refine_edges;
+ALTER TABLE refine_edges_v71 RENAME TO refine_edges;
+
+CREATE VIEW refine_recheck AS
+SELECT ns.node_id AS node_id, 'settlement_invalid' AS cause
+  FROM refine_node_sources ns
+  JOIN settlement_current_validity v
+    ON ns.source_kind = 'settlement'
+   AND v.settlement_id = CASE
+         WHEN ns.source_ref LIKE 'settlement:%' THEN substr(ns.source_ref, 12)
+         ELSE ns.source_ref END
+ WHERE v.validity <> 'valid'
+UNION
+SELECT ns.node_id, 'turn_digest_missing'
+  FROM refine_node_sources ns
+ WHERE ns.source_kind = 'turn'
+   AND NOT EXISTS (
+        SELECT 1 FROM turn_digests td
+         WHERE ns.source_ref = 'session:' || td.session_id || '#t' || td.turn_index);
+INSERT INTO schema_migrations(version, applied_at, checksum) VALUES(71, datetime('now'), 'vericarry-is-refinement-knowledge-v71');
+"""
+
+    /// Apply the v71 knowledge structure to a store that is at v70. Both
+    /// refine_nodes and refine_edges need a wider CHECK, which SQLite cannot
+    /// alter in place, so the two tables are rebuilt and their rows copied.
+    /// Foreign keys are suspended outside the transaction (the pragma is a
+    /// no-op inside one) and re-verified before returning.
+    func applyRefinementKnowledgeSchemaV71() throws {
+        // The library already carries legacy FK findings; the rebuild must not
+        // add any. Compare counts before and after rather than demanding zero.
+        let before = try foreignKeyViolationCount()
+        try rawExec("PRAGMA foreign_keys=OFF;")
+        do {
+            try transaction {
+                try rawExec(Self.schemaV71RefinementKnowledge)
+            }
+        } catch {
+            try? rawExec("PRAGMA foreign_keys=ON;")
+            throw error
+        }
+        try rawExec("PRAGMA foreign_keys=ON;")
+        let after = try foreignKeyViolationCount()
+        if after > before {
+            throw DatabaseError.migrationMismatch(
+                "v71 refinement knowledge rebuild added foreign-key violations \(before) → \(after)")
+        }
+    }
+
+    private func foreignKeyViolationCount() throws -> Int {
+        let stmt = try prepare("PRAGMA foreign_key_check;")
+        defer { sqlite3_finalize(stmt) }
+        var count = 0
+        while try stepRowOrDone(stmt) { count += 1 }
+        return count
+    }
+
+    /// v72: refinement becomes versioned knowledge rather than a replaceable
+    /// snapshot. Node identity lives in `refine_nodes`; every rewrite appends a
+    /// `refine_node_versions` row. Sources and evidence are anchored to a
+    /// version and carry the exact quoted span; edges are kept per source
+    /// version so an old dependency is never erased. `refine_inbox` now
+    /// excludes turns already dropped by lineage, and only current versions
+    /// are read by the views.
+    static let schemaV72RefinementVersions = """
+DROP VIEW IF EXISTS refine_inbox;
+DROP VIEW IF EXISTS refine_recheck;
+DROP VIEW IF EXISTS refine_current_edges;
+DROP VIEW IF EXISTS refine_current_nodes;
+
+ALTER TABLE refine_nodes RENAME TO refine_nodes_v71;
+ALTER TABLE refine_node_sources RENAME TO refine_node_sources_v71;
+ALTER TABLE refine_edges RENAME TO refine_edges_v71;
+
+CREATE TABLE refine_nodes(
+    node_id TEXT PRIMARY KEY,
+    room_id TEXT REFERENCES spaces(space_id),
+    kind TEXT NOT NULL CHECK(kind IN (
+        'room_brief','digest','topic','question','fact','explanation','conclusion','condition')),
+    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','retired')),
+    current_revision INTEGER NOT NULL DEFAULT 1 CHECK(current_revision>0),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+INSERT INTO refine_nodes(node_id, room_id, kind, status, current_revision, created_at, updated_at)
+SELECT node_id, room_id, kind, 'active', 1, created_at, created_at FROM refine_nodes_v71;
+
+CREATE TABLE refine_node_versions(
+    version_id TEXT PRIMARY KEY,
+    node_id TEXT NOT NULL REFERENCES refine_nodes(node_id),
+    revision INTEGER NOT NULL CHECK(revision>0),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    keywords TEXT NOT NULL DEFAULT '[]',
+    conflict INTEGER NOT NULL DEFAULT 0 CHECK(conflict IN (0,1)),
+    created_at TEXT NOT NULL,
+    UNIQUE(node_id, revision)
+);
+INSERT INTO refine_node_versions(
+    version_id, node_id, revision, title, body, keywords, conflict, created_at)
+SELECT node_id || '@1', node_id, 1, title, body, COALESCE(keywords,'[]'), conflict, created_at
+  FROM refine_nodes_v71;
+
+CREATE TABLE refine_node_sources(
+    version_id TEXT NOT NULL REFERENCES refine_node_versions(version_id),
+    source_kind TEXT NOT NULL CHECK(source_kind IN ('turn','digest','settlement','note','object','node')),
+    source_ref TEXT NOT NULL,
+    quote TEXT,
+    source_sha256 TEXT,
+    recorded_at TEXT,
+    PRIMARY KEY(version_id, source_kind, source_ref)
+);
+INSERT INTO refine_node_sources(
+    version_id, source_kind, source_ref, quote, source_sha256, recorded_at)
+SELECT node_id || '@1', source_kind, source_ref, NULL, NULL, recorded_at
+  FROM refine_node_sources_v71;
+
+CREATE TABLE refine_edges(
+    edge_seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_node TEXT NOT NULL REFERENCES refine_nodes(node_id),
+    from_revision INTEGER NOT NULL CHECK(from_revision>0),
+    to_node TEXT NOT NULL REFERENCES refine_nodes(node_id),
+    kind TEXT NOT NULL CHECK(kind IN (
+        'part_of','supports','derived_from','supersedes','conflicts_with',
+        'supplements','same_topic','qualifies')),
+    evidence TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE(from_node, from_revision, to_node, kind)
+);
+INSERT INTO refine_edges(
+    from_node, from_revision, to_node, kind, evidence, created_at)
+SELECT from_node, 1, to_node, kind, evidence, datetime('now') FROM refine_edges_v71;
+
+DROP TABLE refine_node_sources_v71;
+DROP TABLE refine_edges_v71;
+DROP TABLE refine_nodes_v71;
+
+CREATE INDEX idx_refine_nodes_room_status ON refine_nodes(room_id, status, kind);
+CREATE INDEX idx_refine_versions_node ON refine_node_versions(node_id, revision);
+CREATE INDEX idx_refine_sources_ref ON refine_node_sources(source_kind, source_ref);
+CREATE INDEX idx_refine_edges_from ON refine_edges(from_node, from_revision);
+CREATE INDEX idx_refine_edges_to ON refine_edges(to_node);
+
+CREATE VIEW refine_current_nodes AS
+SELECT n.node_id, n.room_id, n.kind, n.current_revision,
+       v.version_id, v.title, v.body, v.keywords, v.conflict,
+       n.created_at, n.updated_at, v.created_at AS version_created_at
+  FROM refine_nodes n
+  JOIN refine_node_versions v
+    ON v.node_id = n.node_id AND v.revision = n.current_revision
+ WHERE n.status = 'active';
+
+CREATE VIEW refine_current_edges AS
+SELECT e.edge_seq, e.from_node, e.from_revision, e.to_node, e.kind,
+       e.evidence, e.created_at
+  FROM refine_edges e
+  JOIN refine_nodes f
+    ON f.node_id = e.from_node
+   AND f.current_revision = e.from_revision
+   AND f.status = 'active'
+  JOIN refine_nodes t
+    ON t.node_id = e.to_node
+   AND t.status = 'active';
+
+CREATE VIEW refine_inbox AS
+SELECT st.session_id, st.turn_index, st.space_id, td.created_at AS digest_created_at
+  FROM space_turns st
+  LEFT JOIN turn_digests td
+         ON td.session_id = st.session_id AND td.turn_index = st.turn_index
+ WHERE NOT EXISTS (
+       SELECT 1 FROM refine_nodes n
+         JOIN refine_node_versions v
+           ON v.node_id = n.node_id AND v.revision = n.current_revision
+         JOIN refine_node_sources ns ON ns.version_id = v.version_id
+        WHERE n.status = 'active'
+          AND ns.source_kind = 'turn'
+          AND ns.source_ref = 'session:' || st.session_id || '#t' || st.turn_index
+ )
+   AND NOT EXISTS (
+       SELECT 1 FROM refine_lineage l
+        WHERE l.kind = 'not_retained'
+          AND l.old_ref = 'session:' || st.session_id || '#t' || st.turn_index
+ );
+
+CREATE VIEW refine_recheck AS
+SELECT n.node_id, 'settlement_invalid' AS cause
+  FROM refine_node_sources ns
+  JOIN refine_node_versions v ON v.version_id = ns.version_id
+  JOIN refine_nodes n
+    ON n.node_id = v.node_id AND n.current_revision = v.revision AND n.status = 'active'
+  JOIN settlement_current_validity sv
+    ON sv.settlement_id = CASE
+         WHEN ns.source_ref LIKE 'settlement:%' THEN substr(ns.source_ref, 12)
+         ELSE ns.source_ref END
+ WHERE ns.source_kind = 'settlement'
+   AND sv.validity <> 'valid'
+UNION
+SELECT n.node_id, 'turn_digest_missing'
+  FROM refine_node_sources ns
+  JOIN refine_node_versions v ON v.version_id = ns.version_id
+  JOIN refine_nodes n
+    ON n.node_id = v.node_id AND n.current_revision = v.revision AND n.status = 'active'
+ WHERE ns.source_kind = 'turn'
+   AND NOT EXISTS (
+       SELECT 1 FROM turn_digests td
+        WHERE ns.source_ref = 'session:' || td.session_id || '#t' || td.turn_index);
+
+INSERT INTO schema_migrations(version, applied_at, checksum)
+VALUES(72, datetime('now'), 'vericarry-is-refinement-versions-v72');
+"""
+
+    /// Apply the versioned refinement schema to a v71 store.
+    func applyRefinementVersionsSchemaV72() throws {
+        let before = try foreignKeyViolationCount()
+        try rawExec("PRAGMA foreign_keys=OFF;")
+        do {
+            try transaction {
+                try rawExec(Self.schemaV72RefinementVersions)
+            }
+        } catch {
+            try? rawExec("PRAGMA foreign_keys=ON;")
+            throw error
+        }
+        try rawExec("PRAGMA foreign_keys=ON;")
+        let after = try foreignKeyViolationCount()
+        if after > before {
+            throw DatabaseError.migrationMismatch(
+                "v72 refinement versions rebuild added foreign-key violations \(before) → \(after)")
+        }
+    }
+
+    /// v73: a room brief is a derived summary, not evidence, so it does not
+    /// cover turns. Turns are covered by knowledge nodes and digests (or are
+    /// recorded `not_retained`). A legacy brief that anchored turns (the v72
+    /// shusuguan room) therefore returns those turns to the inbox.
+    static let schemaV73RefinementInbox = """
+DROP VIEW IF EXISTS refine_inbox;
+CREATE VIEW refine_inbox AS
+SELECT st.session_id, st.turn_index, st.space_id, td.created_at AS digest_created_at
+  FROM space_turns st
+  LEFT JOIN turn_digests td
+         ON td.session_id = st.session_id AND td.turn_index = st.turn_index
+ WHERE NOT EXISTS (
+       SELECT 1 FROM refine_nodes n
+         JOIN refine_node_versions v
+           ON v.node_id = n.node_id AND v.revision = n.current_revision
+         JOIN refine_node_sources ns ON ns.version_id = v.version_id
+        WHERE n.status = 'active'
+          AND n.kind <> 'room_brief'
+          AND ns.source_kind = 'turn'
+          AND ns.source_ref = 'session:' || st.session_id || '#t' || st.turn_index
+ )
+   AND NOT EXISTS (
+       SELECT 1 FROM refine_lineage l
+        WHERE l.kind = 'not_retained'
+          AND l.old_ref = 'session:' || st.session_id || '#t' || st.turn_index
+ );
+
+INSERT INTO schema_migrations(version, applied_at, checksum)
+VALUES(73, datetime('now'), 'vericarry-is-refinement-inbox-v73');
+"""
+
+    /// Apply the v73 inbox view (brief no longer covers turns).
+    func applyRefinementInboxSchemaV73() throws {
+        try transaction {
+            try rawExec(Self.schemaV73RefinementInbox)
+        }
+    }
+
+    /// v74: refined knowledge lives in the original structure, not a parallel `refine_*` graph.
+    ///
+    /// How refined knowledge maps back:
+    ///   - claim → `project_notes` (one row per version, `supersedes` chains them) + `is_objects`
+    ///     (claim text for FTS); `note_id` addresses this version
+    ///   - topic → `topic_chains` (`defining_paragraph_object_id` → `is_objects`)
+    ///   - keywords → `keywords` + `note_keywords`
+    ///   - room → `spaces`
+    ///
+    /// The original structure lacked three things, added beside the original ids (no new id space):
+    ///   1. source anchors `note_sources`: note_id → source_ref / quote / sha / recorded_at
+    ///   2. basis edges with evidence `note_edges`
+    ///   3. versions and mapping `note_revisions` (node_id ↔ per-version note_id) + `note_lineage`
+    static let schemaV74KnowledgeStructure = """
+CREATE TABLE note_sources(
+    note_id TEXT NOT NULL REFERENCES project_notes(note_id),
+    source_kind TEXT NOT NULL CHECK(source_kind IN ('turn','digest','settlement','note','object','node')),
+    source_ref TEXT NOT NULL,
+    quote TEXT,
+    source_sha256 TEXT,
+    recorded_at TEXT,
+    PRIMARY KEY(note_id, source_kind, source_ref)
+);
+CREATE INDEX idx_note_sources_ref ON note_sources(source_kind, source_ref);
+
+CREATE TABLE note_edges(
+    edge_seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_node TEXT NOT NULL,
+    from_revision INTEGER NOT NULL CHECK(from_revision>0),
+    to_node TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK(kind IN (
+        'part_of','supports','derived_from','supersedes','conflicts_with',
+        'supplements','same_topic','qualifies')),
+    evidence TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE(from_node, from_revision, to_node, kind)
+);
+CREATE INDEX idx_note_edges_from ON note_edges(from_node, from_revision);
+CREATE INDEX idx_note_edges_to ON note_edges(to_node);
+
+CREATE TABLE note_revisions(
+    node_id TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK(revision>0),
+    note_id TEXT NOT NULL UNIQUE REFERENCES project_notes(note_id),
+    room_id TEXT REFERENCES spaces(space_id),
+    kind TEXT NOT NULL CHECK(kind IN (
+        'room_brief','digest','topic','question','fact','explanation','conclusion','condition')),
+    title TEXT NOT NULL,
+    keywords TEXT NOT NULL DEFAULT '[]',
+    conflict INTEGER NOT NULL DEFAULT 0 CHECK(conflict IN (0,1)),
+    status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','retired')),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY(node_id, revision)
+);
+CREATE INDEX idx_note_revisions_room ON note_revisions(room_id, status, kind);
+CREATE INDEX idx_note_revisions_note ON note_revisions(note_id);
+
+CREATE TABLE note_lineage(
+    old_ref TEXT NOT NULL,
+    new_ref TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    PRIMARY KEY(old_ref, new_ref, kind)
+);
+
+CREATE TABLE note_keywords(
+    note_id TEXT NOT NULL REFERENCES project_notes(note_id),
+    keyword_id INTEGER NOT NULL REFERENCES keywords(keyword_id) ON DELETE CASCADE,
+    PRIMARY KEY(note_id, keyword_id)
+);
+
+CREATE VIEW note_current AS
+SELECT r.node_id, r.room_id, r.kind, r.revision, r.note_id AS version_id,
+       r.title, p.claim AS body, r.keywords, r.conflict, r.status, r.created_at
+  FROM note_revisions r
+  JOIN project_notes p ON p.note_id = r.note_id
+ WHERE r.revision = (SELECT MAX(q.revision) FROM note_revisions q
+                      WHERE q.node_id = r.node_id);
+
+CREATE VIEW note_current_edges AS
+SELECT e.edge_seq, e.from_node, e.from_revision, e.to_node, e.kind,
+       e.evidence, e.created_at
+  FROM note_edges e
+ WHERE e.from_revision = (SELECT MAX(q.revision) FROM note_revisions q
+                           WHERE q.node_id = e.from_node)
+   AND EXISTS (SELECT 1 FROM note_revisions f
+                WHERE f.node_id = e.from_node
+                  AND f.revision = e.from_revision
+                  AND f.status = 'active'
+                  AND f.revision = (SELECT MAX(q.revision) FROM note_revisions q
+                                     WHERE q.node_id = f.node_id))
+   AND EXISTS (SELECT 1 FROM note_revisions t
+                WHERE t.node_id = e.to_node
+                  AND t.status = 'active'
+                  AND t.revision = (SELECT MAX(q.revision) FROM note_revisions q
+                                     WHERE q.node_id = t.node_id));
+
+CREATE VIEW note_inbox AS
+SELECT st.session_id, st.turn_index, st.space_id, td.created_at AS digest_created_at
+  FROM space_turns st
+  LEFT JOIN turn_digests td
+         ON td.session_id = st.session_id AND td.turn_index = st.turn_index
+ WHERE NOT EXISTS (
+       SELECT 1 FROM note_revisions r
+         JOIN note_sources ns ON ns.note_id = r.note_id
+        WHERE r.revision = (SELECT MAX(q.revision) FROM note_revisions q
+                             WHERE q.node_id = r.node_id)
+          AND r.status = 'active'
+          AND r.kind <> 'room_brief'
+          AND ns.source_kind = 'turn'
+          AND ns.source_ref = 'session:' || st.session_id || '#t' || st.turn_index
+ )
+   AND NOT EXISTS (
+       SELECT 1 FROM note_lineage l
+        WHERE l.kind = 'not_retained'
+          AND l.old_ref = 'session:' || st.session_id || '#t' || st.turn_index
+ );
+
+INSERT INTO schema_migrations(version, applied_at, checksum)
+VALUES(74, datetime('now'), 'vericarry-is-knowledge-structure-v74');
+"""
+
+    /// Apply the v74 knowledge structure (original structure + the three tables) to a v73 store.
+    func applyKnowledgeStructureSchemaV74() throws {
+        try transaction {
+            try rawExec(Self.schemaV74KnowledgeStructure)
+            // v74 knowledge lives in the original structure only. A fresh
+            // store (empty refine_* ladder) has no parallel tables to keep, so
+            // drop the empty refine_* objects. A store that still carries a
+            // pre-v74 refinement graph leaves those legacy tables untouched —
+            // nothing in v74 reads or writes them.
+            let count = try scalarInt("SELECT COUNT(*) FROM refine_nodes;")
+            if count == 0 {
+                for view in ["refine_inbox", "refine_recheck",
+                             "refine_current_nodes", "refine_current_edges"] {
+                    try rawExec("DROP VIEW IF EXISTS \(view);")
+                }
+                for table in ["refine_edges", "refine_node_sources",
+                              "refine_node_versions", "refine_nodes", "refine_lineage"] {
+                    try rawExec("DROP TABLE IF EXISTS \(table);")
+                }
+            }
+        }
+    }
+
+    /// v75: source guard against same-generation bloat (schema side).
+    ///
+    /// All three `information_demands` indexes included `query` (measured: avg 3.6KB,
+    /// max 247KB — index 1.3x the size of the table). They only locate by
+    /// identity / state, `query` never takes part in selection, so drop it from the
+    /// index: rows stay, query matching degrades to post-fetch filtering.
+    ///
+    /// Also creates `session_turn_highwater`: a knowledge-only generation has no
+    /// `turn_digests` / `chat_turn_ledger`, so new turn numbers restart at `#t1` and
+    /// collide with last generation's `session:<id>#t1` in `note_sources`. The high
+    /// water mark carries "how many turns this session has used" across generations
+    /// (written by `buildKnowledgeGeneration` and by every accepted live turn, so
+    /// the live copy never lags behind the ledger).
+    static let schemaV75SourceGuard = """
+DROP INDEX IF EXISTS idx_information_demands_client_identity;
+DROP INDEX IF EXISTS idx_information_demands_continuity;
+DROP INDEX IF EXISTS idx_information_demands_request;
+CREATE INDEX idx_information_demands_client_identity
+    ON information_demands(client_identity_id, state)
+    WHERE client_identity_id IS NOT NULL;
+CREATE INDEX idx_information_demands_continuity
+    ON information_demands(continuity_id, state) WHERE continuity_id IS NOT NULL;
+CREATE INDEX idx_information_demands_request
+    ON information_demands(session_id, request_identity, state);
+
+CREATE TABLE IF NOT EXISTS session_turn_highwater(
+    session_id TEXT PRIMARY KEY,
+    max_turn_index INTEGER NOT NULL CHECK(max_turn_index>0)
+);
+INSERT OR IGNORE INTO session_turn_highwater(session_id, max_turn_index)
+SELECT session_id, MAX(turn_index) FROM (
+    SELECT substr(source_ref, 9, instr(source_ref, '#t') - 9) AS session_id,
+           CAST(substr(source_ref, instr(source_ref, '#t') + 2) AS INTEGER) AS turn_index
+      FROM note_sources
+     WHERE source_ref LIKE 'session:%#t%'
+    UNION ALL
+    SELECT session_id, turn_index FROM turn_digests
+    UNION ALL
+    SELECT session_id, turn_index FROM chat_turn_ledger
+) GROUP BY session_id HAVING MAX(turn_index) > 0;
+INSERT INTO schema_migrations(version, applied_at, checksum)
+VALUES(75, datetime('now'), 'vericarry-is-source-guardrails-v75');
+"""
+
+    /// Apply the v75 source guardrails to a v74 store.
+    func applySourceGuardSchemaV75() throws {
+        try transaction {
+            try rawExec(Self.schemaV75SourceGuard)
+        }
+    }
+
     /// Build a fresh store at the current schema in a single transaction.
     /// Only called when `schemaVersion() == 0` (a brand-new empty database);
     /// the data-backfill gates of the retired ladder were no-ops on an empty

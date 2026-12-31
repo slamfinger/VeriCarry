@@ -87,7 +87,9 @@ nonisolated public final class ISContextLedger: @unchecked Sendable {
     private var order: [SlotKey] = []
     private var frozen: [SlotKey: Frozen] = [:]
 
-    public init() {}
+    public init() {
+        loadRefineModes()
+    }
 
     // MARK: - Session surface fingerprint (observation)
 
@@ -126,6 +128,98 @@ nonisolated public final class ISContextLedger: @unchecked Sendable {
         }
         surfaceFingerprints[scope] = fingerprint
         surfaceOrder.append(scope)
+    }
+
+    // MARK: - /is-refine session memory (render-side)
+
+    /// A session that has seen the `/is-refine` command keeps rendering the IS
+    /// refinement protocol — the command text itself may be dropped by the
+    /// client's history compaction, or the next turn may be a bare "continue" that
+    /// carries no command. Unlike the frozen blocks this mark is persisted
+    /// (state/refine-modes.json): a refinement session runs for hours across
+    /// an app replace/restart, and losing the mark there would drop it back
+    /// onto the consumption contract mid-generation.
+    static let refineCapacity = 64
+    private var refineOrder: [String] = []
+    private var refineModes: [String: String] = [:]
+
+    private static var refineStoreURL: URL {
+        ManagedPaths.managedRoot()
+            .appendingPathComponent("state", isDirectory: true)
+            .appendingPathComponent("refine-modes.json")
+    }
+
+    private func loadRefineModes() {
+        guard let data = try? Data(contentsOf: Self.refineStoreURL) else { return }
+        // Current shape: {"order": [scope…], "modes": {scope: mode}} — the order
+        // is the eviction order (oldest first) and must survive a restart.
+        if let stored = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let order = stored["order"] as? [String],
+           let modes = stored["modes"] as? [String: String] {
+            for scope in order {
+                guard let mode = modes[scope], refineModes[scope] == nil else { continue }
+                refineModes[scope] = mode
+                refineOrder.append(scope)
+            }
+            for scope in modes.keys.sorted() where refineModes[scope] == nil {
+                refineModes[scope] = modes[scope]
+                refineOrder.append(scope)
+            }
+            return
+        }
+        // Legacy shape: a flat {scope: mode} object. Its order was never stored
+        // (dictionary iteration is random per process); read it sorted so the
+        // eviction order at least does not change between runs.
+        if let stored = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
+            for scope in stored.keys.sorted() {
+                refineModes[scope] = stored[scope]
+                refineOrder.append(scope)
+            }
+        }
+    }
+
+    /// Caller holds `lock`.
+    private func persistRefineModes() {
+        let url = Self.refineStoreURL
+        try? FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let payload: [String: Any] = ["order": refineOrder, "modes": refineModes]
+        if let data = try? JSONSerialization.data(withJSONObject: payload) {
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    public func refineMode(scope: String) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return refineModes[scope]
+    }
+
+    /// Remember the mode the command named. A later command in the same
+    /// session replaces it (e.g. incremental → full).
+    public func rememberRefine(scope: String, mode: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        if refineModes[scope] == nil {
+            if refineOrder.count >= Self.refineCapacity, let oldest = refineOrder.first {
+                refineModes.removeValue(forKey: oldest)
+                refineOrder.removeFirst()
+            }
+            refineOrder.append(scope)
+        }
+        refineModes[scope] = mode
+        persistRefineModes()
+    }
+
+    /// End a session's refinement mode (`/is-refine off`, or a finish that the
+    /// caller reports). The persisted mark goes with it, or the next process
+    /// would read the session back as a refinement session.
+    public func forgetRefine(scope: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard refineModes.removeValue(forKey: scope) != nil else { return }
+        refineOrder.removeAll { $0 == scope }
+        persistRefineModes()
     }
 
     // MARK: - Digest index frozen on the question occurrence

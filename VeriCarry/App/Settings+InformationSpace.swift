@@ -71,22 +71,27 @@ extension Settings {
         }
     }
 
-    /// Contract cell: the body is read-only (sole source: the kind=contract
-    /// note). Below it is the human-written custom appendix: it ships with
-    /// the contract (appended to the instruction block each turn) but never writes back — an editable body
-    /// is no longer the same agreement; fixed defaults stay display-only.
+    /// Contract cell. The protocol body is a code constant
+    /// (`ISConsumptionProtocol`) delivered in the instruction block each turn;
+    /// this panel reports its version, then the optional `contract@owner`
+    /// addition and the human-written append field. Additions are optional —
+    /// an absent note is the normal state, not a missing contract.
     @ViewBuilder
     var contractBox: some View {
         sectionBox("IS 消费契约") {
             VStack(alignment: .leading, spacing: 8) {
-                // VeriCarry composes the body and delivers it in the instruction block, so
-                // the panel reports only presence and version, plus a human appendix.
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.seal.fill")
+                        .font(.caption2)
+                        .foregroundColor(.green)
+                    Text("内置协议 \(ISConsumptionProtocol.version) · 代码内置，随包发布，每轮进前缀")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
                 if let note = contractNote {
                     HStack(spacing: 6) {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.caption2)
-                            .foregroundColor(.green)
-                        Text("contract@owner · note \(String(note.noteID.prefix(8))) · "
+                        Text("追加 · contract@owner · note \(String(note.noteID.prefix(8))) · "
                             + "记于 \(Self.stampLabel(note.recordedAt))")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -95,22 +100,22 @@ extension Settings {
                             .controlSize(.small)
                     }
                     if let contractReadError {
-                        Text("重新读取失败；仍用上次成功读取的契约：\(contractReadError)")
+                        Text("重新读取失败；仍用上次成功读取的追加：\(contractReadError)")
                             .font(.caption2)
                             .foregroundStyle(.orange)
                     }
                 } else if contractLoaded, let contractReadError {
-                    Text("契约读取失败，不能据此判断契约不存在：\(contractReadError)")
+                    Text("追加 note 读取失败，不能据此判断它不存在：\(contractReadError)")
                         .font(.caption)
                         .foregroundStyle(.orange)
                     Button("重试读取") { loadContract() }
                         .controlSize(.small)
                 } else if contractLoaded {
-                    Text("全局 contract@owner 当前不存在；Agent 握手会收到缺失警告。")
+                    Text("可选追加：未记 contract@owner —— 只用内置协议。")
                         .font(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.secondary)
                 } else {
-                    Text("正在读取全局消费契约…").font(.caption).foregroundStyle(.secondary)
+                    Text("正在读取追加 note…").font(.caption).foregroundStyle(.secondary)
                 }
 
                 TextEditor(text: $contractAddendum)

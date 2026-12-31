@@ -60,7 +60,7 @@ final class BranchForkTests: XCTestCase {
 
     private static func greedyConfig() -> ModelConfig {
         var cfg = ModelConfig()
-        cfg.temperature = 0 // greedy：跨会话输出逐字可比
+        cfg.temperature = 0 // greedy: byte-comparable across sessions
         cfg.maxTokens = 24
         cfg.disableThinking = true
         cfg.useMTP = false

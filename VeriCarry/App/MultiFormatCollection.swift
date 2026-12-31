@@ -56,6 +56,7 @@ final class MultiFormatCollection {
 
     private let databaseURL: URL
     private var db: ESISDatabase?
+    private var dbIdentity: String?
 
     init(databaseURL: URL = ManagedPaths.databaseURL) {
         self.databaseURL = databaseURL
@@ -286,10 +287,20 @@ final class MultiFormatCollection {
     }
 
     private func open() throws -> ESISDatabase {
-        if let db { return db }
+        let identity = ESISDatabase.storeFileIdentity(at: databaseURL)
+        if let current = db {
+            // A generation swap renames a new file onto the live path; a cached
+            // handle would keep the old inode (the backup). Reopen only when
+            // the path resolves to a different file — a nil identity (missing
+            // mid-swap) keeps the handle instead of creating a fresh store.
+            guard let resolved = identity, resolved != dbIdentity else { return current }
+            current.close()
+            self.db = nil
+        }
         let database = try ESISDatabase(url: databaseURL, createIfNeeded: true)
         try database.runMigrations()
         db = database
+        dbIdentity = ESISDatabase.storeFileIdentity(at: databaseURL)
         return database
     }
 }

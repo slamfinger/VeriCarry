@@ -41,7 +41,7 @@ jobs:
       - name: Manifest and exclusion register are complete
         run: python3 tools/release_manifest.py check
       - name: Every cited research ruling has a landing in this repository
-        # The research ledger records a third "已裁未落地" recurrence and asks
+        # The research ledger records a third "ruled but not landed" recurrence and asks
         # for this check to be on-machine. A citation without a landing is the
         # failure this step exists to make visible. The research ledger itself
         # is private, so the cross-check skips when it is unreachable.
@@ -356,6 +356,7 @@ jobs:
               Path("VeriCarryTests/CloudOutboundTests.swift"),
               Path("VeriCarryTests/ConsumptionContractAttachTests.swift"),
               Path("VeriCarryTests/ConsumptionContractRendererTests.swift"),
+              Path("VeriCarryTests/ISRefineProtocolTests.swift"),
               Path("VeriCarryTests/GGUFManagedEntryHTTPTests.swift"),
               Path("VeriCarryTests/HTTPServerLOCALBRoutePolicyTests.swift"),
               Path("VeriCarryTests/LOCALBTransportWiringTests.swift"),
@@ -448,6 +449,7 @@ jobs:
             -only-testing:VeriCarryTests/CloudOutboundTests \
             -only-testing:VeriCarryTests/ConsumptionContractAttachTests \
             -only-testing:VeriCarryTests/ConsumptionContractRendererTests \
+            -only-testing:VeriCarryTests/ISRefineProtocolTests \
             -only-testing:VeriCarryTests/LOCALBRequestAuthWiringTests \
             -only-testing:VeriCarryTests/GGUFEngineClientTests \
             -only-testing:VeriCarryTests/GGUFManagedEntryHTTPTests \
@@ -520,6 +522,7 @@ jobs:
             -only-testing:VeriCarryTests/CloudOutboundTests \
             -only-testing:VeriCarryTests/ConsumptionContractAttachTests \
             -only-testing:VeriCarryTests/ConsumptionContractRendererTests \
+            -only-testing:VeriCarryTests/ISRefineProtocolTests \
             -only-testing:VeriCarryTests/GGUFEngineClientTests \
             -only-testing:VeriCarryTests/GGUFManagedEntryHTTPTests \
             -only-testing:VeriCarryTests/HTTPServerLOCALBRoutePolicyTests \

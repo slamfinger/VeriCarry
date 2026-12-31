@@ -91,6 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             StatusBarCoordinator.shared.showWizardIfMissingMarker()
         }
         StatusBarCoordinator.shared.startInfoSpaceHostIfIdle()
+        // Daily incremental IS refine: at the window, hand the increment refine to the front-end agent silently.
+        ISRefineDaily.start()
         // Autonomous, idempotent bootstrap: the graph/schema layer first, then
         // the FULL generation environment (managed tree, llama.cpp, hf,
         // blank-database guarantee, LOCALB state). Every step is idempotent, an

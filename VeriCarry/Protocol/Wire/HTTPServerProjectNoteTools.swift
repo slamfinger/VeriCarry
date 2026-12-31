@@ -128,8 +128,8 @@ extension HTTPServer {
             } else {
                 response["claim"] = ""
                 response["hint"] = kind == "contract"
-                    ? "no owner consumption contract recorded at contract@owner; "
-                        + "ask the owner to restore the owner-managed contract before enabling zero-call consumption"
+                    ? "no extra appended at contract@owner; the built-in IS consumption "
+                        + "protocol (\(ISConsumptionProtocol.version)) is delivered from code"
                     : "no \(kind) recorded; call vericarry_project_note with kind=\(kind)"
             }
             // Brief and digest use the active ES/IS namespace: owner for built-in
@@ -155,6 +155,11 @@ extension HTTPServer {
             // The "custom append" settings field ships with the contract or is dead
             // weight; only contract has it, and no other kind takes free text there.
             if kind == "contract" {
+                // The protocol body is a code constant (ISConsumptionProtocol); the
+                // note and the append field are additions. Report both so a reader
+                // sees what a turn actually gets.
+                response["builtin_version"] = ISConsumptionProtocol.version
+                response["builtin"] = ISConsumptionProtocol.base
                 let extra = AppConfig.isContractAddendum
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 if !extra.isEmpty {

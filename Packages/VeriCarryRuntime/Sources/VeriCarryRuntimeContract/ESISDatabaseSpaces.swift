@@ -63,6 +63,25 @@ extension ESISDatabase {
         return spaceRow(stmt)
     }
 
+    /// Resolve a room selector to its space row. A room is named by its title
+    /// (Chinese/English — what `isrefine rooms` prints as `room`); a space id is
+    /// still accepted as the identity fallback. `space(id:)` stays the pure
+    /// identity lookup.
+    public func resolveSpace(_ selector: String) throws -> SpaceRow? {
+        let name = selector.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        if let byID = try space(id: name) { return byID }
+        let stmt = try prepare("""
+        SELECT \(Self.spaceColumns) FROM spaces
+         WHERE title = ? COLLATE NOCASE
+         ORDER BY created_at, space_id LIMIT 1;
+        """)
+        defer { sqlite3_finalize(stmt) }
+        try bind(stmt, 1, name)
+        guard try stepRowOrDone(stmt) else { return nil }
+        return spaceRow(stmt)
+    }
+
     /// Which space a root is currently attached to.
     public func space(forRoot rootID: String) throws -> SpaceRow? {
         let stmt = try prepare("""

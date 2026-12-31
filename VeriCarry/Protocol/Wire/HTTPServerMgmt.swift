@@ -90,6 +90,10 @@ extension HTTPServer {
         _ request: HTTPRequest,
         context: ConnectionContext
     ) async throws {
+        // Activity stamp: the daily incremental refine judges "any activity" by it (see ISRefineDaily).
+        if request.path.hasPrefix("/v1/"), request.path != "/v1/models" {
+            ActivityClock.shared.note()
+        }
         // LOCALB B3 gate: protected routes are dispatched ONLY after proof
         // verification, and only the verified request object (routePath for
         // routing, bodyRaw for the body, allowlisted headers) reaches the
@@ -326,6 +330,11 @@ extension HTTPServer {
         case ("POST", "/v1/chat/completions"),
              ("POST", "/chat/completions"):
 
+            // No route-level `carryingContract` here: chat wire has no system
+            // slot to pre-fill, and `prepareInfoTurn` attaches the contract /
+            // refinement protocol to the leading block for every wire (the
+            // route-level slot is only for responses instructions and
+            // anthropic system).
             let json =
                 try decodeJSONObject(
                     request.body
@@ -401,11 +410,22 @@ extension HTTPServer {
             // own system slot before parsing gives every client — including one
             // that sent no instructions at all — a system block at index 0 that
             // the adapter creates once and every later turn resends unchanged.
-            let json = HTTPServer.carryingContract(
-                try decodeJSONObject(request.body), wire: .responses,
+            // A request that names no session/thread cannot be matched against
+            // a refinement mark here: leave the slot to `prepareInfoTurn`,
+            // which resolves the session with its `informationScope` fallback
+            // and mounts whichever protocol applies. Filling it with the
+            // consumption contract would make a refinement block unmountable.
+            let decoded = try decodeJSONObject(request.body)
+            let responsesRefineScope = HTTPServer.refineScope(
+                json: decoded, headers: request.headers,
+                clientIdentityID: context.clientIdentityID
+                    ?? ESISDatabase.ownerNamespace)
+            let json = responsesRefineScope == nil ? decoded : HTTPServer.carryingContract(
+                decoded, wire: .responses,
                 origin: ConsumptionContractAddress.origin(
                     authority: request.authority,
-                    isTLS: context.transportSecurity.isTLS))
+                    isTLS: context.transportSecurity.isTLS),
+                refineScope: responsesRefineScope)
 
             if (json["stream"] as? Bool) == true {
                 await handleResponsesStreaming(
@@ -423,11 +443,17 @@ extension HTTPServer {
 
         case ("POST", "/v1/messages"):
 
-            let json = HTTPServer.carryingContract(
-                try decodeJSONObject(request.body), wire: .anthropic,
+            let decoded = try decodeJSONObject(request.body)
+            let anthropicRefineScope = HTTPServer.refineScope(
+                json: decoded, headers: request.headers,
+                clientIdentityID: context.clientIdentityID
+                    ?? ESISDatabase.ownerNamespace)
+            let json = anthropicRefineScope == nil ? decoded : HTTPServer.carryingContract(
+                decoded, wire: .anthropic,
                 origin: ConsumptionContractAddress.origin(
                     authority: request.authority,
-                    isTLS: context.transportSecurity.isTLS))
+                    isTLS: context.transportSecurity.isTLS),
+                refineScope: anthropicRefineScope)
 
             await handleAnthropicMessages(
                 json,

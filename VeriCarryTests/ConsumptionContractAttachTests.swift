@@ -26,12 +26,12 @@ final class ConsumptionContractAttachTests: XCTestCase {
         for role in ["developer", "system"] {
             let original = messages([role, "user", "assistant", "tool"])
             let rendered = HTTPServer.consumingContractMessages(
-                original, claim: claim, noteID: "B3986D96-6DC3-4080-96EB-A102A9D07BA4")
+                original, additions: [claim])
             XCTAssertEqual(rendered.count, original.count, "\(role): shape unchanged")
             XCTAssertEqual(rendered[0].object?["role"]?.string, role)
-            XCTAssertTrue(text(rendered[0]).hasPrefix("[VeriCarry IS 消费协议] note_id: "))
+            XCTAssertTrue(text(rendered[0]).hasPrefix("[VeriCarry IS 消费协议] \(ISConsumptionProtocol.version)\n"))
             XCTAssertTrue(text(rendered[0]).hasSuffix("block-0"), "\(role): client text kept")
-            XCTAssertTrue(text(rendered[0]).contains("B3986D96-6DC3-4080-96EB-A102A9D07BA4"))
+            XCTAssertTrue(text(rendered[0]).contains(claim))
             for index in 1..<original.count {
                 XCTAssertEqual(rendered[index], original[index], "\(role): tail untouched")
             }
@@ -42,9 +42,9 @@ final class ConsumptionContractAttachTests: XCTestCase {
     /// request, so re-attaching must be byte-identical, not doubled.
     func testContractAttachIsIdempotent() {
         let once = HTTPServer.consumingContractMessages(
-            messages(["developer", "user"]), claim: claim, noteID: "note-1")
+            messages(["developer", "user"]), additions: [claim])
         let twice = HTTPServer.consumingContractMessages(
-            once, claim: claim, noteID: "note-1")
+            once, additions: [claim])
         XCTAssertEqual(once, twice)
         XCTAssertEqual(
             text(twice[0]).components(separatedBy: "[VeriCarry IS 消费协议]").count, 2,
@@ -58,9 +58,9 @@ final class ConsumptionContractAttachTests: XCTestCase {
     func testContractRidesALeadingUserBlock() {
         let original = messages(["user", "assistant"])
         let rendered = HTTPServer.consumingContractMessages(
-            original, claim: claim, noteID: "note-1")
+            original, additions: [claim])
         XCTAssertEqual(rendered.count, original.count, "shape unchanged")
-        XCTAssertTrue(text(rendered[0]).hasPrefix("[VeriCarry IS 消费协议] note_id: "))
+        XCTAssertTrue(text(rendered[0]).hasPrefix("[VeriCarry IS 消费协议] \(ISConsumptionProtocol.version)\n"))
         XCTAssertTrue(text(rendered[0]).hasSuffix("block-0"))
         XCTAssertEqual(rendered[1], original[1], "tail untouched")
     }
@@ -69,15 +69,17 @@ final class ConsumptionContractAttachTests: XCTestCase {
     func testContractIsSkippedWithoutAContentBlock() {
         let original: [JSONValue] = [.object(["role": .string("assistant")])]
         XCTAssertEqual(
-            HTTPServer.consumingContractMessages(original, claim: claim, noteID: "note-1"),
+            HTTPServer.consumingContractMessages(original, additions: [claim]),
             original)
     }
 
-    func testContractIsSkippedWithoutAClaim() {
+    /// No additions is the normal state: the built-in protocol still rides the
+    /// turn, because it is a code constant rather than a note in the store.
+    func testContractAttachesWithoutAdditions() {
         let original = messages(["system", "user"])
-        XCTAssertEqual(
-            HTTPServer.consumingContractMessages(original, claim: "", noteID: "note-1"),
-            original)
+        let rendered = HTTPServer.consumingContractMessages(original, additions: [])
+        XCTAssertTrue(text(rendered[0]).hasPrefix("[VeriCarry IS 消费协议] \(ISConsumptionProtocol.version)\n"))
+        XCTAssertTrue(text(rendered[0]).hasSuffix("block-0"))
     }
 
     /// The MCP/hook path renders multipart content; the chat path sends a plain
@@ -95,8 +97,8 @@ final class ConsumptionContractAttachTests: XCTestCase {
             ])
         ]
         let rendered = HTTPServer.consumingContractMessages(
-            original, claim: claim, noteID: "note-1")
-        XCTAssertTrue(text(rendered[0]).hasPrefix("[VeriCarry IS 消费协议] note_id: "))
+            original, additions: [claim])
+        XCTAssertTrue(text(rendered[0]).hasPrefix("[VeriCarry IS 消费协议] \(ISConsumptionProtocol.version)\n"))
         XCTAssertTrue(text(rendered[0]).hasSuffix("\n\nab"))
         let parts = rendered[0].object?["content"]?.array
         XCTAssertEqual(parts?.count, 3, "contract part in front, client parts behind")
@@ -105,7 +107,7 @@ final class ConsumptionContractAttachTests: XCTestCase {
         // Same text as the string form would produce.
         let asString = HTTPServer.consumingContractMessages(
             [.object(["role": .string("system"), "content": .string("ab")])],
-            claim: claim, noteID: "note-1")
+            additions: [claim])
         XCTAssertEqual(text(rendered[0]), text(asString[0]))
     }
 
@@ -123,7 +125,7 @@ final class ConsumptionContractAttachTests: XCTestCase {
             ])
         ]
         let rendered = HTTPServer.consumingContractMessages(
-            original, claim: claim, noteID: "note-1")
+            original, additions: [claim])
         let parts = rendered[0].object?["content"]?.array
         XCTAssertEqual(parts?.count, 3)
         XCTAssertEqual(parts?[2].object?["type"]?.string, "image_url")
@@ -142,17 +144,14 @@ final class ConsumptionContractAttachTests: XCTestCase {
             "instructions": "you are codex",
         ]
         let body = HTTPServer.carryingContract(
-            responses, wire: .responses, claim: claim, noteID: "note-1")
-        XCTAssertEqual(
-            body["instructions"] as? String,
-            "[VeriCarry IS 消费协议] note_id: note-1\n\(claim)\n\nyou are codex")
+            responses, wire: .responses, additions: [claim])
+        let block = ISConsumptionProtocol.block(additions: [claim])
+        XCTAssertEqual(body["instructions"] as? String, block + "\n\nyou are codex")
 
         let anthropic: [String: Any] = ["system": "claude system", "messages": []]
         let claude = HTTPServer.carryingContract(
-            anthropic, wire: .anthropic, claim: claim, noteID: "note-1")
-        XCTAssertEqual(
-            claude["system"] as? String,
-            "[VeriCarry IS 消费协议] note_id: note-1\n\(claim)\n\nclaude system")
+            anthropic, wire: .anthropic, additions: [claim])
+        XCTAssertEqual(claude["system"] as? String, block + "\n\nclaude system")
 
         let chat: [String: Any] = [
             "messages": [
@@ -161,12 +160,10 @@ final class ConsumptionContractAttachTests: XCTestCase {
             ]
         ]
         let chatBody = HTTPServer.carryingContract(
-            chat, wire: .chat, claim: claim, noteID: "note-1")
+            chat, wire: .chat, additions: [claim])
         let messages = chatBody["messages"] as? [[String: Any]] ?? []
         XCTAssertEqual(messages.count, 2, "no message added")
-        XCTAssertEqual(
-            messages[0]["content"] as? String,
-            "[VeriCarry IS 消费协议] note_id: note-1\n\(claim)\n\nchat system")
+        XCTAssertEqual(messages[0]["content"] as? String, block + "\n\nchat system")
     }
 
     /// The chat filler inserts a system message only when the client sent none,
@@ -175,7 +172,7 @@ final class ConsumptionContractAttachTests: XCTestCase {
     func testRelayContractInsertsASystemMessageOnlyWhenChatHasNone() {
         let chat: [String: Any] = ["messages": [["role": "user", "content": "hi"]]]
         let body = HTTPServer.carryingContract(
-            chat, wire: .chat, claim: claim, noteID: "note-1")
+            chat, wire: .chat, additions: [claim])
         let messages = body["messages"] as? [[String: Any]] ?? []
         XCTAssertEqual(messages.count, 2)
         XCTAssertEqual(messages[0]["role"] as? String, "system")

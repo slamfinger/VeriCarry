@@ -1448,3 +1448,34 @@ enum TurnDigestScheduler {
         return content.isEmpty ? nil : content
     }
 }
+
+/// Last client activity time (stamped at the HTTP entry).
+///
+/// Daily increment starts only when idle: after 22:00 it checks every half hour, and
+/// only with no `/v1` request and no running inference in the last half hour does it
+/// hand the increment refine to the front-end agent. Stamped at HTTP `route` entry,
+/// the simplest "someone is using it" signal.
+nonisolated final class ActivityClock: @unchecked Sendable {
+    static let shared = ActivityClock()
+
+    private let lock = NSLock()
+    private var lastDate = Date.distantPast
+
+    private init() {}
+
+    func note(_ date: Date = Date()) {
+        lock.lock()
+        lastDate = date
+        lock.unlock()
+    }
+
+    var last: Date {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastDate
+    }
+
+    func idle(for seconds: TimeInterval, now: Date = Date()) -> Bool {
+        now.timeIntervalSince(last) >= seconds
+    }
+}

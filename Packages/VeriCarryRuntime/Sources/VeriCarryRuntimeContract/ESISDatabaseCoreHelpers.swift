@@ -127,6 +127,9 @@ extension ESISDatabase {
     func bind(_ stmt: OpaquePointer, _ i: Int32, _ value: Int64) throws {
         try checkStatementResult(sqlite3_bind_int64(stmt, i, value), stmt: stmt)
     }
+    func bindDouble(_ stmt: OpaquePointer, _ i: Int32, _ value: Double) throws {
+        try checkStatementResult(sqlite3_bind_double(stmt, i, value), stmt: stmt)
+    }
     func bind(_ stmt: OpaquePointer, _ i: Int32, _ blob: Data) throws {
         guard blob.count <= Int(Int32.max) else {
             throw DatabaseError.executionFailure(

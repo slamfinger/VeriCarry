@@ -907,6 +907,7 @@ extension HTTPServer {
         guard cloudOutboundRenderEnabled else {
             RuntimeTraceLogger.shared.trace(
                 "[CLOUD_OUTBOUND] wire=\(outbound.wire.name) applied=0 reason=switch_off")
+            if bodyCarriesRefine(clientBody, wire: outbound.wire) { return clientBody }
             return carryingContract(clientBody, wire: outbound.wire.contractWire, origin: origin)
         }
         guard let applied = outbound.applying(rendered) else {
@@ -914,6 +915,7 @@ extension HTTPServer {
                 "[CLOUD_OUTBOUND] wire=\(outbound.wire.name) applied=0 reason=misaligned"
                     + " slots=\(outbound.slots.count) messages=\(outbound.messages.count)"
                     + " rendered=\(rendered.count)")
+            if bodyCarriesRefine(clientBody, wire: outbound.wire) { return clientBody }
             return carryingContract(clientBody, wire: outbound.wire.contractWire, origin: origin)
         }
         if let trace = applied.trace { RuntimeTraceLogger.shared.trace(trace) }
@@ -923,13 +925,20 @@ extension HTTPServer {
         // gets the wire's own system slot filled, so the contract can never be
         // lost between the render and the request.
         if bodyCarriesContract(applied.body, wire: outbound.wire) { return applied.body }
+        // The `/is-refine` block takes the same slot and is the alternative
+        // to the contract: a turn that already carries it must not get the
+        // contract stacked on top (that would defeat the session's mode).
+        if bodyCarriesRefine(applied.body, wire: outbound.wire) { return applied.body }
         return carryingContract(applied.body, wire: outbound.wire.contractWire, origin: origin)
     }
 
     /// True when the rendered array already carries the consumption contract.
     static func contractMarkerPresent(in messages: [JSONValue]) -> Bool {
-        let marker = ConsumptionContractRenderer.marker
-        return messages.contains {
+        markerPresent(ConsumptionContractRenderer.marker, in: messages)
+    }
+
+    static func markerPresent(_ marker: String, in messages: [JSONValue]) -> Bool {
+        messages.contains {
             ($0.object?["content"]?.messageText ?? "").contains(marker)
         }
     }
@@ -940,11 +949,24 @@ extension HTTPServer {
     static func bodyCarriesContract(
         _ body: [String: Any], wire: CloudOutboundWire
     ) -> Bool {
-        let marker = ConsumptionContractRenderer.marker
+        bodyCarries(marker: ConsumptionContractRenderer.marker, body, wire: wire)
+    }
+
+    /// The same reading for the IS refinement protocol block — the slot a
+    /// `/is-refine` turn carries instead of the consumption contract.
+    static func bodyCarriesRefine(
+        _ body: [String: Any], wire: CloudOutboundWire
+    ) -> Bool {
+        bodyCarries(marker: ISRefineProtocol.marker, body, wire: wire)
+    }
+
+    private static func bodyCarries(
+        marker: String, _ body: [String: Any], wire: CloudOutboundWire
+    ) -> Bool {
         switch wire {
         case .chat:
             let messages = (body["messages"] as? [Any])?.map { JSONValue.any($0) } ?? []
-            return contractMarkerPresent(in: messages)
+            return markerPresent(marker, in: messages)
         case .responses:
             if let instructions = body["instructions"] as? String,
                instructions.contains(marker) { return true }
@@ -959,7 +981,7 @@ extension HTTPServer {
                 return true
             }
             let messages = (body["messages"] as? [Any])?.map { JSONValue.any($0) } ?? []
-            return contractMarkerPresent(in: messages)
+            return markerPresent(marker, in: messages)
         }
     }
 }

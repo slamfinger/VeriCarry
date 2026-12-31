@@ -427,10 +427,13 @@ extension ESISDatabase {
             }
             try recordSettleValidityEventTx(
                 settlementID: settlementID, validity: "valid", cause: nil, at: now)
-            _ = try appendIndexEntryTx(
-                identity: "settlement:\(settlementID)", objectID: resultObjectID)
-            _ = try appendIndexEntryTx(
-                identity: "demand:\(write.demandID)", objectID: resultObjectID)
+            // Source guard (1): retrieval snapshots never enter the consumption index.
+            // Each demand's result payload is an avg 24KB result JSON; writing it into
+            // is_index_entries would leave two snapshot pointers per request in an
+            // append-only table (old store: 21,574 rows = two per request, none readable).
+            // The snapshot object stays in is_objects (reuse reads it back by object);
+            // it is just no longer registered as a consumable knowledge entry — the FTS
+            // side `is_fts_settlements_ai` already skips validation_status='IS_RETRIEVAL'.
 
             try execBinding("""
             INSERT INTO retrieval_settlements(

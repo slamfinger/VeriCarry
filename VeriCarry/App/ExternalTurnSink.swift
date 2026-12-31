@@ -30,6 +30,7 @@ final class ExternalTurnSink {
 
     private let databaseURL: URL
     private var db: ESISDatabase?
+    private var dbIdentity: String?
 
     init(databaseURL: URL = ManagedPaths.databaseURL) {
         self.databaseURL = databaseURL
@@ -83,10 +84,23 @@ final class ExternalTurnSink {
     /// Collector and sink share a serial queue, so the handle is held once per process;
     /// reopening per batch turns `PRAGMA integrity_check` into a full scan per row.
     private func open() throws -> ESISDatabase {
-        if let db { return db }
+        let identity = ESISDatabase.storeFileIdentity(at: databaseURL)
+        if let current = db {
+            // Only a resolved, different identity means the path now names a
+            // new file (a generation swap renamed one onto it): the cached
+            // handle still holds the old inode — now the backup — and writes
+            // through it would land there. Reopen on the new file.
+            // A nil identity (path momentarily missing while the swap renames
+            // files) keeps the handle: creating a fresh database there would
+            // make the swap's final rename fail or strand an empty store.
+            guard let resolved = identity, resolved != dbIdentity else { return current }
+            current.close()
+            self.db = nil
+        }
         let opened = try ESISDatabase(url: databaseURL, createIfNeeded: true)
         try opened.runMigrations()
         db = opened
+        dbIdentity = ESISDatabase.storeFileIdentity(at: databaseURL)
         return opened
     }
 

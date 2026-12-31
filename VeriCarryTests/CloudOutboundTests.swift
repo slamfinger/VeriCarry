@@ -506,8 +506,8 @@ final class CloudOutboundTests: XCTestCase {
                 "system": "client-system",
                 "messages": [["role": "user", "content": "hi"]],
             ],
-            wire: .anthropic, claim: "claim", noteID: "n1")
-        let contracted = contract + "\n\nclient-system"
+            wire: .anthropic, additions: [])
+        let contracted = ISConsumptionProtocol.block() + "\n\nclient-system"
         let base: [JSONValue] = [
             .object(["role": .string("system"), "content": .string(contracted)]),
             .object(["role": .string("user"), "content": .string("hi")]),
@@ -524,7 +524,9 @@ final class CloudOutboundTests: XCTestCase {
 
     // MARK: Host integration
 
-    func testOutboundBodyCarriesContractWhenRenderDidNotRun() {
+    /// The protocol is a code constant: a store with no contract@owner still
+    /// gets the block, so no wire goes out without the consumption protocol.
+    func testOutboundBodyCarriesBuiltInContractWhenRenderDidNotRun() {
         let json: [String: Any] = [
             "model": "cloud:route",
             "messages": [["role": "user", "content": "hi"]],
@@ -533,8 +535,13 @@ final class CloudOutboundTests: XCTestCase {
         let out = CloudOutbound.chat(json: json, messages: base)
         // IS degraded: the render handed back the client's own array.
         let body = HTTPServer.cloudOutboundBody(out, rendered: base, clientBody: json)
-        let messages = body["messages"] as? [[String: Any]]
-        XCTAssertEqual(messages?.count, 1, "no contract claim stored in the test DB")
+        let messages = try? XCTUnwrap(body["messages"] as? [[String: Any]])
+        XCTAssertEqual(messages?.count, 2, "the chat wire needs a system slot for the contract")
+        XCTAssertEqual(messages?.first?["role"] as? String, "system")
+        XCTAssertTrue(
+            (messages?.first?["content"] as? String ?? "")
+                .hasPrefix("[VeriCarry IS 消费协议] \(ISConsumptionProtocol.version)\n"))
+        XCTAssertEqual(messages?.last?["content"] as? String, "hi")
     }
 
     func testOutboundBodyKeepsContractTheRendererWrote() throws {
@@ -580,7 +587,14 @@ final class CloudOutboundTests: XCTestCase {
         let messages = try XCTUnwrap(decoded["messages"] as? [[String: Any]])
 
         XCTAssertEqual(decoded["model"] as? String, "provider-model")
-        XCTAssertEqual(messages.first?["content"] as? String, isBlock + "\n\nhi")
+        // The rendered text is written back; the contract rides the system slot
+        // in front of it, as a code constant with no note in the test store.
+        XCTAssertEqual(messages.count, 2)
+        XCTAssertEqual(messages.first?["role"] as? String, "system")
+        XCTAssertTrue(
+            (messages.first?["content"] as? String ?? "")
+                .hasPrefix("[VeriCarry IS 消费协议] \(ISConsumptionProtocol.version)\n"))
+        XCTAssertEqual(messages.last?["content"] as? String, isBlock + "\n\nhi")
     }
 
     func testChatWritesJSONSafeArgumentsPerCallWithoutDroppingTheOther() throws {

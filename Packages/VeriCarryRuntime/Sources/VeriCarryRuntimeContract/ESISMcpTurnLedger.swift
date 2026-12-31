@@ -8,11 +8,78 @@ import CSQLite
 extension ESISDatabase {
     // MARK: - MCP turn ledger
 
+    /// The next turn index.
+    ///
+    /// It once only looked at the max of `chat_turn_ledger` — a knowledge-only
+    /// generation has that table empty, so new turns restarted at `#t1` while
+    /// `note_sources` still held last generation's `session:<id>#t1`: one ref, two
+    /// meanings (both the old digest anchor and the new turn anchor). The high water
+    /// mark (`session_turn_highwater`, written by the generation copy and by every
+    /// accepted live turn — a refused conflicting slot reads the ledger back and
+    /// writes nothing) makes indices continue across generations.
+    func nextLiveTurnIndex(sessionID: String) throws -> Int {
+        var highest = 0
+        let ledger = try prepare("""
+        SELECT COALESCE(MAX(l.turn_index), 0) FROM chat_turn_ledger l
+         WHERE l.session_id=? AND \(Self.legacyTurnPredicate);
+        """)
+        defer { sqlite3_finalize(ledger) }
+        try bind(ledger, 1, sessionID)
+        if try stepRowOrDone(ledger) {
+            highest = max(highest, Int(sqlite3_column_int64(ledger, 0)))
+        }
+        if try tableExists("turn_digests") {
+            let digests = try prepare("""
+            SELECT COALESCE(MAX(turn_index), 0) FROM turn_digests WHERE session_id=?;
+            """)
+            defer { sqlite3_finalize(digests) }
+            try bind(digests, 1, sessionID)
+            if try stepRowOrDone(digests) {
+                highest = max(highest, Int(sqlite3_column_int64(digests, 0)))
+            }
+        }
+        if try tableExists("session_turn_highwater") {
+            let mark = try prepare("""
+            SELECT max_turn_index FROM session_turn_highwater WHERE session_id=?;
+            """)
+            defer { sqlite3_finalize(mark) }
+            try bind(mark, 1, sessionID)
+            if try stepRowOrDone(mark) {
+                highest = max(highest, Int(sqlite3_column_int64(mark, 0)))
+            }
+        }
+        return highest + 1
+    }
+
+    /// Record that `sessionID` has now used up to `turnIndex`.
+    ///
+    /// `nextLiveTurnIndex` reads this table to continue numbering across a
+    /// generation switch, so the live path writes it in the same transaction
+    /// as the ledger row it just allocated. A knowledge-only generation has no
+    /// `chat_turn_ledger` to fall back on: if the mark were only inherited
+    /// from `buildKnowledgeGeneration`, the live store's copy would stay at
+    /// whatever the previous generation handed over.
+    private func recordTurnHighwater(sessionID: String, turnIndex: Int) throws {
+        guard try tableExists("session_turn_highwater") else { return }
+        try execBinding("""
+        INSERT INTO session_turn_highwater(session_id, max_turn_index) VALUES(?,?)
+        ON CONFLICT(session_id) DO UPDATE SET max_turn_index =
+            MAX(session_turn_highwater.max_turn_index, excluded.max_turn_index);
+        """) { stmt in
+            try bind(stmt, 1, sessionID)
+            try bind(stmt, 2, Int64(turnIndex))
+        }
+    }
+
     /// What the ledger knows after recording one round number.
     ///
-    /// `missing` is the number of round indices below the highest seen index
-    /// that never arrived. It is a fact about calls, not about the agent's
-    /// internals: a gap means the caller skipped a number it itself chose.
+    /// `missing` are the round indices between the first recorded turn and the
+    /// highest seen index that never arrived. It is a fact about calls, not
+    /// about the agent's internals: a gap means the caller skipped a number it
+    /// itself chose. Numbers below the first recorded turn are not counted:
+    /// after a generation switch the ledger continues the previous
+    /// generation's high-water, so a session's numbering can begin at 49 with
+    /// 1..48 belonging to the old generation rather than to lost writes.
     public struct TurnLedgerReport: Sendable, Equatable {
         public let sessionID: String
         public let turnIndex: Int
@@ -200,16 +267,7 @@ extension ESISDatabase {
                     turnIndex: nil, disposition: disposition, basis: basis, evidence: evidence)
             }
 
-            let highest = try prepare("""
-            SELECT COALESCE(MAX(l.turn_index), 0) FROM chat_turn_ledger l
-             WHERE l.session_id=? AND \(Self.legacyTurnPredicate);
-            """)
-            defer { sqlite3_finalize(highest) }
-            try bind(highest, 1, sessionID)
-            guard try stepRowOrDone(highest) else {
-                throw DatabaseError.sql("settleLiveTurn: missing ledger maximum")
-            }
-            let turnIndex = Int(sqlite3_column_int64(highest, 0)) + 1
+            let turnIndex = try nextLiveTurnIndex(sessionID: sessionID)
             let sourceTimeColumn = try columnExists("chat_turn_ledger", "source_time")
                 ? "source_time" : "seen_at"
             try execBinding("""
@@ -224,6 +282,9 @@ extension ESISDatabase {
                 try bind(stmt, 5, questionHash)
                 try bind(stmt, 6, Self.isoUTC(at))
             }
+            // The round is used: the high-water mark says so while this
+            // generation is still the live store (see `nextLiveTurnIndex`).
+            try recordTurnHighwater(sessionID: sessionID, turnIndex: turnIndex)
             try execBinding("""
             UPDATE turn_dispositions
                SET source_turn_index=?, canonical_turn_index=?,
@@ -319,6 +380,7 @@ extension ESISDatabase {
                     try bind(stmt, 4, Self.stamp(at))
                 }
             }
+            try recordTurnHighwater(sessionID: sessionID, turnIndex: turnIndex)
             return try turnLedger(sessionID: sessionID, turnIndex: turnIndex)
         }
     }
@@ -353,7 +415,13 @@ extension ESISDatabase {
         }
         let highest = seen.last ?? 0
         let present = Set(seen)
-        let missing = highest > 0 ? (1...highest).filter { !present.contains($0) } : []
+        // A generation switch copies the old high-water so this generation's
+        // numbering continues it (`#t49` after `#t48`) instead of reusing the
+        // refs the knowledge-only DB still anchors. Those earlier numbers have
+        // no rows here and never will: a gap is a hole inside what this ledger
+        // recorded, not the numbering it started from.
+        let floor = seen.first ?? 1
+        let missing = highest > 0 ? (floor...highest).filter { !present.contains($0) } : []
         return TurnLedgerReport(
             sessionID: sessionID, turnIndex: turnIndex, entered: seen.count,
             highest: highest, missing: missing, conflict: nil)

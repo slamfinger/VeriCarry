@@ -76,17 +76,16 @@ extension HTTPServer {
     /// first block — a compatibility path, not a second ruling: the first block
     /// is what these clients resend byte-identically every turn.
     ///
-    /// The text is read from `contract@owner`, never hardcoded here; re-recording
-    /// the contract is the intended way to change what agents are told.
+    /// The body is the code constant `ISConsumptionProtocol.base`; the optional
+    /// `contract@owner` note and the Settings append field ride after it as
+    /// additions. A turn never depends on the store still holding a policy row.
     nonisolated static func consumingContractMessages(
         _ messages: [JSONValue],
-        claim: String,
-        noteID: String,
+        additions: [String],
         origin: String? = nil
     ) -> [JSONValue] {
         let marker = ConsumptionContractRenderer.marker
-        let claim = ConsumptionContractAddress.addressed(claim, origin: origin)
-        guard !claim.isEmpty else { return messages }
+        let block = ISConsumptionProtocol.block(additions: additions, origin: origin)
         guard var first = messages.first?.object,
               let role = first["role"]?.string,
               role == "developer" || role == "system" || role == "user",
@@ -98,12 +97,15 @@ extension HTTPServer {
             return messages
         }
         let body = content.messageText
-        guard !body.contains(marker) else { return messages }
+        // A refine block already in the slot is not a contract: the two are
+        // alternatives, never stacked.
+        guard !body.contains(marker),
+              !body.contains(ISRefineProtocol.marker) else { return messages }
         // Contract first, the client's own text behind it. A part array keeps its
         // parts (image, file, …) after the leading contract text part; messageText
         // is byte-for-byte the string form this used to write.
         first["content"] = TurnDigestRendering.prefixingContent(
-            content, with: marker + " note_id: " + noteID + "\n" + claim)
+            content, with: block)
         // The anchor is a position, and the log must say what sits there: a
         // system/developer block (the client sent `instructions`), or one of the
         // client's own user blocks — and if it is a user block, whether the
@@ -119,26 +121,77 @@ extension HTTPServer {
             .min { $0.key < $1.key }
             .map { "\($0.key):\($0.value.rawValue)" } ?? "-"
         RuntimeTraceLogger.shared.trace(
-            "[CONTRACT] applied note=\(RuntimeTraceLogger.short(noteID)) "
-                + "bytes=\(claim.utf8.count) mode=replace anchor=\(role)/\(anchorKind)"
+            "[CONTRACT] applied additions=\(additions.count) "
+                + "bytes=\(block.utf8.count) mode=replace anchor=\(role)/\(anchorKind)"
                 + " carrier=\(carrier) question=\(shape.question.map(String.init) ?? "-")")
         var rendered = messages
         rendered[0] = .object(first)
         return rendered
     }
 
-    /// Owner policy, read the same way the MCP handshake reads it. A missing or
-    /// unreadable contract is not an error here: the turn proceeds without the
-    /// block rather than failing retrieval over a note.
-    static func ownerConsumeContract(_ db: ESISDatabase) -> (claim: String, noteID: String)? {
-        guard let note = try? db.currentProjectNote(
-            kind: ESISDatabase.scopedKind("contract", scope: ESISDatabase.ownerNamespace)),
-              !note.claim.isEmpty
-        else { return nil }
-        return (note.claim, note.noteID)
+    /// `/is-refine`: the same anchor as `consumingContractMessages` (the first
+    /// instruction block), the IS refinement protocol instead of the
+    /// consumption contract. The marker check makes a replay — or a slot the
+    /// route already filled (Responses `instructions`) — a no-op.
+    nonisolated static func refiningProtocolMessages(
+        _ messages: [JSONValue], mode: String
+    ) -> [JSONValue] {
+        let marker = ISRefineProtocol.marker
+        guard var first = messages.first?.object,
+              let role = first["role"]?.string,
+              role == "developer" || role == "system" || role == "user",
+              let content = first["content"]
+        else {
+            RuntimeTraceLogger.shared.trace(
+                "[REFINE] skipped reason=no_instruction_block")
+            return messages
+        }
+        let body = content.messageText
+        guard !body.contains(marker),
+              !body.contains(ConsumptionContractRenderer.marker) else { return messages }
+        let block = ISRefineProtocol.block(mode: mode)
+        first["content"] = TurnDigestRendering.prefixingContent(content, with: block)
+        RuntimeTraceLogger.shared.trace(
+            "[REFINE] applied mode=\(mode) bytes=\(block.utf8.count) anchor=\(role)")
+        var rendered = messages
+        rendered[0] = .object(first)
+        return rendered
+    }
+
+    /// Optional additions to the built-in consumption protocol
+    /// (`ISConsumptionProtocol`): the `contract@owner` note and the Settings
+    /// append field. An absent or unreadable note is not an error — the
+    /// protocol itself is in code, so there is nothing to miss
+    /// (ADR_CONTRACT_OWNERSHIP 4).
+    static func ownerContractAdditions(_ db: ESISDatabase) -> [String] {
+        let note = try? db.currentProjectNote(
+            kind: ESISDatabase.scopedKind("contract", scope: ESISDatabase.ownerNamespace))
+        return ISConsumptionProtocol.additions([note?.claim, AppConfig.isContractAddendum])
     }
 
     typealias ContractRelayWire = ConsumptionContractWire
+
+    /// The session key a request is scoped under before its message array is
+    /// parsed: the same two readings `prepareInfoTurn` uses (explicit session,
+    /// then thread id), under the same client-identity scoping: a Client token
+    /// must not read or write the owner's refinement mark by naming the owner's
+    /// session id. Nil when the request names neither.
+    static func refineScope(
+        json: [String: Any], headers: [String: String],
+        clientIdentityID: String = ESISDatabase.ownerNamespace
+    ) -> String? {
+        if let explicit = RequestIdentityRules.resolveExplicitSession(
+            from: json, headers: headers) {
+            return Self.scopedClientSessionID(
+                explicit, clientIdentityID: clientIdentityID)
+        }
+        if let thread = RequestIdentityRules.resolveThreadId(
+            from: json, headers: headers) {
+            return Self.scopedClientSessionID(
+                "codex-thread:\(thread)", clientIdentityID: clientIdentityID)
+        }
+        return nil
+    }
 
     /// Writes the contract into the wire's own system slot: `instructions`
     /// (responses), `system` (anthropic), or the leading `system` message
@@ -155,30 +208,57 @@ extension HTTPServer {
     /// route-level attach on `/v1/responses` and `/v1/messages` that gives the
     /// adapter a system block at index 0.
     static func carryingContract(
-        _ json: [String: Any], wire: ContractRelayWire, origin: String? = nil
+        _ json: [String: Any], wire: ContractRelayWire, origin: String? = nil,
+        refineScope: String? = nil
     ) -> [String: Any] {
-        guard let stored = Self.ownerConsumeFromStore() else { return json }
+        // `/is-refine`: the same slot, the refinement protocol instead of the
+        // consumption contract (see ISRefineProtocol). The command also marks
+        // the session (ISContextLedger) so a later turn that lost the command
+        // text — compaction, "continue" — keeps the refinement block.
+        let commandMode = ISRefineProtocol.command(in: json, wire: wire)
+        if let commandMode, ISRefineProtocol.isStopCommand(commandMode) {
+            // `/is-refine off`: end the session's refined mode. The mark is
+            // persisted, so the exit turn clears it instead of mounting a block.
+            if let refineScope {
+                ISContextLedger.shared.forgetRefine(scope: refineScope)
+            }
+            return json
+        }
+        if let commandMode, let refineScope {
+            ISContextLedger.shared.rememberRefine(scope: refineScope, mode: commandMode)
+        }
+        let refineMode = commandMode
+            ?? refineScope.flatMap { ISContextLedger.shared.refineMode(scope: $0) }
+        if let mode = refineMode {
+            let result = ConsumptionContractRenderer.relayRefine(
+                json, wire: wire, mode: mode)
+            if let trace = result.trace {
+                RuntimeTraceLogger.shared.trace(trace)
+            }
+            return result.body
+        }
         return carryingContract(
-            json, wire: wire, claim: stored.claim, noteID: stored.noteID, origin: origin)
+            json, wire: wire, additions: Self.ownerContractAdditionsFromStore(),
+            origin: origin)
     }
 
     static func carryingContract(
-        _ json: [String: Any], wire: ContractRelayWire, claim: String, noteID: String,
+        _ json: [String: Any], wire: ContractRelayWire, additions: [String],
         origin: String? = nil
     ) -> [String: Any] {
         let result = ConsumptionContractRenderer.relay(
-            json, wire: wire, claim: claim, noteID: noteID, origin: origin)
+            json, wire: wire, additions: additions, origin: origin)
         if let trace = result.trace {
             RuntimeTraceLogger.shared.trace(trace)
         }
         return result.body
     }
 
-    private static func ownerConsumeFromStore() -> (claim: String, noteID: String)? {
+    private static func ownerContractAdditionsFromStore() -> [String] {
         guard let db = try? ESISDatabase(
             url: ManagedPaths.databaseURL, createIfNeeded: false)
-        else { return nil }
-        return Self.ownerConsumeContract(db)
+        else { return ISConsumptionProtocol.additions([AppConfig.isContractAddendum]) }
+        return Self.ownerContractAdditions(db)
     }
 
     /// Close only an uncompleted local user row. Successful settlement, reuse,
@@ -291,7 +371,7 @@ extension HTTPServer {
     /// `<conversation>` block with `<user>`/`<assistant>` tags (minimax
     /// 2026-12-11 17:28:25). This is a shape reading, not a keyword match: the
     /// tags only count when both ends of the envelope are present, and a lone
-    /// `User:` line is a user speaking ("User: 你好" as a first question), not a
+    /// `User:` line is a user speaking ("User: hello" as a first question), not a
     /// transcript.
     nonisolated static func textHasTranscript(_ text: String) -> Bool {
         ChatInformationRules.textHasTranscript(text)
@@ -511,6 +591,42 @@ extension HTTPServer {
             ?? Self.informationScope(agentId: agentId, messages: messages)
         let infoSession = Self.scopedClientSessionID(
             requestedInfoSession, clientIdentityID: clientIdentityID)
+        // `/is-refine`: the command marks the session. The mark outlives the
+        // text (a client compaction drops the command; a later turn is just
+        // "continue"), so the session keeps rendering the refinement protocol
+        // instead of falling back to the consumption contract.
+        // `/is-refine off` is the way out: it clears the persisted mark and the
+        // turn renders the consumption contract again.
+        let refineCommand = ISRefineProtocol.command(in: messages)
+        let refineStop = refineCommand.map(ISRefineProtocol.isStopCommand) ?? false
+        if let refineCommand {
+            if refineStop {
+                ISContextLedger.shared.forgetRefine(scope: infoSession)
+                if requestedInfoSession != infoSession {
+                    ISContextLedger.shared.forgetRefine(scope: requestedInfoSession)
+                }
+            } else {
+                // Two scope forms exist: the raw session the route-level
+                // `refineScope(json:headers:)` remembers, and this scoped one
+                // (client-identity prefix for non-owner clients). Remember both and
+                // look up both, or the refinement mark would be invisible to one side.
+                ISContextLedger.shared.rememberRefine(scope: infoSession, mode: refineCommand)
+                if requestedInfoSession != infoSession {
+                    ISContextLedger.shared.rememberRefine(
+                        scope: requestedInfoSession, mode: refineCommand)
+                }
+            }
+        }
+        let refineMode: String?
+        if refineStop {
+            refineMode = nil
+        } else if let refineCommand {
+            refineMode = refineCommand
+        } else {
+            refineMode = ISContextLedger.shared.refineMode(scope: infoSession)
+                ?? (requestedInfoSession != infoSession
+                    ? ISContextLedger.shared.refineMode(scope: requestedInfoSession) : nil)
+        }
         // Fingerprint the leading system/developer block against the session's
         // first-seen one. A client's side call (qoder title/suggestion)
         // re-sends the question with a different system prompt; the
@@ -546,9 +662,11 @@ extension HTTPServer {
             // turn that started the loop: the contract must ride both, or the
             // first tool leg lands on a prefix that lost ~700 bytes at index 0.
             var contracted = messages
-            if let contract = Self.ownerConsumeContract(db) {
+            if let refineMode {
+                contracted = Self.refiningProtocolMessages(messages, mode: refineMode)
+            } else {
                 contracted = Self.consumingContractMessages(
-                    messages, claim: contract.claim, noteID: contract.noteID,
+                    messages, additions: Self.ownerContractAdditions(db),
                     origin: contractOrigin)
             }
             guard Self.digestPrefixSubstitutionEnabled else { return (contracted, nil) }
@@ -670,13 +788,19 @@ extension HTTPServer {
         let contextIndex = target ?? messages.count
         // Stage: Information Resolution + Context Freeze (retrieval, frozen
         // block validation/refresh, and the per-turn [IS] trace).
-        let resolved = try resolveInformationContext(
-            db: db, loop: loop, phaseMarks: phaseMarks,
-            infoSession: infoSession, clientIdentityID: clientIdentityID,
-            query: query, rootIDs: rootIDs, eligibility: eligibility,
-            producerIdentity: producer?.identity ?? .absent,
-            turnText: turnText, contextIndex: contextIndex, target: target,
-            perfMark: perfMark)
+        let resolved: InformationResolution
+        if refineMode != nil {
+            resolved = Self.refinementResolution(
+                infoSession: infoSession, perfMark: perfMark)
+        } else {
+            resolved = try resolveInformationContext(
+                db: db, loop: loop, phaseMarks: phaseMarks,
+                infoSession: infoSession, clientIdentityID: clientIdentityID,
+                query: query, rootIDs: rootIDs, eligibility: eligibility,
+                producerIdentity: producer?.identity ?? .absent,
+                turnText: turnText, contextIndex: contextIndex, target: target,
+                perfMark: perfMark)
+        }
         let candidateResolution = resolved.candidateResolution
         let snapshot = resolved.snapshot
         let context = resolved.context
@@ -700,6 +824,7 @@ extension HTTPServer {
             candidateResolution: candidateResolution,
             refreshedFrozen: refreshedFrozen, selectedModelID: selectedModelID,
             wire: wire, contractOrigin: contractOrigin,
+            refineMode: refineMode,
             diagnosticRequestID: diagnosticRequestID, turn: &turn)
         return (augmented, turn)
     }
@@ -710,6 +835,32 @@ extension HTTPServer {
         let snapshot: ISContextLedger.Snapshot
         let context: String
         let refreshedFrozen: Bool
+    }
+
+    /// `/is-refine` turns do not consume the old store: the context block is
+    /// never injected (see `renderInformationTurn`), so the retrieval scan
+    /// (measured [IS_PHASE] roots→settlements ≈ 2 s per call) and the frozen
+    /// snapshot it feeds are unused work. Hand the turn the same empty
+    /// resolution the reuse-only fallback uses — adoption and the digest
+    /// chain still run, which is what the refinement session needs.
+    private static func refinementResolution(
+        infoSession: String, perfMark: (String) -> Void
+    ) -> InformationResolution {
+        perfMark("resolve")
+        perfMark("render")
+        perfMark("freeze")
+        let empty = InformationLoop.Resolution(
+            demandID: "", stateID: nil, reused: false, hits: [],
+            inputDigest: "", resultSHA256: "", retrievalSettlementID: "",
+            itemIDs: [])
+        RuntimeTraceLogger.shared.trace(
+            "[IS] contextInject scope=\(RuntimeTraceLogger.short(infoSession))"
+                + " index=tail block_index=0 bytes=0 candidateBytes=0 replay=0 reason=refine")
+        return InformationResolution(
+            candidateResolution: empty,
+            snapshot: ISContextLedger.Snapshot(
+                block: "", resolution: empty, isReplay: false, candidateChanged: false),
+            context: "", refreshedFrozen: false)
     }
 
     /// Stage: Information Resolution + Context Freeze.
@@ -1007,19 +1158,30 @@ extension HTTPServer {
         selectedModelID: String,
         wire: String,
         contractOrigin: String?,
+        refineMode: String?,
         diagnosticRequestID: String?,
         turn: inout InformationTurn
     ) -> [JSONValue] {
         // Rendering array only: `original` keeps the client bytes for anchoring,
         // `augmented` is what the engine sees. The contract is attached before the
         // pre-substitution snapshot so a post-admission re-render reproduces it.
-        let contracted = Self.ownerConsumeContract(db).map {
-            Self.consumingContractMessages(
-                messages, claim: $0.claim, noteID: $0.noteID,
+        // A `/is-refine` turn gets the refinement protocol in the same slot.
+        let contracted: [JSONValue]
+        if let refineMode {
+            contracted = Self.refiningProtocolMessages(messages, mode: refineMode)
+        } else {
+            contracted = Self.consumingContractMessages(
+                messages, additions: Self.ownerContractAdditions(db),
                 origin: contractOrigin)
-        } ?? messages
-        var augmented = Self.injectingContextBlock(
-            context, at: target, into: contracted, sessionID: infoSession)
+        }
+        // A refinement turn does not consume the old store: the retrieval the
+        // `/is-refine` text pulled out of the IS is not material for it, so no
+        // IS context block is injected. Digest substitution and tool-leg
+        // folding below stay as they are.
+        var augmented = refineMode == nil
+            ? Self.injectingContextBlock(
+                context, at: target, into: contracted, sessionID: infoSession)
+            : contracted
         if MessageSignatureDiagnostics.enabled, let diagnosticRequestID {
             MessageSignatureDiagnostics.record(
                 stage: "B2", requestID: diagnosticRequestID,

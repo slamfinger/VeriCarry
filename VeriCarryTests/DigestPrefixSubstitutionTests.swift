@@ -486,6 +486,35 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
         }
     }
 
+    /// High-water numbering after a generation swap (owner 2027-01-01): ledger numbers
+    /// continue from the last generation's max (#t49 on); 1..48 belong to it and never
+    /// come back. They are not missing-write gaps — the gate must not close the session.
+    func testLedgerContinuingFromHighWaterStillFolds() async throws {
+        setenv("VERICARRY_DIGEST_PREFIX_SUBSTITUTION", "1", 1)
+        let session = "highwater-\(UUID().uuidString)"
+        try await withServer {
+            _ = try await self.dispatch(session: session, messages: [self.system, self.user("Q1-HW")])
+            try await self.seedDigest(session: session, turn: 1, text: "DIGEST-HW-ONE")
+            // The generation switch makes this generation's first turn #49.
+            try self.executeDatabaseSQL("""
+            UPDATE chat_turn_ledger SET turn_index=49
+             WHERE session_id='\(session)' AND turn_index=1;
+            UPDATE turn_digests SET turn_index=49
+             WHERE session_id='\(session)' AND turn_index=1;
+            """)
+            ISContextLedger.shared.rememberDigest(
+                scope: session, turnIndex: 49, digest: "DIGEST-HW-ONE")
+            _ = try await self.dispatch(session: session, messages: [
+                self.system, self.user("Q1-HW"), self.assistant("A1-HW"), self.user("Q2-HW"),
+            ])
+            let rendered = self.renderedTexts(self.stub.messages)
+            XCTAssertEqual(rendered.count, 4)
+            XCTAssertTrue(rendered[1].hasSuffix("Q1-HW"))
+            self.assertFolded(rendered, at: 2, "[Earlier turn t49 digest] DIGEST-HW-ONE")
+            XCTAssertTrue(rendered[3].hasSuffix("Q2-HW"), "frontier intact")
+        }
+    }
+
     /// Bounded fail-open (h100 E2): two settled turns, only turn 1 digested.
     /// The covered prefix renders as the chain; the lagging turn stays raw
     /// (with its frozen block); the frontier is intact. Cost is O(lag), not
