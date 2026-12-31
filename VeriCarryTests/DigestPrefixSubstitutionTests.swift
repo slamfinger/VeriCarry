@@ -25,7 +25,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             _ = try await self.dispatch(session: session, messages: history)
             let rendered = self.renderedTexts(self.stub.messages)
             XCTAssertEqual(rendered.count, 4)
-            XCTAssertEqual(rendered[0], "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0])
             XCTAssertTrue(rendered[1].hasSuffix("Q1-OFF"))
             XCTAssertEqual(rendered[2], "A1-OFF")
             XCTAssertTrue(rendered[3].hasSuffix("Q2-OFF"))
@@ -69,7 +69,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             let rendered = self.stub.messages
             // In place: the client's own array keeps its shape — system, Q1, A1, Q2.
             XCTAssertEqual(rendered.count, 4)
-            XCTAssertEqual(rendered[0].object?["content"]?.messageText, "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0].object?["content"]?.messageText ?? "")
             XCTAssertTrue(
                 (rendered[1].object?["content"]?.messageText ?? "").hasSuffix("Q1-ON"),
                 "the client's own question is never rewritten")
@@ -113,8 +113,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             let rendered = self.stub.messages
             // In place: system, Q1, A1, Q2 — the client's own shape survives.
             XCTAssertEqual(rendered.count, 4)
-            XCTAssertEqual(
-                rendered[0].object?["content"]?.messageText, "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0].object?["content"]?.messageText ?? "")
             XCTAssertTrue(
                 (rendered[1].object?["content"]?.messageText ?? "").hasSuffix("Q1-ANTH"),
                 "the client's own question is never rewritten")
@@ -384,7 +383,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             ])
             let rendered = self.stub.messages
             XCTAssertEqual(rendered.count, 4)
-            XCTAssertEqual(rendered[0].object?["content"]?.messageText, "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0].object?["content"]?.messageText ?? "")
             XCTAssertTrue(
                 (rendered[1].object?["content"]?.messageText ?? "").hasSuffix("Q1-DEF"))
             self.assertFolded(self.renderedTexts(rendered), at: 2,
@@ -537,7 +536,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             ])
             let rendered = self.renderedTexts(self.stub.messages)
             XCTAssertEqual(rendered.count, 6, "the client's array keeps its shape")
-            XCTAssertEqual(rendered[0], "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0])
             XCTAssertTrue(rendered[1].hasSuffix("Q1-P"))
             self.assertFolded(rendered, at: 2, "[Earlier turn t1 digest] DIGEST-P-ONE")
             XCTAssertTrue(rendered[3].hasSuffix("Q2-P"), "lagging turn stays raw")
@@ -677,7 +676,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             ])
             let full = self.renderedTexts(self.stub.messages)
             XCTAssertEqual(full.count, 10, "in place: nothing is inserted or cut")
-            XCTAssertEqual(full[0], "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(full[0])
             XCTAssertTrue(full[1].hasSuffix("Q1-N"))
             self.assertFolded(full, at: 2, "[Earlier turn t1 digest] DIGEST-N-ONE")
             XCTAssertEqual(full[3], "CLIENT-NOISE-ONE",
@@ -762,7 +761,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             ])
             let rendered = self.renderedTexts(self.stub.messages)
             XCTAssertEqual(rendered.count, 4)
-            XCTAssertEqual(rendered[0], "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0])
             XCTAssertTrue(rendered[1].hasSuffix("Q1-R"))
             self.assertFolded(rendered, at: 2, "[Earlier turn t1 digest] DIGEST-R-ONE")
             XCTAssertTrue(rendered[3].hasSuffix("Q2-R"), "frontier intact")
@@ -798,7 +797,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             ])
             let rendered = self.renderedTexts(self.stub.messages)
             XCTAssertEqual(rendered.count, 8, "in place: nothing is inserted or cut")
-            XCTAssertEqual(rendered[0], "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0])
             XCTAssertTrue(rendered[1].hasSuffix("Q1-D"))
             self.assertFolded(rendered, at: 2, "[Earlier turn t1 digest] DIGEST-D-ONE")
             XCTAssertTrue(rendered[3].hasSuffix("Q1-D"),
@@ -875,7 +874,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             ])
             let rendered = self.renderedTexts(self.stub.messages)
             XCTAssertEqual(rendered.count, 4)
-            XCTAssertEqual(rendered[0], "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0])
             XCTAssertTrue(rendered[1].hasSuffix("Q2-G"), "question text stays")
             self.assertFolded(rendered, at: 2, "[Earlier turn t2 digest] DIGEST-G-TWO")
             XCTAssertTrue(rendered[3].hasSuffix("Q3-G"), "frontier intact")
@@ -911,7 +910,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             ])
             let rendered = self.renderedTexts(self.stub.messages)
             XCTAssertEqual(rendered.count, 4)
-            XCTAssertEqual(rendered[0], "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0])
             XCTAssertTrue(rendered[1].hasSuffix("Q1-Y"))
             self.assertFolded(rendered, at: 2, "[Earlier turn t2 digest] DIGEST-Y-TWO")
             XCTAssertTrue(rendered[3].hasSuffix("Q2-Y"), "frontier intact")
@@ -961,7 +960,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             ])
             let rendered = self.renderedTexts(self.stub.messages)
             XCTAssertEqual(rendered.count, 6)
-            XCTAssertEqual(rendered[0], "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0])
             XCTAssertTrue(rendered[1].hasSuffix("Q1-I"),
                           "question text stays; only the answer folds")
             self.assertFolded(rendered, at: 2, "[Earlier turn t3 digest] DIGEST-I-THREE")
@@ -989,7 +988,7 @@ final class DigestPrefixSubstitutionTests: DigestPrefixSubstitutionTestCase {
             ])
             let rendered = self.renderedTexts(self.stub.messages)
             XCTAssertEqual(rendered.count, 5)
-            XCTAssertEqual(rendered[0], "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0])
             XCTAssertEqual(rendered[1], "TASK-BRIEFING-NEVER-SETTLES", "head stays raw")
             XCTAssertTrue(rendered[2].hasSuffix("Q1-H"))
             self.assertFolded(rendered, at: 3, "[Earlier turn t1 digest] DIGEST-H-ONE")

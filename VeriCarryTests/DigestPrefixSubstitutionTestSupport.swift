@@ -527,6 +527,23 @@ class DigestPrefixSubstitutionTestCase: XCTestCase {
             file: file, line: line)
     }
 
+    /// The first instruction block opens with the built-in IS consumption
+    /// protocol (`ISConsumptionProtocol.base`) ahead of the client's own text,
+    /// so the trunk is the block's tail and the block starts at the marker.
+    func assertTrunk(
+        _ rendered: String, _ expected: String = "DIGEST-SPIKE-TRUNK-SYSTEM",
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        XCTAssertTrue(
+            rendered.hasPrefix(ConsumptionContractRenderer.marker),
+            "element does not open with the IS consumption protocol.\n  got: \(rendered.prefix(80))",
+            file: file, line: line)
+        XCTAssertTrue(
+            rendered.hasSuffix(expected),
+            "element does not end with the client's own text.\n  got: \(rendered.suffix(80))",
+            file: file, line: line)
+    }
+
     /// The warm digest runs AFTER the response bytes reach the client (the
     /// handler holds the permit until it finishes), so a dispatch returning
     /// does not mean the warm write landed. Poll instead of racing it.

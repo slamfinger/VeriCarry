@@ -255,7 +255,7 @@ final class DigestCompactionSubstitutionTests: DigestPrefixSubstitutionTestCase 
                 self.user("Q4-K"), self.assistant("A4-K"), self.user("Q5-K"),
             ])
             let rendered = self.renderedTexts(self.stub.messages)
-            XCTAssertEqual(rendered.first, "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered.first ?? "")
             XCTAssertTrue(rendered.last?.hasSuffix("Q5-K") == true)
             // No checkpoint brief has been rendered yet; the per-turn digest
             // below is present only where the array actually folds that turn.
@@ -345,7 +345,7 @@ final class DigestCompactionSubstitutionTests: DigestPrefixSubstitutionTestCase 
                 self.user("Q4-K"), self.assistant("A4-K"), self.user("Q5-K"),
             ])
             let rendered = self.renderedTexts(self.stub.messages)
-            XCTAssertEqual(rendered[0], "DIGEST-SPIKE-TRUNK-SYSTEM")
+            self.assertTrunk(rendered[0])
             XCTAssertTrue(rendered[1].hasSuffix("Q1-K"), "the question stays; only text folds")
             XCTAssertTrue(rendered[2].hasPrefix("[Compacted turns t1..t1 brief]"),
                           "the brief takes the last slot the compacted range owns")
