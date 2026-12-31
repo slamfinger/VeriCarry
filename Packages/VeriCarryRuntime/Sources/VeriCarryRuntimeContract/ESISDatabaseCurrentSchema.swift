@@ -819,7 +819,27 @@ INSERT INTO schema_migrations(version, applied_at, checksum) VALUES(69, datetime
     /// maps old refs to new ones across a rebuild (e.g. a turn moved to another
     /// room). This is knowledge, not run bookkeeping: how a generation was
     /// produced stays outside the store (a rebuilt database is just a new file).
+    /// Room assignment table. `ensureRoomSchema` also creates it lazily (same
+    /// CREATE TABLE IF NOT EXISTS), but the refinement inbox view reads it, and
+    /// a fresh store that never assigned a room has no such table: the view then
+    /// dangles, and older SQLite (3.45 / ubuntu-24.04) refuses to run
+    /// `PRAGMA foreign_key_check` over a view whose table is missing — which
+    /// aborted the v71 migration on Linux. The migrations that own the view
+    /// therefore define the table themselves.
+    static let spaceTurnsDDL = """
+CREATE TABLE IF NOT EXISTS space_turns(
+    session_id TEXT NOT NULL,
+    turn_index INTEGER NOT NULL,
+    space_id TEXT NOT NULL REFERENCES spaces(space_id),
+    assigned_by TEXT NOT NULL,
+    assigned_at TEXT NOT NULL,
+    PRIMARY KEY(session_id, turn_index, space_id));
+CREATE INDEX IF NOT EXISTS idx_space_turns_space
+    ON space_turns(space_id, session_id, turn_index);
+"""
+
     static let schemaV70Refinement = """
+\(ESISDatabase.spaceTurnsDDL)
 CREATE TABLE refine_edges(
     from_node TEXT NOT NULL REFERENCES refine_nodes(node_id),
     to_node TEXT NOT NULL REFERENCES refine_nodes(node_id),
@@ -878,6 +898,7 @@ INSERT INTO schema_migrations(version, applied_at, checksum) VALUES(70, datetime
     /// edge an evidence anchor (source refs proving a basis relation), plus a
     /// recheck view: nodes whose source went invalid or lost its digest.
     static let schemaV71RefinementKnowledge = """
+\(ESISDatabase.spaceTurnsDDL)
 CREATE TABLE refine_nodes_v71(
     node_id TEXT PRIMARY KEY,
     room_id TEXT REFERENCES spaces(space_id),
