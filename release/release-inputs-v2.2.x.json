@@ -2633,6 +2633,10 @@
       "output": "docs/acceptance/README.md"
     },
     {
+      "path": "docs/acceptance/THREE_LAYER_PREREG_20270101.md",
+      "output": "docs/acceptance/THREE_LAYER_PREREG_20270101.md"
+    },
+    {
       "path": "docs/architecture/EXECUTION_RUNTIME_DESIGN_V16.md",
       "output": "docs/architecture/EXECUTION_RUNTIME_DESIGN_V16.md"
     },
@@ -3007,6 +3011,10 @@
     {
       "path": "docs/releases/PACK_v2.2.8-build91_20270101.md",
       "output": "docs/releases/PACK_v2.2.8-build91_20270101.md"
+    },
+    {
+      "path": "docs/releases/PACK_v2.2.8-build93_20270101.md",
+      "output": "docs/releases/PACK_v2.2.8-build93_20270101.md"
     },
     {
       "path": "docs/releases/README.md",
