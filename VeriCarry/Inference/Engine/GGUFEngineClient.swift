@@ -76,6 +76,9 @@ final class GGUFEngineClient: @unchecked Sendable {
         onToolCall: @escaping @Sendable (ParsedToolCall) -> Void,
         onReasoning: @escaping @Sendable (String) -> Void
     ) async throws -> GenerationResult {
+        // Tool-call echoes may arrive in later turns. Expire stale governance
+        // observations before starting another generation, as the MLX path does.
+        toolGovernance.pruneExpired()
         let task = Task<GenerationResult, Error> {
             try await self.stream(
                 requestId: requestId, messages: messages, tools: tools, config: config,
@@ -87,14 +90,44 @@ final class GGUFEngineClient: @unchecked Sendable {
         do {
             // The protocol layer's own cancellation must also stop the engine
             // stream; `Task {}` does not inherit cancellation from its parent.
-            return try await withTaskCancellationHandler {
+            let result = try await withTaskCancellationHandler {
                 try await task.value
             } onCancel: {
                 task.cancel()
             }
+            observeToolResults(messages: messages, requestId: requestId)
+            return result
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         }
+    }
+
+    /// `function_call_output` ingestion for the tool messages of this request.
+    /// The GGUF path is stateless and cannot tell a new tool result from a
+    /// replayed history the way the MLX prefill boundary can, so only ids the
+    /// governance still holds as pending are reported; other historical tool
+    /// messages are left alone instead of emitting `unknown_tc` noise.
+    private func observeToolResults(messages: [JSONValue], requestId: String) {
+        for value in messages {
+            guard case .object(let obj) = value,
+                  (obj["role"]?.string ?? "").lowercased() == "tool",
+                  let toolCallId = obj["tool_call_id"]?.string,
+                  toolGovernance.isAwaitingResult(toolCallId: toolCallId)
+            else { continue }
+            let size = obj["content"]?.messageText.utf8.count
+            toolGovernance.resultObserved(
+                requestId: requestId,
+                generationId: requestId,
+                toolCallId: toolCallId,
+                sizeBytes: size
+            )
+        }
+    }
+
+    /// Finalization scan, matching the MLX lifecycle: tool calls still pending
+    /// when the runtime stops can no longer receive a late client result.
+    func reportOrphans() {
+        toolGovernance.reportOrphans(requestId: "finalize")
     }
 
     func cancel(requestId: String) {

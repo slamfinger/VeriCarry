@@ -38,6 +38,22 @@ final class ToolGovernanceTests: XCTestCase {
 
     // MARK: - Legal transitions
 
+    func testIsAwaitingResultIsTrueOnlyForLiveValidatedCalls() {
+        XCTAssertFalse(governance.isAwaitingResult(toolCallId: "c1"))
+
+        governance.requested(
+            requestId: "r1", generationId: "r1", toolCallId: "c1",
+            tool: "shell", argumentsRaw: "{}")
+        XCTAssertFalse(governance.isAwaitingResult(toolCallId: "c1"))
+
+        governance.validated(requestId: "r1", generationId: "r1", toolCallId: "c1")
+        XCTAssertTrue(governance.isAwaitingResult(toolCallId: "c1"))
+
+        governance.resultObserved(
+            requestId: "r1", generationId: "r1", toolCallId: "c1", sizeBytes: nil)
+        XCTAssertFalse(governance.isAwaitingResult(toolCallId: "c1"))
+    }
+
     func testValidatedPathRequestedValidatedDispatchedResult() {
         governance.requested(requestId: "r1", generationId: "r1", toolCallId: "c1", tool: "shell", argumentsRaw: "{}")
         governance.validated(requestId: "r1", generationId: "r1", toolCallId: "c1")

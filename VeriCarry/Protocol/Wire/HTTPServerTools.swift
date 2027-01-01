@@ -283,14 +283,14 @@ extension HTTPServer {
         let fileNumber = databaseFileNumber(url)
         if let fileNumber, let cached = migratedStores.value[key],
            cached.fileNumber == fileNumber,
-           (try? db.schemaVersion()) == cached.headVersion {
+           let head = try? db.schemaVersion(), head == cached.headVersion,
+           let freedPages = try? db.freelistCount(),
+           freedPages <= ESISDatabase.vacuumFreelistThreshold {
             // The freelist still gets its cheap look: a VACUUM that failed on
             // the migrating open (another connection held the file) is retried
             // here, and a store that freed pages later is still reclaimed.
-            let freedPages = (try? db.freelistCount()) ?? 0
-            if freedPages <= ESISDatabase.vacuumFreelistThreshold {
-                return db
-            }
+            // A read that fails is not trusted: fall through to runMigrations.
+            return db
         }
         try db.runMigrations()
         if let fileNumber = databaseFileNumber(url),

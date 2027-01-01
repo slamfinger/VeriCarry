@@ -159,6 +159,10 @@ nonisolated public struct ToolChoiceSelection: Codable, Equatable, Sendable {
         return mode.rawValue
     }
 
+    /// Whether the emitted tool-call names satisfy the choice.
+    /// `.function` accepts one or more calls, all to the named function: a
+    /// parallel/repeated call to the same named function is allowed; any other
+    /// name in the set fails the choice closed.
     public func isSatisfied(by toolNames: [String]) -> Bool {
         switch mode {
         case .auto:

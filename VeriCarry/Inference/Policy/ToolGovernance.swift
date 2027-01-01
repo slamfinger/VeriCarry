@@ -228,6 +228,17 @@ nonisolated public final class ToolGovernance: @unchecked Sendable {
 
     // MARK: - ③ RESULT / FAILED (terminal states)
 
+    /// Whether this id is a live, validated call still waiting for its external
+    /// result. A backend that cannot tell new tool messages from replayed
+    /// history (the stateless GGUF path) asks first, so it reports only results
+    /// it actually dispatched and emits no `unknown_tc` noise.
+    public func isAwaitingResult(toolCallId: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let invocation = invocations[toolCallId] else { return false }
+        return invocation.state == .validated || invocation.state == .dispatched
+    }
+
     /// External execution observation: the client returns the tool result (function_call_output).
     public func resultObserved(
         requestId: String,

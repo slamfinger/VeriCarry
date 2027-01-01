@@ -171,6 +171,21 @@ final class RequestInputHardeningTests: XCTestCase {
         XCTAssertFalse(encoder.encodeFailed)
     }
 
+    // A frame that cannot be encoded emits the Anthropic error event, refuses
+    // to write anything after it, and flags the encoder so the streaming caller
+    // fails the turn instead of settling it as a success.
+    func testAnthropicStreamEncoderStopsAfterAnEncodeFailure() {
+        var encoder = AnthropicStreamEncoder(modelID: "m", messageID: "msg_test")
+        encoder.failNextFrameForTesting()
+        let first = String(decoding: encoder.start(), as: UTF8.self)
+        XCTAssertTrue(first.hasPrefix("event: error\ndata: "))
+        XCTAssertTrue(encoder.encodeFailed)
+
+        // Nothing else is written once the encoder has failed.
+        XCTAssertTrue(encoder.text("more text").isEmpty)
+        XCTAssertTrue(encoder.finish(stopReason: "end_turn", outputTokens: 1).isEmpty)
+    }
+
     // MARK: - admission scheduler: cancel racing a grant
 
     func testCancelAfterGrantLeavesNoQueuedWaiterAndFreesTheSlot() async throws {
