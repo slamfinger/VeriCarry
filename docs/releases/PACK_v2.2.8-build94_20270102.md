@@ -52,7 +52,7 @@
 
 - **打包**：`tools/make_release_dmg.sh`（自建 Release，`ENABLE_CODE_COVERAGE=NO`，
   `CLANG_COVERAGE_MAPPING=NO`）退出 0；`redact_binary_paths.py` 等长擦除
-  `size 75,639,056 -> 75,639,056`（`/Users/` 与 `mr.simi` 各 3,222 处），
+  `size 75,639,056 -> 75,639,056`（家目录前缀与本地用户名各 3,222 处），
   `leftover forbidden literals: none`，随后 adhoc 重签；`hdiutil verify` → `checksum of
   "…VeriCarry-v2.2.8-94-e0005f9a.dmg" is VALID`；二进制里没有 `___profc_`（脚本先查再包）；
   卷内 version/build `2.2.8` / `94`；卷内可执行 SHA-256 `e0005f9a…def0ac7`（与文件名 8 位一致）；
