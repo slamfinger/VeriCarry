@@ -41,7 +41,16 @@ final class GGUFEngineClient: @unchecked Sendable {
 
     private let endpoint: Endpoint
     private let session: URLSession
-    private let tasks = Mutex<[String: Task<GenerationResult, Error>]>([:])
+    /// One in-flight generation. The dictionary key is a per-call token, not
+    /// the request id: concurrent calls may carry the same client request id,
+    /// and keying by it would let one call's `defer` remove the other's entry,
+    /// so `cancelAll()` would never see (or drain) the overwritten one.
+    private struct InFlight: Sendable {
+        let requestId: String
+        let task: Task<GenerationResult, Error>
+    }
+
+    private let tasks = Mutex<[UUID: InFlight]>([:])
     /// Same governance sink the MLX path records into: a tool call the named
     /// choice does not permit is rejected (and traced) instead of reaching the
     /// client.
@@ -84,8 +93,9 @@ final class GGUFEngineClient: @unchecked Sendable {
                 requestId: requestId, messages: messages, tools: tools, config: config,
                 onChunk: onChunk, onToolCall: onToolCall, onReasoning: onReasoning)
         }
-        tasks.withLock { $0[requestId] = task }
-        defer { tasks.withLock { $0[requestId] = nil } }
+        let token = UUID()
+        tasks.withLock { $0[token] = InFlight(requestId: requestId, task: task) }
+        defer { tasks.withLock { $0[token] = nil } }
 
         do {
             // The protocol layer's own cancellation must also stop the engine
@@ -132,21 +142,30 @@ final class GGUFEngineClient: @unchecked Sendable {
     }
 
     func cancel(requestId: String) {
-        let task = tasks.withLock { $0.removeValue(forKey: requestId) }
-        task?.cancel()
+        let matching = tasks.withLock { state -> [Task<GenerationResult, Error>] in
+            let keys = state.filter { $0.value.requestId == requestId }.map(\.key)
+            return keys.compactMap { state.removeValue(forKey: $0)?.task }
+        }
+        matching.forEach { $0.cancel() }
     }
 
     /// Cancels every in-flight generation and hands back the cancelled tasks so
     /// a finalizing caller can wait for their `defer` blocks before it reports
-    /// orphans.
+    /// orphans. The session is invalidated too: task cancellation alone is only
+    /// observed at the stream's read checkpoint, while invalidation interrupts a
+    /// request still waiting for connection setup or response headers. The
+    /// runtime unloads the client after this call, so the session is not needed
+    /// again. (Off Apple the chunk collector owns its own session, so there the
+    /// caller's deadline is what bounds the wait.)
     @discardableResult
     func cancelAll() -> [Task<GenerationResult, Error>] {
         let running = tasks.withLock { state -> [Task<GenerationResult, Error>] in
-            let values = Array(state.values)
+            let values = state.values.map(\.task)
             state.removeAll()
             return values
         }
         running.forEach { $0.cancel() }
+        session.invalidateAndCancel()
         return running
     }
 

@@ -233,11 +233,43 @@ final class ManagedGGUFRuntime: Runtime, @unchecked Sendable {
         await engine?.stop()
         // Wait for the cancelled generations' finalizers to run, then record
         // what is still pending: those calls can no longer receive a late
-        // client result, like the MLX lifecycle.
-        for task in cancelled {
-            _ = await task.result
-        }
+        // client result, like the MLX lifecycle. The wait is bounded so a task
+        // that never observes cancellation cannot hold the lifecycle lock for
+        // the request timeout.
+        await Self.drainCancelled(cancelled)
         client?.reportOrphans()
+    }
+
+    /// Upper bound on how long `stop()` waits for cancelled generations to
+    /// unwind. `cancelAll()` cancels every task and invalidates the session, so
+    /// the drain normally finishes at once; the deadline only covers a task
+    /// that cannot be interrupted promptly (connection setup, DNS, a socket
+    /// read that never reaches its checkpoint).
+    static let cancelledDrainTimeoutSeconds: TimeInterval = 5
+
+    /// Waits for every cancelled task's finalizer, or the deadline, whichever
+    /// comes first. `Task.result` does not observe cancellation of the awaiting
+    /// task, so the deadline races the completion signal instead of relying on
+    /// a structured task group (which would still await the stuck child when
+    /// leaving the group).
+    private static func drainCancelled(
+        _ cancelled: [Task<GenerationResult, Error>]
+    ) async {
+        guard !cancelled.isEmpty else { return }
+        let gate = DrainGate()
+        Task.detached(priority: .utility) {
+            for task in cancelled {
+                _ = await task.result
+            }
+            gate.finish()
+        }
+        let deadline = Task.detached(priority: .utility) {
+            try? await Task.sleep(
+                nanoseconds: UInt64(Self.cancelledDrainTimeoutSeconds * 1_000_000_000))
+            gate.finish()
+        }
+        await gate.wait()
+        deadline.cancel()
     }
 
     func checkHealth() async -> Bool {
@@ -286,5 +318,40 @@ final class ManagedGGUFRuntime: Runtime, @unchecked Sendable {
         guard let descriptor = try? PlatformSockets.listen(port: 0) else { return nil }
         defer { PlatformSockets.close(descriptor) }
         return PlatformSockets.port(of: descriptor).map(Int.init)
+    }
+}
+
+/// First-wins completion shared between the cancelled-generation drain and its
+/// deadline: the runtime can stop waiting without cancelling the `Task.result`
+/// awaits, which do not observe cancellation.
+private final class DrainGate: @unchecked Sendable {
+    private let state = Mutex<(waiters: [CheckedContinuation<Void, Never>], finished: Bool)>(
+        ([], false))
+
+    func finish() {
+        let waiting = state.withLock {
+            state -> [CheckedContinuation<Void, Never>] in
+            guard !state.finished else { return [] }
+            state.finished = true
+            let waiters = state.waiters
+            state.waiters = []
+            return waiters
+        }
+        for waiter in waiting {
+            waiter.resume()
+        }
+    }
+
+    func wait() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let finished = state.withLock { state -> Bool in
+                guard !state.finished else { return true }
+                state.waiters.append(continuation)
+                return false
+            }
+            if finished {
+                continuation.resume()
+            }
+        }
     }
 }

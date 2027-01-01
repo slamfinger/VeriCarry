@@ -162,7 +162,9 @@ nonisolated public struct ToolChoiceSelection: Codable, Equatable, Sendable {
     /// Whether the emitted tool-call names satisfy the choice.
     /// `.function` accepts one or more calls, all to the named function: a
     /// parallel/repeated call to the same named function is allowed; any other
-    /// name in the set fails the choice closed.
+    /// name in the set fails the choice closed. Stated as "the emitted name set
+    /// is exactly `{functionName}`" so neither the repetition rule nor the
+    /// refusal of an empty set hides behind `allSatisfy`'s vacuous truth.
     public func isSatisfied(by toolNames: [String]) -> Bool {
         switch mode {
         case .auto:
@@ -172,8 +174,8 @@ nonisolated public struct ToolChoiceSelection: Codable, Equatable, Sendable {
         case .required:
             return !toolNames.isEmpty
         case .function:
-            guard !toolNames.isEmpty, let functionName else { return false }
-            return toolNames.allSatisfy { $0 == functionName }
+            guard let functionName else { return false }
+            return Set(toolNames) == [functionName]
         }
     }
 }

@@ -344,6 +344,9 @@ let package = Package(
             dependencies: [
                 "VeriCarryHTTPServer", "VeriCarryInferenceHost", "VeriCarryPlatformSockets",
                 .product(name: "LOCALBCore", package: "LOCALBCore"),
+                // The store-cache test changes a schema version behind the
+                // server's back, which no product API exposes.
+                .product(name: "CSQLite", package: "CSQLite"),
                 // The secure-mode test speaks TLS to the listener with the same
                 // OpenSSL the listener terminates it with; Linux only.
                 .product(

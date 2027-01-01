@@ -253,21 +253,32 @@ extension HTTPServer {
         var items: [String] = []
     }
 
-    /// Stores this process already brought to the head schema, keyed by path
-    /// and pinned to the file they migrated (inode number) and the schema
-    /// version they were confirmed at. Every tool request calls
-    /// `openESISDatabase`, and the migration pass takes a process-wide lock;
-    /// a store whose file is still the one already migrated, still reports
-    /// the confirmed version, and whose freelist is under the vacuum
-    /// threshold needs neither the lock nor the pass. A file replaced in
-    /// place (new inode), upgraded behind our back (new version) or grown
-    /// past the freelist threshold goes through `runMigrations` again.
+    /// A store this process confirmed at the head schema, pinned to the file
+    /// it was confirmed on (inode number), the version it reported and when
+    /// that confirmation was last checked against the file.
     private struct MigratedStore: Equatable {
         let fileNumber: UInt64
         let headVersion: Int
+        let verifiedAt: Date
     }
 
+    /// Stores this process already brought to the head schema, keyed by path.
+    /// Every tool request calls `openESISDatabase`, and the migration pass
+    /// takes a process-wide lock; a store whose file is still the one already
+    /// migrated and whose confirmation is inside `migratedStoreRecheckInterval`
+    /// needs neither the lock, the pass, nor a probe query. After the window a
+    /// store that still reports the confirmed version with its freelist under
+    /// the vacuum threshold is re-confirmed without the lock; a file replaced
+    /// in place (new inode), upgraded behind our back (new version) or grown
+    /// past the freelist threshold goes through `runMigrations` again.
     private static let migratedStores = Locked<[String: MigratedStore]>([:])
+
+    /// How long a confirmed store is trusted before the probe queries run
+    /// again. Every tool request opens the store; without a window the hit path
+    /// ran the schema-version and freelist probes on every request. An inode
+    /// change (a different file at the same path) is still noticed at once by
+    /// the stat that does not need the window.
+    nonisolated(unsafe) static var migratedStoreRecheckInterval: TimeInterval = 5
 
     private static func databaseFileNumber(_ url: URL) -> UInt64? {
         guard let attributes = try? FileManager.default.attributesOfItem(
@@ -282,21 +293,34 @@ extension HTTPServer {
         let key = url.standardizedFileURL.path
         let fileNumber = databaseFileNumber(url)
         if let fileNumber, let cached = migratedStores.value[key],
-           cached.fileNumber == fileNumber,
-           let head = try? db.schemaVersion(), head == cached.headVersion,
-           let freedPages = try? db.freelistCount(),
-           freedPages <= ESISDatabase.vacuumFreelistThreshold {
-            // The freelist still gets its cheap look: a VACUUM that failed on
-            // the migrating open (another connection held the file) is retried
-            // here, and a store that freed pages later is still reclaimed.
-            // A read that fails is not trusted: fall through to runMigrations.
-            return db
+           cached.fileNumber == fileNumber {
+            // Inside the window the confirmation stands: no probe query per
+            // request. After it (or on a replaced file) both probes run again.
+            if cached.verifiedAt.addingTimeInterval(Self.migratedStoreRecheckInterval)
+                > Date() {
+                return db
+            }
+            if let head = try? db.schemaVersion(), head == cached.headVersion,
+               let freedPages = try? db.freelistCount(),
+               freedPages <= ESISDatabase.vacuumFreelistThreshold {
+                // The freelist still gets its cheap look: a VACUUM that failed on
+                // the migrating open (another connection held the file) is retried
+                // here, and a store that freed pages later is still reclaimed.
+                // A read that fails is not trusted: fall through to runMigrations.
+                migratedStores.mutate {
+                    $0[key] = MigratedStore(
+                        fileNumber: fileNumber, headVersion: cached.headVersion,
+                        verifiedAt: Date())
+                }
+                return db
+            }
         }
         try db.runMigrations()
         if let fileNumber = databaseFileNumber(url),
            let headVersion = try? db.schemaVersion() {
             migratedStores.mutate {
-                $0[key] = MigratedStore(fileNumber: fileNumber, headVersion: headVersion)
+                $0[key] = MigratedStore(
+                    fileNumber: fileNumber, headVersion: headVersion, verifiedAt: Date())
             }
         }
         return db

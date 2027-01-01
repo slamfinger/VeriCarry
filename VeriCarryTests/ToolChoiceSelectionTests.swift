@@ -138,8 +138,13 @@ final class ToolChoiceSelectionTests: XCTestCase {
         // any other name in the set still violates it (fail closed).
         XCTAssertTrue(choice.isSatisfied(by: ["lookup", "lookup"]))
         XCTAssertFalse(choice.isSatisfied(by: ["lookup", "exec_command"]))
+        XCTAssertFalse(choice.isSatisfied(by: ["lookup", ""]),
+                       "an unnamed call in the set is not the named function")
         XCTAssertFalse(choice.isSatisfied(by: ["exec_command"]))
         XCTAssertFalse(choice.isSatisfied(by: []))
+        XCTAssertFalse(
+            ToolChoiceSelection(mode: .function).isSatisfied(by: ["lookup"]),
+            "a named choice without a name satisfies nothing")
 
         // A named choice delivers only the named function: a call to another
         // name is recorded (the turn still fails closed) but never accepted.

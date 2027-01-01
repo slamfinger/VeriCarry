@@ -29,6 +29,22 @@ nonisolated struct AnthropicStreamEncoder {
     mutating func failNextFrameForTesting() {
         failNextFrame = true
     }
+
+    /// Test hook for the host's failure branch: the streaming answer path
+    /// builds its own encoder, so a test cannot reach the instance hook. Set
+    /// before the request; the next encoder created consumes it.
+    private static let nextCreatedEncoderFails = Locked(false)
+
+    static func failNextCreatedEncoderFrameForTesting() {
+        nextCreatedEncoderFails.set(true)
+    }
+
+    private static func consumeNextCreatedEncoderFailure() -> Bool {
+        nextCreatedEncoderFails.mutateReturning { pending in
+            defer { pending = false }
+            return pending
+        }
+    }
     #endif
 
     private enum OpenBlock {
@@ -38,6 +54,11 @@ nonisolated struct AnthropicStreamEncoder {
     init(modelID: String, messageID: String) {
         self.modelID = modelID
         self.messageID = messageID
+        #if DEBUG
+        if Self.consumeNextCreatedEncoderFailure() {
+            failNextFrame = true
+        }
+        #endif
     }
 
     /// `inputTokens` is the prompt count. A local generation reports it only

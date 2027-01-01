@@ -381,6 +381,10 @@
       "output": "Packages/VeriCarryCollection/Tests/VeriCarryCollectionTests/TurnAccumulatorTests.swift"
     },
     {
+      "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/AnthropicStreamingFrameFailureHTTPTests.swift",
+      "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/AnthropicStreamingFrameFailureHTTPTests.swift"
+    },
+    {
       "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/ChatToolNamespaceTests.swift",
       "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/ChatToolNamespaceTests.swift"
     },
@@ -399,6 +403,10 @@
     {
       "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/FileSecretStoreTests.swift",
       "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/FileSecretStoreTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/GGUFEngineClientCancelTests.swift",
+      "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/GGUFEngineClientCancelTests.swift"
     },
     {
       "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/ISRefineTurnTests.swift",

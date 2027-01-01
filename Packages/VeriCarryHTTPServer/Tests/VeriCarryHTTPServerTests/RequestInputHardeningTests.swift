@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import CSQLite
 import VeriCarryRuntimeContract
 import VeriCarryInferenceHost
 @testable import VeriCarryHTTPServer
@@ -152,6 +153,47 @@ final class RequestInputHardeningTests: XCTestCase {
         let third = try HTTPServer.openESISDatabase(url)
         XCTAssertEqual(try third.schemaVersion(), ESISDatabase.currentSchemaVersion)
         third.close()
+    }
+
+    // The confirmed store is trusted inside the recheck window, so the hit
+    // path runs no probe query per request. Only once the window has passed
+    // (or the file is replaced) do the probes run again — and then a store
+    // changed out of band is noticed and refused by runMigrations.
+    func testCachedStoreSkipsProbeQueriesUntilTheRecheckWindowPasses() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vericarry-tools-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("is.sqlite3")
+
+        let first = try HTTPServer.openESISDatabase(url)
+        XCTAssertEqual(try first.schemaVersion(), ESISDatabase.currentSchemaVersion)
+        first.close()
+
+        // Behind our back: the store now reports a pre-baseline version, which
+        // runMigrations refuses.
+        var handle: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(url.path, &handle), SQLITE_OK)
+        guard let handle else { return XCTFail("could not open the test store") }
+        defer { sqlite3_close(handle) }
+        XCTAssertEqual(
+            sqlite3_exec(
+                handle, "DELETE FROM schema_migrations WHERE version > 68;",
+                nil, nil, nil),
+            SQLITE_OK)
+
+        let cached = try HTTPServer.openESISDatabase(url)
+        XCTAssertEqual(
+            try cached.schemaVersion(), 68,
+            "inside the window the cached confirmation stands and no probe ran")
+        cached.close()
+
+        let previous = HTTPServer.migratedStoreRecheckInterval
+        HTTPServer.migratedStoreRecheckInterval = 0
+        defer { HTTPServer.migratedStoreRecheckInterval = previous }
+        XCTAssertThrowsError(
+            try HTTPServer.openESISDatabase(url),
+            "after the window the probe runs and refuses the pre-baseline store")
     }
 
     // The Anthropic stream's error frame is the one frame a client must see
