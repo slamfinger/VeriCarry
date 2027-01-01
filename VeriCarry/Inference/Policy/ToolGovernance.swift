@@ -228,28 +228,22 @@ nonisolated public final class ToolGovernance: @unchecked Sendable {
 
     // MARK: - ③ RESULT / FAILED (terminal states)
 
-    /// Whether this id is a live, validated call still waiting for its external
-    /// result. A backend that cannot tell new tool messages from replayed
-    /// history (the stateless GGUF path) asks first, so it reports only results
-    /// it actually dispatched and emits no `unknown_tc` noise.
-    public func isAwaitingResult(toolCallId: String) -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let invocation = invocations[toolCallId] else { return false }
-        return invocation.state == .validated || invocation.state == .dispatched
-    }
-
     /// External execution observation: the client returns the tool result (function_call_output).
     public func resultObserved(
         requestId: String,
         generationId: String,
         toolCallId: String,
-        sizeBytes: Int?
+        sizeBytes: Int?,
+        ignoreIfNotAwaiting: Bool = false
     ) {
         lock.lock()
         _ = pruneExpiredLocked(now: Date())
         guard var invocation = invocations[toolCallId] else {
             lock.unlock()
+            // A stateless backend (GGUF) replays its whole history every turn
+            // and cannot tell a fresh result from an old one; it asks for
+            // silence on ids the governance no longer holds.
+            if ignoreIfNotAwaiting { return }
             emitLine(
                 event: .result,
                 requestId: requestId, generationId: generationId,
@@ -267,6 +261,7 @@ nonisolated public final class ToolGovernance: @unchecked Sendable {
         }
         guard invocation.state == .validated || invocation.state == .dispatched else {
             lock.unlock()
+            if ignoreIfNotAwaiting { return }
             emitLine(
                 event: .result,
                 requestId: requestId,

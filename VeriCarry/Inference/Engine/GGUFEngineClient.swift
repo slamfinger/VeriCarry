@@ -104,22 +104,23 @@ final class GGUFEngineClient: @unchecked Sendable {
 
     /// `function_call_output` ingestion for the tool messages of this request.
     /// The GGUF path is stateless and cannot tell a new tool result from a
-    /// replayed history the way the MLX prefill boundary can, so only ids the
-    /// governance still holds as pending are reported; other historical tool
-    /// messages are left alone instead of emitting `unknown_tc` noise.
+    /// replayed history the way the MLX prefill boundary can, so it asks the
+    /// governance to stay silent on ids that are not pending. The check and the
+    /// transition happen under one lock inside `resultObserved`, so concurrent
+    /// requests sharing the processor cannot interleave between them.
     private func observeToolResults(messages: [JSONValue], requestId: String) {
         for value in messages {
             guard case .object(let obj) = value,
                   (obj["role"]?.string ?? "").lowercased() == "tool",
-                  let toolCallId = obj["tool_call_id"]?.string,
-                  toolGovernance.isAwaitingResult(toolCallId: toolCallId)
+                  let toolCallId = obj["tool_call_id"]?.string
             else { continue }
             let size = obj["content"]?.messageText.utf8.count
             toolGovernance.resultObserved(
                 requestId: requestId,
                 generationId: requestId,
                 toolCallId: toolCallId,
-                sizeBytes: size
+                sizeBytes: size,
+                ignoreIfNotAwaiting: true
             )
         }
     }

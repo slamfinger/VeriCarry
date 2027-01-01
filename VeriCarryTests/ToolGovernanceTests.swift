@@ -38,20 +38,35 @@ final class ToolGovernanceTests: XCTestCase {
 
     // MARK: - Legal transitions
 
-    func testIsAwaitingResultIsTrueOnlyForLiveValidatedCalls() {
-        XCTAssertFalse(governance.isAwaitingResult(toolCallId: "c1"))
+    func testResultObservedIgnoreIfNotAwaitingIsSilentForNonPendingIds() {
+        // Unknown id (replayed history from another process): silent.
+        governance.resultObserved(
+            requestId: "r1", generationId: "r1", toolCallId: "unknown",
+            sizeBytes: nil, ignoreIfNotAwaiting: true)
+        XCTAssertFalse(recorder.contains("anomaly="))
 
+        // Requested but not yet validated: silent, state untouched.
         governance.requested(
             requestId: "r1", generationId: "r1", toolCallId: "c1",
             tool: "shell", argumentsRaw: "{}")
-        XCTAssertFalse(governance.isAwaitingResult(toolCallId: "c1"))
-
-        governance.validated(requestId: "r1", generationId: "r1", toolCallId: "c1")
-        XCTAssertTrue(governance.isAwaitingResult(toolCallId: "c1"))
-
         governance.resultObserved(
-            requestId: "r1", generationId: "r1", toolCallId: "c1", sizeBytes: nil)
-        XCTAssertFalse(governance.isAwaitingResult(toolCallId: "c1"))
+            requestId: "r1", generationId: "r1", toolCallId: "c1",
+            sizeBytes: nil, ignoreIfNotAwaiting: true)
+        XCTAssertFalse(recorder.contains("anomaly="))
+        XCTAssertEqual(governance.state(of: "c1"), .requested)
+
+        // Validated: transitions to result as usual, then a second
+        // observation is a silent no-op.
+        governance.validated(requestId: "r1", generationId: "r1", toolCallId: "c1")
+        governance.resultObserved(
+            requestId: "r1", generationId: "r1", toolCallId: "c1",
+            sizeBytes: nil, ignoreIfNotAwaiting: true)
+        XCTAssertEqual(governance.state(of: "c1"), .result)
+        let count = recorder.count
+        governance.resultObserved(
+            requestId: "r1", generationId: "r1", toolCallId: "c1",
+            sizeBytes: nil, ignoreIfNotAwaiting: true)
+        XCTAssertEqual(recorder.count, count)
     }
 
     func testValidatedPathRequestedValidatedDispatchedResult() {

@@ -21,6 +21,7 @@ nonisolated struct AnthropicStreamEncoder {
     /// Set when a frame could not be encoded. The stream has already been sent
     /// an error event by then; no further frames may be written.
     private(set) var encodeFailed = false
+    #if DEBUG
     /// Test hook: frame contents are plain strings, so a real encode failure
     /// cannot be produced; tests use this to take the failure path.
     private var failNextFrame = false
@@ -28,6 +29,7 @@ nonisolated struct AnthropicStreamEncoder {
     mutating func failNextFrameForTesting() {
         failNextFrame = true
     }
+    #endif
 
     private enum OpenBlock {
         case text(Int)
@@ -164,6 +166,7 @@ nonisolated struct AnthropicStreamEncoder {
     /// encoder refuses to write anything after it.
     private mutating func frame(_ type: String, _ object: [String: Any]) -> Data {
         guard !encodeFailed else { return Data() }
+        #if DEBUG
         if failNextFrame {
             failNextFrame = false
             encodeFailed = true
@@ -171,6 +174,7 @@ nonisolated struct AnthropicStreamEncoder {
                 "[ANTHROPIC_FRAME_ENCODE_FAILED] event=\(type) injected")
             return Self.errorEvent("api_error", "frame encode failed")
         }
+        #endif
         guard let out = anthropicFrame(type, object) else {
             encodeFailed = true
             return Self.errorEvent("api_error", "frame encode failed")
