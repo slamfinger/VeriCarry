@@ -12,20 +12,20 @@
 
 本表只记录**已发布**的那一颗产物。主线源码的构建号会继续前进，它与本记录不是同一件事：
 主分支版本号不等于正式发布，发行状态一律以本表为准。构建号在发布之间不连续，是因为中间的
-构建（42–47、49、57–60、63–65、76、79–90）只在本机用于验证、从未发布。
+构建（42–47、49、57–60、63–65、76、79–90、92–93）只在本机用于验证、从未发布。
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (91)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-91)（Latest） |
-| tag | `v2.2.8-91` |
-| 文件 | `VeriCarry-v2.2.8-91-48411f86.dmg` |
-| 大小 | 23,928,270 bytes |
-| DMG SHA-256 | `7628e0b7ad2a53f77798eb79dff363c22aedae0f7f3f05a38f3da89c7826ba3c` |
-| 可执行文件 SHA-256 | `48411f86ad65332cf3367e4a557a126e01526a486b995c793593c7b182bb6351` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 91` |
+| Release | [VeriCarry v2.2.8 (94)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-94)（Latest） |
+| tag | `v2.2.8-94` |
+| 文件 | `VeriCarry-v2.2.8-94-e0005f9a.dmg` |
+| 大小 | 23,971,000 bytes |
+| DMG SHA-256 | `161c8c82b0d04942b01e328a2aa29db047e2631be2cb71a4414b570deece4f51` |
+| 可执行文件 SHA-256 | `e0005f9a32c5c21aca8d35f7606966696a222b3a8d66c007c52a7d53fdef0ac7` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 94` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-91-win-x64.zip`、`VeriCarry-v2.2.8-91-linux-x64.tar.gz`、`vericarry_2.2.8-91_x64-setup.exe`、`vericarry_2.2.8-91_amd64.deb`、`vericarry-2.2.8-91.x86_64.rpm` 与 `VeriCarry-v2.2.8-91-SHA256SUMS.txt`（Open Source CI 跨平台车道在发布后上产；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-91.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-94-win-x64.zip`、`VeriCarry-v2.2.8-94-linux-x64.tar.gz`、`vericarry_2.2.8-94_x64-setup.exe`、`vericarry_2.2.8-94_amd64.deb`、`vericarry-2.2.8-94.x86_64.rpm` 与 `VeriCarry-v2.2.8-94-SHA256SUMS.txt`（Open Source CI 跨平台车道在发布后上产；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-94.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,15 +37,17 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 91 是构建 78 之后的下一个发布构建：IS 知识重构（`/is-refine`）落地（schema v75）＋一轮护栏收缩与 CI 收口。
+构建 94 是构建 91 之后的下一个发布构建：2027-01-01 的静态代码审核经九轮修复—复核收口（P1/P2 归零），
+外加 GGUF/llama.cpp 第二载体的 `tool_choice` 与运行时治理、Anthropic 流式编码失败消费、Oversized
+`maxTokens` 有效值规则，以及三层统一实验的证据桥。构建 92–93 只在本机验证、从未发布。
 
-- **IS 知识重构（`/is-refine`）**：会话切到重构协议后，模型按 `isrefine prompt` 的房间规则块把问答流水打散重组为核心主题与依据边；`ESISRefinement` 护栏校验（每个节点锚到引用原文，结论要有依据链，旧节点逐个 retain / update / merge / split / retire）；`isrefine` CLI 走 `begin → rooms → prompt → apply → finish`，换代时旧库留 backup 并用 store 指纹拒绝在库已增长时收尾；`sweep` 只按 7 天保留窗清 per-request 行。`ISRefineDaily` 每天 22:00 窗口且空闲时触发一次增量。
-- **消费契约的 authority 护栏收缩**：手写的 IPv6 / IPv4 文法解析换成行安全形状检查（空白 / 控制字符 / `@` / 路径 / 未加括号的冒号 / 端口 1…65535）；LAN 节点 `apiPort` 65535 在配置边界就被拒绝（它没有相邻 TLS 端口），`AppConfig` 不再拼 `:0` 地址。
-- **迁移与平台**：v70 / v71 迁移自带 `space_turns` DDL（空库上 inbox 视图有依赖表，Linux 的 SQLite 3.45 不再被 `foreign_key_check` 中断 v71）；`isrefine` 补 `WinSDK` 的 `stderr` / `exit` 垫片，Windows 车道能编译。
-- **测试与 CI**：摘要测试、smoke 引擎窗口（4096）、gap 测试收口；push CI 全绿。
+- **代码审核修复—复核闭环**（`4a25c0a3` … `ac577355`）：配置前置条件（`tuning.maxConnections <= 0` 不再触发 `RequestLimits.production` trap）与采样参数浮点域、id 控制字符；Oversized `maxTokens` 按 MLX 主路语义解析有效值（请求值 >0 用请求值，否则回退 `baseConfig.maxTokens`），并在请求边界夹取 `max_tokens`；Anthropic frame 编码失败要 trace、发 error 帧并拒绝后续帧，`encodeFailed` 必须有消费者（失败即 `closeStream` 返回 `.failed` 且不 `sink.settle`）；GGUF 工具治理补齐全套（`generate` 开头 `pruneExpired()`、成功后只对 pending id 调 `resultObserved`、一把锁内幂等 `ignoreIfNotAwaiting`、`stop()` 先等引擎停再 `cancelAll` 再 `reportOrphans`、drain 5s 超时、in-flight 以 UUID 为键带 `requestId`）；`ISContextLedger` 锁外持久化、迁移后 store 缓存校验。复核侧核实 `LifecycleGates.swift` 在 `c990373e..HEAD` 零改动，整条修复链只碰 7 个产品文件；到 review9（基线 `f46fb0ff`）无 P1/P2，只剩 1 条 P2 设计建议与 5 条 P3。
+- **GGUF / llama.cpp 第二载体**：`tool_choice` 透传给 llama.cpp 并在其契约不被满足时 fail closed（`c7778ec9`）；GGUF 载体链预注册与两轮 Attempt（Attempt 2 23/23 PASS，Attempt 1 FAIL 保留）；三层统一实验在 build 93 上从 Attempt 1 跑到 Attempt 11（21/21 PASS），`three_layer_probe.py` 脚本化、重启断言 fail-closed。
+- **IS 与平台**：IS 消费协议 v20 删除内置第 6 条外部咨询并重排编号（build 92）；`ESISRefinement.swift` 拆成职责文件（build 93，行为不变）；产品证据桥与 review-entry 证据状态表。
+- **测试与 CI**：CI 的 macOS 车道跑在 GitHub 托管 **`xcode-27`** runner 上（5 个 job 的 `runs-on: xcode-27`）；该标签车位紧张时 job 排队满 15 分钟会被 GitHub 标 `cancelled`（不是测试失败），`gh run rerun --failed` 重跑到获配即可；push CI 全绿。
 
 规则版本仍为 v4；schema 版本 75。细节与**未证明的边界**见 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md)
-第三十一节与 [`PACK_v2.2.8-build91_20270101.md`](docs/releases/PACK_v2.2.8-build91_20270101.md)。
+第三十二节与 [`PACK_v2.2.8-build94_20270102.md`](docs/releases/PACK_v2.2.8-build94_20270102.md)。
 
 ## 本版未包含
 

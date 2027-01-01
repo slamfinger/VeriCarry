@@ -1010,3 +1010,85 @@ owner 裁定（2026-12-27）：只有本机一个数据库（已在 schema 69）
 - Windows / Linux 便携资产由 `release: published` 车道上产；本记录不含它们的读数。
 - 本轮未在本机重跑 `xcodebuild` 隔离测试套件与 `swift test`，以 push CI 为准。
 - ad-hoc 签名、未公证。
+
+## 三十二、本构建（94）相对（91）
+
+构建 94 是构建 91 之后的下一个发布构建：2027-01-01 的静态代码审核经九轮修复—复核收口，
+另加 GGUF/llama.cpp 第二载体的 `tool_choice` 与运行时治理、Anthropic 流式编码失败消费、
+Oversized `maxTokens` 有效值规则、三层统一实验的证据桥。构建 92–93 只在本机验证、从未发布，
+合并写在本节。
+
+### 代码审核修复—复核闭环（`4a25c0a3` … `ac577355`）
+
+- `4a25c0a3`：`tuning.maxConnections <= 0` 不再触发 `RequestLimits.production` trap；采样参数
+  浮点域 clamp；id 控制字符清理；附 `RequestInputHardeningTests`。
+- `c42a5164`：Oversized `maxTokens` 夹取；布尔采样参数不再误读；cancel/grant 测试去抖；打包记录
+  里的本机绝对路径擦除。
+- `9c550916`：一审遗留五条——编码失败 trace、`ISContextLedger` 锁外持久化、迁移后 store 缓存、
+  下载参数加引号、工具查找 system-first。
+- `be385c2d`：`max_tokens` 在请求边界夹取；Anthropic frame 编码失败不再静默（trace + error 帧 +
+  后续拒发）；只投递被点名的工具调用；缓存 store 重新校验。
+- `d5aaeaf0`：Anthropic `encodeFailed` 有消费者（回调 guard，生成后与 finish 后判失败即
+  `closeStream` 返回 `.failed` 且不 `sink.settle`，compaction / reuse 同步）；GGUF 侧
+  `deliversToolCall` 与 `policyDenied` 治理记录；缓存 store 监听 freelist。
+- `f88bd682`：GGUF 工具治理补齐（`generate` 开头 `pruneExpired()`、成功后 `observeToolResults`
+  只对 pending id 调 `resultObserved`）；frame 失败可注入；不再相信失败的缓存读。
+- `2e0a828c`：GGUF `resultObserved` 一把锁内完成（新增 `ignoreIfNotAwaiting`）；`reportOrphans`
+  移到 `engine.stop()` 之后；frame 失败钩子只在 debug 生效。
+- `9e829054`：先 drain 被取消的生成再扫孤儿；把“静默”旗标改名说清楚它做什么。
+- `f46fb0ff`：GGUF drain 加 5s 超时（`DrainGate` 首胜）；in-flight 以 UUID 为键带 `requestId`；
+  store 探针加节流。
+- `c5198f4f`：`cancelAll` 之后保持会话存活，只在完整 drain 后扫孤儿。
+- `ac577355`：路径上没有文件时，不再相信缓存的 store 确认。
+- 复核侧逐轮出 `vericarry-review2` … `vericarry-review9` 报告：核实 `LifecycleGates.swift` 在
+  `c990373e..HEAD` 零改动（`git diff` 空），整条修复链只碰了 7 个产品文件；到 review9
+  （基线 `f46fb0ff`）无 P1/P2，只剩 1 条 P2 设计建议与 5 条 P3。
+- `v2.2.8-94` 起，Oversized 入口按 MLX 主路语义解析 `maxTokens` 有效值（请求值 >0 用请求值，
+  否则回退 `baseConfig.maxTokens`，最终有效值必须为正），不再是 `extractConfig` 里无条件
+  `max(1, …)` 夹取。
+
+### GGUF / llama.cpp 第二载体与验收证据
+
+- `c7778ec9`：`tool_choice` 透传给 llama.cpp，其契约不被满足时 fail closed。
+- `ef6f5b0b` / `5a81bc19` / `4ce2d3ca`：GGUF/llama.cpp 载体链预注册与两轮 Attempt：Attempt 2
+  23/23 PASS（Attempt 1 FAIL 保留）。
+- `3bc99f08` … `c990373e`：三层统一实验（build 93）Attempt 1 → Attempt 11（21/21 PASS）：
+  `three_layer_probe.py` 脚本化、重启断言 fail-closed。
+- `5954d9b9`：build 93 打包记录去掉字面本机绝对路径/用户名并刷新 manifest。
+
+### IS 与平台
+
+- `403d798a`：IS 消费协议 v20——删除内置第 6 条外部咨询并重排编号（build 92）。
+- `5009e8ca`：`ESISRefinement.swift` 拆成职责文件（build 93，行为不变）。
+- `96789768` / `8a17da65`：产品证据桥与 review-entry 证据状态表；GGUF 证据哈希说明指向研究仓勘误。
+
+### CI（macOS 车道跑在 `xcode-27`）
+
+- CI 的 macOS 车道跑在 GitHub 托管 **`xcode-27`** runner 上：`.github/workflows/ci.yml` 里 5 个
+  job 的 `runs-on: xcode-27` —— `Transcript collection package (macos-26)`、
+  `LOCALB core package tests`、`macOS P0/P1 HTTP and MCP tests`、
+  `macOS targeted tests (supported toolchain)`、`macOS answer-reuse regressions (isolated)`。
+- 已知特性：该标签车位紧张时，job 排队满 15 分钟会被 GitHub 标成 `cancelled`（不是测试失败）；
+  `gh run rerun --failed` 重跑至获配即可，无需改代码。
+- 2027-01-01 的 push run `53164894698`（head `ac577355`）attempt 1–3 均因 `xcode-27` 未获配
+  `cancelled`，attempt 4 获配后全绿（12 success + 1 skipped，8m54s）。
+- 本构建 push run `53180994609`（head `d1d3e656`）attempt 3 completed success（12 success + 1 skipped）：
+  attempt 1 有 3 条 macOS job 因 `xcode-27` 车位未获配 `cancelled`（LOCALB core package tests、
+  VeriCarryRuntime contract tests、macOS targeted tests），attempt 2 剩 contract tests 再 `cancelled`，
+  attempt 3 获配转绿。
+- release 事件 run `PENDING_RELEASE_RUN`（tag `v2.2.8-94`）：`Attach portable packages to the release`
+  车道把 Windows / Linux 便携包与 `VeriCarry-v2.2.8-94-SHA256SUMS.txt` 附到本 Release。
+
+### 打包与装机
+
+- 读数见 [`PACK_v2.2.8-build94_20270102.md`](PACK_v2.2.8-build94_20270102.md)。
+- DMG `VeriCarry-v2.2.8-94-e0005f9a.dmg`，23,971,000 bytes，SHA-256
+  `161c8c82…deece4f51`，可执行 SHA-256 `e0005f9a…def0ac7`，ad-hoc 签名、未公证；
+  本轮未重装 `/Applications`（装机仍为 build 93）。
+
+### 未证明的边界（本构建）
+
+- 未在装机件 94 上发真模型请求；本轮改动由 CI 与隔离测试覆盖。
+- Windows / Linux 便携资产由 `release: published` 车道上产；本记录不含它们的读数。
+- 本轮未在本机重跑 `xcodebuild` 隔离测试套件与 `swift test`，以 push CI 为准。
+- ad-hoc 签名、未公证。
