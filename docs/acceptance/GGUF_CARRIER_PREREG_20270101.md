@@ -90,3 +90,36 @@ trace 的 `[RENDER_SHAPE]`、`[DIGEST_SPAN]` 与子进程日志 `[llama.cpp]` �
 - `tools/gguf_carrier_probe.py`
 - `docs/acceptance/gguf_carrier_20270101/attempt1/`：`g1`…`g7_3` 的请求/响应 JSON、`summary.json`、`identity.json`、`trace_excerpt.log`、`exe_sha.txt`
 - 会话：`vcgguf-g1`（负控 `vcgguf-g1n`）
+
+## 9. Attempt 1 失败与跑前修订（2027-01-01 19:26–19:28，Attempt 2 适用）
+
+**Attempt 1 = FAIL**（记录保留在 `gguf_carrier_20270101/attempt1/`，失败原因在装置/模型层，不是复用层）：
+
+- G0 2/2 PASS。
+- **G1 PASS 但答案为空**：`finish_reason=length`、`completion_tokens=4096`（撞 `max_tokens` 上限）、
+  `content=""`、`settlement_written=false`、`[llama.cpp]` 行数 +27。`temperature=0` 的贪心解码
+  在「这个编号会不会是陷阱 / 索引里查不到该不该答未查到」上绕圈直至截断，产出的不是答案。
+- **G2 FAIL**：模型把 echo 调用写成了**正文里的 JSON 文本**（`{"name":"echo","arguments":{...}}`）
+  而不是结构化 `tool_call`（`tool_call=None`）；`cached_tokens=0`；trace 只有
+  `[DIGEST_PREFIX] … mode=is_only reason=no_anchorable_client_history ledger=1 covered=1 no_index=1`，
+  **没有 `[DIGEST_SPAN] folded≥1`** —— G1 答案为空 ⇒ 上一轮没有可折叠的可锚定内容 ⇒ digest 转换没发生。
+  预注册判据要求 `[DIGEST_SPAN] folded≥1`，因此判 FAIL 正确。
+
+**顺带发现（产品侧观察，不在本轮修改）**：llama.cpp 路径**不转发也不强制 `tool_choice`**——
+`GGUFEngineClient.requestBody` 没有 `tool_choice` 字段，`toolChoiceNotSatisfied` 只在 MLX 路径
+（`NativeMLXFinalization`）实现。请求里的 `tool_choice=function:echo` 在 GGUF 链上没有约束力。
+该观察记入结果文档，本轮不改产品代码。
+
+**跑前修订（只改装置，判据不变；适用于 Attempt 2）**：
+
+1. **G1 问句措辞**：由「请只回复下面这个编号本身，不要解释、不要加标点或任何多余文字：{nonce}」
+   改为「请原样输出这个编号：{nonce}」（试跑 `gguftmp-q1`：`finish=stop`、`content` 为该编号、1237 token 完工）；
+   负控 G5 同措辞。措辞不是判据，判据仍是不复用 / 真实生成 / 可结算。
+2. **关闭思考**：所有请求加 `"disable_thinking": true`（宿主写 `chat_template_kwargs.enable_thinking=false`
+   给 llama-server；`HTTPServerParamExtract` 已支持该字段）。试跑 `gguftmp-2/3` 下
+   G1 答 `TMP-57DB`、G2 得结构化 `tool_calls`。
+3. **G1 的 `cached_tokens==0` 取消为判据，改记录**：llama.cpp 是单槽（`--parallel 1`）共享前缀缓存，
+   前序会话的残留前缀可能让新会话 G1 读到 `cached_tokens>0`；它不是本链的复用读数。
+   **G2／G6 的 `cached_tokens==0`（digest 转换造成的「首次不一致」）与 G3／G7 系列的 `>0` 一律不变。**
+4. 其余不动：同会话命名 `vcgguf-g2`（负控 `vcgguf-g2n`）、23 条判据、证伪条件、
+   `--kill-restart --repeat-legs 2 --temperature 0`。

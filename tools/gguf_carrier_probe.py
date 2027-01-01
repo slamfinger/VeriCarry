@@ -164,6 +164,9 @@ def main():
     ap.add_argument("--temperature", type=float, default=None,
                     help="request-level sampling temperature; when omitted the model "
                          "config's own sampling is used (same as the MLX apparatus)")
+    ap.add_argument("--disable-thinking", action="store_true",
+                    help="send request-level disable_thinking=true (host maps it to "
+                         "chat_template_kwargs.enable_thinking=false for llama.cpp)")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
 
@@ -178,6 +181,8 @@ def main():
     def sampled(d):
         if a.temperature is not None:
             d["temperature"] = a.temperature
+        if a.disable_thinking:
+            d["disable_thinking"] = True
         return d
 
     def save(name, req, resp):
@@ -246,7 +251,7 @@ def main():
     nonce3 = "VCG-" + uuid.uuid4().hex[:4].upper()
     extra_a = ["VCG-" + uuid.uuid4().hex[:4].upper() for _ in range(a.repeat_legs)]
     extra_b = ["VCG-" + uuid.uuid4().hex[:4].upper() for _ in range(a.repeat_legs)]
-    q1 = f"请只回复下面这个编号本身，不要解释、不要加标点或任何多余文字：{nonce1}"
+    q1 = f"请原样输出这个编号：{nonce1}"
     q2 = f"请调用 echo 工具，参数 text 取 {nonce2}。只调用工具，不要输出文字。"
     q3 = f"请调用 echo 工具，参数 text 取 {nonce3}。只调用工具，不要输出文字。"
 
@@ -260,9 +265,9 @@ def main():
     a1 = msg1.get("content", "")
     u1 = usage_of(r1)
     rshape1 = last_render(sid)
-    check("G1 real generation (no answer_reuse, cached=0, llama.cpp activity)",
+    check("G1 real generation (no answer_reuse, prompt>0, completion>0, llama.cpp activity)",
           code == 200 and "answer_reuse" not in json.dumps(r1.get("vericarry", {}))
-          and u1["prompt"] and u1["prompt"] > 0 and u1["cached"] == 0
+          and u1["prompt"] and u1["prompt"] > 0
           and (u1["comp"] or 0) > 0 and llm_activity(llama_before) > 0,
           f"http={code} usage={u1} answer={a1[:40]!r} llama_activity={llm_activity(llama_before)} "
           f"render={rshape1}")
@@ -426,7 +431,7 @@ def main():
               f"llama_activity={la} usage={(r4.get('usage'))!r}")
 
         # ---- G5: negative control ----
-        qn = f"请只回复下面这个编号本身，不要解释、不要加标点或任何多余文字：{nonce3}"
+        qn = f"请原样输出这个编号：{nonce3}"
         r5req = {"model": "local", "session_id": sidn, "stream": False,
                  "messages": [{"role": "user", "content": qn}]}
         lb5 = llama_count(a.trace)
