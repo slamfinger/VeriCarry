@@ -84,7 +84,17 @@
 - **TopicSemanticWire.swift**（133）— 主题语义的模型线格式：prompt 组装＋严格 JSON 解析（malformed / unknown topic 拒绝）
 - **TurnDigest.swift**（937）— 轮摘要：prompt/parse/sourceSHA256/staleSource 分类。
 - **WindowsFileSystem.swift**（309）— Windows 上的 fd→HANDLE 映射与 POSIX 形状的文件调用（`LibC` 门的非 Apple 实现）。
-- **ESISRefinement.swift**（3,344）— IS 知识重构守卫（schema v72 层）：房间级版本化知识重建——room_brief、过程 digest、分型断言（question/fact/explanation/conclusion/condition）、主题与类型化关系；每条锚定原文引文、结论须有可溯源链，每次重构须对上一版每个节点给出 retain/update/merge/split/retire；模型提案，守卫校验并单事务写工作副本。
+- **ESISRefinement.swift**（425）— IS 知识重构守卫（schema v72 层）的词汇与身份：节点/边类型常量、`RefinementPlan` / `RefinementReport` / `RefinementInput` 等公开类型、节点与版本 id 规则（`refinementNodeID` / `refinementVersionID`）。
+- **ESISRefinementSource.swift**（428）— 源解析：把 plan 的 ref（turn / 会话 / 引文锚）解析为真实来源并校验引文、题面预览与续接判定。
+- **ESISRefinementState.swift**（186）— 守卫存储视图：`StoredRefinementNode` / `StoredRefinementSource` / `StoredRefinementEdge` 与当前节点、边、来源、状态读取。
+- **ESISRefinementApply.swift**（1,242）— `applyRefinement` 单事务写入（模型提案，守卫校验后写工作副本）：节点准备、处置校验、边与证据解析、接地与基础链检查（G2…G19）、写 `note_*` 表。
+- **ESISRefinementApplyChecks.swift**（147）— apply 的校验辅助：`PreparedNode` / `PreparedEdge` 与 G5 冲突可见性、轮次覆盖（turn coverage）两块检查。
+- **ESISRefinementChecks.swift**（312）— 读侧检查：`refinementDefects`（缺陷回读）与内部化依据集合（`refinementInternalisedBasisNodeIDs`）。
+- **ESISRefinementInput.swift**（84）— 下次重构输入快照（`refinementInput`）与批提示回合上限（`refinementPromptBatchTurns`）。
+- **ESISRefinementRecompose.swift**（165）— 重组：`refinementRecomposition` 重建一个 topic 子树所需的节点、回执与范围。
+- **ESISRefinementInbox.swift**（223）— 收件箱与到期房间：`refinementInbox` / `refinementRooms` / `refinementRefinedRoomIDs` / `refinementTopicSummaries` / `refinementRoomAudit`。
+- **ESISRefinementDependency.swift**（128）— 依赖复查：`refinementRecheck`（被取代/退休节点的下游依赖重查与重锚）与 `isKnowledgeOnlyGeneration`。
+- **ESISRefinementRooms.swift**（107）— 房间边界移动：`ensureRefinementRoom` / `reopenRefinementRoom` / `reassignRefinementTurns`。
 - **ESISRefinementEngine.swift**（465）— IS 重构引擎编排：围绕 applyRefinement 构建模型材料、RefinementPlanCodec 计划 JSON 编解码、缺陷回填与有界重试（refinementDefects / refinementRecheck），并报告本轮读数（不落库）。
 - **ESISRefinementGeneration.swift**（472）— IS 换代：copyRefinementGeneration（SQLite 在线备份）→ buildKnowledgeGeneration（新空库只带知识节点/修订/引文/边/关键词与旧代血缘）→ swapRefinementGeneration（换入 live，旧库留备份）；含 refinementStoreFingerprint（计数＋highwater）与 live 增长拒绝。
 - **ESISRefinementSweep.swift**（100）— 同代保留窗清理（来源护栏 3）：按 7 天保留期删除 per-request 行（demand / retrieval_settlements / settlements 等），不碰知识节点与 append-only 表。
