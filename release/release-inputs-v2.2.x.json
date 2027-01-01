@@ -2681,6 +2681,18 @@
       "output": "docs/acceptance/three_layer_20270101/attempt2/trace_excerpt.log"
     },
     {
+      "path": "docs/acceptance/three_layer_20270101/attempt3/t1_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt3/t1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt3/t2_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt3/t2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt3/trace_excerpt.log",
+      "output": "docs/acceptance/three_layer_20270101/attempt3/trace_excerpt.log"
+    },
+    {
       "path": "docs/architecture/EXECUTION_RUNTIME_DESIGN_V16.md",
       "output": "docs/architecture/EXECUTION_RUNTIME_DESIGN_V16.md"
     },

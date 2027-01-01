@@ -54,3 +54,22 @@
 | `three_layer_20270101/attempt2/trace_excerpt.log` | 2027-01-01 17:12:40–17:19:20 之间 `vc3l-*` 会话与对应 `[MLX]` 行（143 行，过滤后） |
 | `three_layer_20270101/attempt2/s0_exe_sha.txt` | 装机二进制 sha256（与 §0 一致） |
 | 工作区（不入仓）：`attempt1_void/`、`attempt2/s3_kill_time.txt` 等 | Attempt 1 作废快照；kill 时刻 |
+
+## 6. Attempt 3（诊断补跑，2027-01-01 17:57–17:58，非预注册判据）
+
+为了看 `[RENDER_SHAPE]` 何时能从 `action=first` 变成 `append`，在同一 build 93 / live 实例上做了一组带
+「会话形态」的诊断（session `vc3l-b1`，3 条消息起：`u0` 算术题、`a0` 答案、`u1` 带 nonce 的问题）：
+
+- T1：`messages=3`，`[MLX] session=b1/main … reuse=false cacheHitTokens=0 mode=cold promptTokens=1407`；
+  `[ELEMENT_PREFIX] elements=1 replaced=0`（助手短文本未被元素折叠改写）。
+- T2：`messages=5`（把 T1 的回答原样回传 + 追问），
+  `[RENDER_SHAPE] session=vc3l-b1 prev=3 cur=5 lcp=3 action=append` —— **append 出现了**；
+  但 `[MLX] reuseMiss count=true fp=true prefix=false`、
+  `[MLX] prefixMismatch index=3 role=assistant`、
+  `prefixDiff index=3 … stored(role=assistant,len=192) incoming(role=assistant,len=98) stored='根据协议第6条…' incoming='[Earlier turn t1 digest]'`；
+  结果仍是 `reuse=false cacheHitTokens=0 mode=cold promptTokens=4018`。
+- 读法：进程内已有同 session 的历史（`history=4 incoming=5`），匹配卡在 index 3 —— 引擎里存的是
+  T1 的**原文**回答，而本轮 digest 把回传的 assistant 消息**折叠成了 digest**，两者字节不等 → 前缀门判 false。
+  也就是说：要复用需要「上一轮 assistant 的入账字节」与「本轮渲染后的字节」一致；本装置的 digest 折叠
+  改变了它（build 47 的读数里 `[ELEMENT_PREFIX] replaced=1` 之后仍 `reuse=true`，差别在 fold 的时机/条件）。
+- 判据未变：物理层仍未通过。证据：`three_layer_20270101/attempt3/`（2 个响应 + 50 行 trace 摘录）。
