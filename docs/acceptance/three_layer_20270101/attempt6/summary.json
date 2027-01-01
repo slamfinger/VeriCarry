@@ -1,0 +1,56 @@
+{
+ "session": "vc3l-h1",
+ "time": "2027-01-01 18:24:23",
+ "checks": [
+  {
+   "label": "S0 /v1/models 200 and local loaded",
+   "ok": true,
+   "detail": "http=200 state=loaded"
+  },
+  {
+   "label": "S1 real generation (no answer_reuse, answer has nonce)",
+   "ok": true,
+   "detail": "http=200 answer='VC93-78CF' line={'reuse': False, 'hit': 0, 'eff': '0.00', 'mode': 'cold', 'prompt': 2701, 'ts': '2027-01-01 18:23:42'}"
+  },
+  {
+   "label": "S2 digest transition = first inconsistency (reuse=false)",
+   "ok": true,
+   "detail": "http=200 tool_call=call_f499602727b14f20a2adcc30f20cd15f line={'reuse': False, 'hit': 0, 'eff': '0.00', 'mode': 'cold', 'prompt': 3300, 'ts': '2027-01-01 18:23:46'}"
+  },
+  {
+   "label": "S3 tool-leg continuation reuses prefix (reuse=true, cacheHitTokens>0)",
+   "ok": true,
+   "detail": "http=200 line={'reuse': True, 'hit': 3331, 'eff': '0.99', 'mode': 'prefix', 'prompt': 24, 'ts': '2027-01-01 18:23:47'} usage.cached_tokens=3331"
+  },
+  {
+   "label": "S3b app restarted and listener back",
+   "ok": true,
+   "detail": "http=200"
+  },
+  {
+   "label": "S3c local model loaded after restart",
+   "ok": true,
+   "detail": "state=loaded"
+  },
+  {
+   "label": "S4 after SIGKILL: answer_reuse=true, model_calls=0, same answer, no [MLX] line",
+   "ok": true,
+   "detail": "answer_reuse=True model_calls=0 settlement=ECDF31D6-F07C-4909-AEE4-66F027F2793B same_answer=True mlx_lines 3->3"
+  },
+  {
+   "label": "S5 negative control: no answer_reuse, real generation",
+   "ok": true,
+   "detail": "http=200 answer='VC93-C1CF' line={'reuse': False, 'hit': 0, 'eff': '0.00', 'mode': 'cold', 'prompt': 2724, 'ts': '2027-01-01 18:24:07'}"
+  },
+  {
+   "label": "S6 post-restart digest transition (reuse=false)",
+   "ok": true,
+   "detail": "http=200 tool_call=call_7b02a4ff6e31459787fd1aad5901c753 line={'reuse': False, 'hit': 0, 'eff': '0.00', 'mode': 'cold', 'prompt': 3297, 'ts': '2027-01-01 18:24:11'}"
+  },
+  {
+   "label": "S7 post-restart tool-leg continuation reuses prefix",
+   "ok": true,
+   "detail": "http=200 line={'reuse': True, 'hit': 3328, 'eff': '0.99', 'mode': 'prefix', 'prompt': 24, 'ts': '2027-01-01 18:24:23'} usage.cached_tokens=3328"
+  }
+ ]
+}

@@ -61,6 +61,24 @@ tools/run_isolated_tests.sh --app <...> --base-xctestrun <...> \
 
 trace 原件在运行机 `~/.vericarry/logs/native_mlx_trace.log*`，**不入仓**；重跑需要安装对应 build、用 Codex CLI（或直连 `/v1/responses`）对本地 MLX 模型发多轮请求，然后读 `[MLX] session=… reuse=… cacheHitTokens=…` 与 `[ELEMENT_PREFIX]`／`[RENDER_SHAPE]`／`DIGEST_*` 标签。重跑得到的是**新窗口的新读数**，不能与 PACK 47 / 49 的旧窗口逐行对账。
 
+### 2.6 build 93 三层统一链（修正装置：tool-leg continuation）
+
+```bash
+python3 tools/three_layer_probe.py --session vc3l-h1 --kill-restart --out <dir>
+```
+
+需要：运行中的 VeriCarry（build 93，`:8000`）且 `local` 已 loaded（重启后脚本用 `POST /v1/vericarry/models/load`
+载入 `ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit`）；`--app` 指向安装的 app；trace 默认 `~/.vericarry/logs/native_mlx_trace.log`。
+脚本按 §8 的步序发请求并逐条打印 PASS/FAIL（S0 模型就绪 / S1 真实生成 / S2 digest 转换 miss / S3 tool 续接 `reuse=true` /
+S4 SIGKILL 后同问句 `answer_reuse=true model_calls=0` / S5 负控 / S6–S7 重启后的转换与复用）。
+`--kill-restart` 会 `kill -9` 并重新打开 app（中断正在使用该网关的其他会话）；不要它则只跑到 S3。
+
+**坑（装置，不是产品）**：**一个请求走完一个 turn** 的装置读不到 `reuse=true` —— settle 即写 digest，
+下一请求把上一 turn 折成 `[Earlier turn tN digest]`（或 `[Earlier turn tN]` 指针），每请求都是一次 raw↔digest 转换
+（`HTTPServerDigestRendering.swift` 注释：转换「rewires committed bytes once per transition」）。
+要读到物理前缀命中，必须在同一 turn 内用 tool 腿续接（`[SETTLE_SKIP] … reason=tool_leg` 不结算、不写 digest）。
+见 [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md) §7–§9。
+
 ### 2.5 100 轮 Digest 实验
 
 需要语料（`ES-IS-research:evidence/spike-a-h100-deeppress-20261122` 的 turns / needle / keys，private）、独立 `VERICARRY_HOME` 与端口、安装版 App、云端模型密钥（warm 用 `qwen3.6-flash`，第 101 轮用 `deepseek-v4.1-flash-1017`）。记录：`ES-IS-research:docs/research/prefix/DIGEST_SUFFICIENCY_100TURN_20261212.md`。

@@ -65,6 +65,7 @@
 ## 5. 当前版本（build 91 / 92）的读数状态
 
 - build 51（2026-12-21）的 6 次真实 `/v1/responses` 请求全部 `[ELEMENT_PREFIX] rule=v4`、`legs_replaced` 4–5、`[RENDER_SHAPE] action=append`（[PACK 51](../releases/PACK_v2.2.8-build51_20261221.md)）；build 52 有形状门的实机对照。两者早于 build 91，同样不自动升级。
+- **build 93（2027-01-01）**：`three_layer_20270101/attempt4|5|6`（[THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md) §7–§9）——本机 MLX，digest 转换（`DIGEST_SPAN folded>0`）之后同一 turn 的 tool 腿续接 `reuse=true`，`cacheHitTokens=3289 / 3331 / 5758 / 5882`，`cacheEff=0.99–1.00`，`mode=prefix`，`promptTokens=18–24`；每个转换点（`reuseMiss prefix=false`，raw↔digest 改写）各一次。**不跨进程**（重启后重新 prefill）。
 - **build 91 装机件未发真模型请求**（[PACK 91](../releases/PACK_v2.2.8-build91_20270101.md)「未证 / 边界」）；build 92（`main` `403d798a`）只有构建/打包记录，未做真机模型请求。当前 `main` 上**没有**与 KV-1／KV-2 同口径的新读数。
 - trace 原件在运行机 `~/.vericarry/logs/native_mlx_trace.log*`，不入仓；窗口随日志轮转滚动。
 

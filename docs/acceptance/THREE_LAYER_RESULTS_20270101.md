@@ -142,3 +142,24 @@ live 实例（`~/.vericarry`，`:8000`）；模型 `local` = `ornith-ai/Ornith-1
 **边界**：n=1 链；单模型（本机 MLX）、单 build 93、单二进制 hash；G3/G7 的命中发生在同一 turn 的 tool 续接（无新 settle、无新 digest），新 turn digest 落地仍会有一次转换 miss（§7 S4）；重启后的 G7 命中来自同进程内 G6 的 prefill，**不宣称跨进程 KV 持久化**；不宣称统计显著。
 
 **证据**：`three_layer_20270101/attempt5/`（g1_s1…g1_s7 的 14 个请求/响应 JSON、kill/restart/load 时刻、exe sha、138 行 trace 摘录）。
+
+
+## 9. Attempt 6（2027-01-01 18:23–18:24，脚本复跑 n=2：`tools/three_layer_probe.py`）
+
+仓内脚本 `python3 tools/three_layer_probe.py --session vc3l-h1 --kill-restart --out <dir>` 在同一 build 93 / live 实例上复跑 §8 的链
+（新会话 `vc3l-h1`、负控 `vc3l-h1n`、nonce 随机）。10 条判据全部 PASS，脚本退出码 0。
+
+| 步 | 判据 | 读数 | 判定 |
+|---|---|---|---|
+| S0 | `/v1/models` 200，`local.state=loaded` | 200，loaded | PASS |
+| S1 | 真实生成、无 `answer_reuse`、答含 nonce | `reuse=false cold promptTokens=2701`，答 `VC93-78CF` | PASS |
+| S2 | digest 转换（首次不一致） | `reuse=false cold promptTokens=3300`，tool_call `call_f499602727b14f20a2adcc30f20cd15f` | PASS |
+| S3 | tool 续接复用 | `reuse=true cacheHitTokens=3331 cacheEff=0.99 mode=prefix promptTokens=24`（usage cached 3331） | PASS |
+| S3b/c | SIGKILL → 重开 → 载权重 | 监听 200；`local.state=loaded` | PASS |
+| S4 | 重发 S1：`answer_reuse=true`、`model_calls=0`、答案同 S1、无 `[MLX]` 行 | settlement `ECDF31D6-F07C-4909-AEE4-66F027F2793B`，same_answer=true，mlx_lines 3→3 | PASS |
+| S5 | 负控：无 `answer_reuse`、真实生成 | `reuse=false cold promptTokens=2724`，答 `VC93-C1CF` | PASS |
+| S6 | 重启后 digest 转换 | `reuse=false cold promptTokens=3297` | PASS |
+| S7 | 重启后 tool 续接复用 | `reuse=true cacheHitTokens=3328 cacheEff=0.99 mode=prefix promptTokens=24` | PASS |
+
+这是 §8 的第二次独立会话复跑（n=2）：同形读数（3331 / 3328 的差来自随机 nonce 的分词长度）。
+证据：`three_layer_20270101/attempt6/`（14 个请求/响应 JSON、`summary.json`、135 行 trace 摘录）。
