@@ -4,7 +4,8 @@
 **结论（按预注册 §5 判据）**：**链在 S2 / S6 失败——三层未闭合**。
 其中 **S4（SIGKILL 后同问句零模型调用取回同答案）通过**、负控 S5 通过；**物理增量前缀复用（S2 / S6）未出现**。
 
-> **后补（同日 18:16，§7 Attempt 4）**：上面是「每请求一个 turn」装置的读数。该装置里每次请求都是一次 raw↔digest 转换（settle-time digest 写入 → 下一轮替换），前缀门必然 false —— **装置错，不是物理层不会复用**。改用同一 turn 内的工具腿续接后，build 93 上读到 `reuse=true cacheHitTokens=3289 / 5758 / 5882`（见 §7）。
+> **后补（同日 18:16，§7 Attempt 4）**：上面是「每请求一个 turn」装置的读数。该装置里每次请求都是一次 raw↔digest 转换（settle-time digest 写入 → 下一轮替换），前缀门必然 false —— **装置错，不是物理层不会复用**。改用同一 turn 内的工具腿续接后，build 93 上读到 `reuse=true cacheHitTokens=3289 / 5758 / 5882`（见 §7）；
+> 同日 18:21–18:22 的 **§8 Attempt 5** 在该装置下把三层接成一条链（L1 生成并结算 → L2 SIGKILL 后零调用 → L3 digest 转换后 `cacheHitTokens=3331`，重启后再一次）。
 
 ## 0. 运行身份
 
@@ -114,3 +115,30 @@ S4→S5→S6 说明命中不是一次性的：S5、S6 连续两次命中（第�
 - 仍不宣称 token 节省比例/时延收益的统计口径，只报引擎上报的 `cacheHitTokens` 与 usage `cached_tokens`。
 
 **证据**：`three_layer_20270101/attempt4/`（f1_s1…f1_s6 的请求/响应 JSON + 138 行 trace 摘录，含 6 条 `[MLX] session=f1/main` 行、2 条 `reuseMiss`/`prefixDiff`、渲染形状与 digest 行）。
+
+
+## 8. Attempt 5（2027-01-01 18:21–18:22，修正装置下的三层统一链，build 93 live）
+
+**身份**：build 93，`/Applications/VeriCarry.app` sha256 `303d436d63cb79ab273558726a48e666ce5b460e0cd53ac4f9d4adf51cf86034`；
+live 实例（`~/.vericarry`，`:8000`）；模型 `local` = `ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit`；
+进程 P1 pid 37687 →（18:21:28 `kill -9`）→ 18:21:40 重开 P2 pid 40970 → 18:21:45 `POST /v1/vericarry/models/load` → 18:21:57 `state=loaded`；
+会话 `vc3l-g1`（G1–G4）与 `vc3l-g1n`（负控 + 重启后 L3）。
+
+| 步 | 进程 | 请求 | 读数（trace `[MLX]` 行 / 响应） |
+|---|---|---|---|
+| G1 | P1 | `vc3l-g1` 1 msg，nonce `VC93-G1Q7` | `reuse=false ttft=6174ms cacheHitTokens=0 mode=cold promptTokens=2715`；答 `VC93-G1Q7` |
+| G2 | P1 | 3 msgs（+q2，带 `tools=[echo]`、`tool_choice=echo`） | digest 转换（`DIGEST_SPAN folded=1`，turn 1 → `[Earlier turn t1 digest]`）→ `reuse=false ttft=3333ms promptTokens=3300`；返回 tool_call `call_0a66a64d78644f069041e959e14cdf01` |
+| G3 | P1 | 5 msgs（+assistant tool_call + `tool` 回执） | `RENDER_SHAPE append lcp=3` → **`reuse=true ttft=152ms cacheHitTokens=3331 cacheEff=0.99 mode=prefix promptTokens=24`**（usage `cached_tokens=3331`） |
+| G4 | P2 | 重发 G1 的同一请求（完全同文） | `answer_reuse=true`、`model_calls=0`、`settlement_id=4C732212-75CB-4609-841B-19176C458202`、`demand_id=93083d4e…`，答案 `VC93-G1Q7`（与 G1 相等，0.04 s）；trace `[TURN_FOLDED] disposition=fingerprint` + `[IS_REUSE] … model_calls=0`；该时刻**无 `[MLX]` 行** |
+| G5 | P2 | 负控 `vc3l-g1n` 新问句 nonce `VC93-G1Z3` | 无 `answer_reuse`；`reuse=false ttft=6376ms promptTokens=2711`；答 `VC93-G1Z3` |
+| G6 | P2 | 3 msgs + tools（`tool_choice=echo`） | digest 转换 → `reuse=false ttft=3311ms promptTokens=3300`；返回 tool_call `call_ed4f4cbe8f5941c3a5ba6716edbeaa16` |
+| G7 | P2 | 5 msgs（+tool_call + `tool` 回执） | **`reuse=true ttft=152ms cacheHitTokens=3331 cacheEff=0.99 mode=prefix promptTokens=24`**（usage `cached_tokens=3331`） |
+
+**判读**：
+1. **L1** 真实本地模型生成并结算（G1–G3；G4 的 `settlement_id` 4C732212 消费同一 `demand_id` 93083d4e…）。
+2. **L2** SIGKILL → 冷重启 → 重新载权重之后，同问句 `answer_reuse=true`、`model_calls=0`、答案与 G1 相等、trace 无模型行（G4）；负控 G5 不得复用、真实生成。
+3. **L3** digest 替换后的物理前缀复用：G2（digest 转换，首次不一致，cold 3300）→ G3 `reuse=true cacheHitTokens=3331`；重启后再一次 G6（cold 3300）→ G7 `reuse=true cacheHitTokens=3331`。
+
+**边界**：n=1 链；单模型（本机 MLX）、单 build 93、单二进制 hash；G3/G7 的命中发生在同一 turn 的 tool 续接（无新 settle、无新 digest），新 turn digest 落地仍会有一次转换 miss（§7 S4）；重启后的 G7 命中来自同进程内 G6 的 prefill，**不宣称跨进程 KV 持久化**；不宣称统计显著。
+
+**证据**：`three_layer_20270101/attempt5/`（g1_s1…g1_s7 的 14 个请求/响应 JSON、kill/restart/load 时刻、exe sha、138 行 trace 摘录）。
