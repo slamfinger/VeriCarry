@@ -69,3 +69,18 @@
 1. **运行环境**：用户已在**本机 live 实例**启动本地 MLX 模型（`GET /v1/models`：`local` → `ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit`，`state=loaded`），模型 35B 重复装载不划算。本轮用 live 实例（`~/.vericarry`，`:8000`）做实验，不另起隔离 home。隔离 home（`:8321`）方案留给公开复现装置，本轮不跑。**live 库会写入带 `vc3l-` 前缀的实验轮次**，其余数据不动。
 2. **步骤重排**：原 S4 是 `answer_reuse` 零调用轮，不产生新的 KV（无模型调用就没有经过模型的前缀）；在原 S5 直接续接不可能命中物理前缀。故把**物理复用轮移到同一进程的相邻两轮**（S2：S1 后同会话第 2 轮；S6：S5 负控后同会话第 2 轮），并保留 S4 的零调用跨进程判据与 S5 负控。判据本身不变（`reuse=true` + `cacheHitTokens>0`；`answer_reuse=true` + `model_calls=0`；负控不得 reuse）。
 3. **模型装载**：S4 允许在发问前先 load 模型权重（不生成、不计 `model_calls`）——重启后进程内模型未加载，不 load 则请求无法到达 IS 复用判定。
+
+## 9. Attempt 1 作废与跑中修订（2027-01-01 17:08–17:10，作废重跑）
+
+**Attempt 1 = 作废**（装置缺陷，不是产品失败）：S1／S2 的 `/v1/chat/completions` 未带 `session_id`。
+HTTPServer Identity Resolution（`HTTPServer.swift` `resolveExecutionIdentity` 规则 5）对没有显式 Session
+的请求 mint `openai-request:<uuid>` 请求级身份，按设计不参与跨请求 KV 复用。读数为：
+S1 `[MLX] session=8dfa39/main … mode=cold cacheHitTokens=0 promptTokens=887`；
+S2 `[MLX] session=41a1ea/main … reuse=false cacheHitTokens=0 mode=cold promptTokens=2916`；
+两次 `[ELEMENT_PREFIX] elements=0 replaced=0`。两轮落在不同 request-scoped 会话里，物理复用判据无法评估。
+原样保留响应与 trace 快照（工作区 `attempt1_void/`）。
+
+**修订（只改装置，不改判据）**：本实验所有 chat 请求体都带显式 `"session_id": "vc3l-…"`
+（`RequestIdentityRules.resolveExplicitSession` 读 `session_id`；S2／S6 的第二轮与第一轮共用同一
+`session_id`）。重跑完整链 S0–S6，记作 Attempt 2；Attempt 2 换用新 nonce `VC93-4M8P`
+（负控 `VC93-6B2D`），避免命中 Attempt 1 已结算的问句。
