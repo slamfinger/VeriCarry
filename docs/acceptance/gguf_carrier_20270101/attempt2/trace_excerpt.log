@@ -1,0 +1,250 @@
+[2027-01-01 19:32:05.079] [IS_PHASE] scope=vcgguf-g2 roots=1ms notes=12ms objects=20ms chat=22ms turns=23ms settlements=25ms bindings=26ms settle=30ms
+[2027-01-01 19:32:05.080] [IS] contextInject scope=vcgguf-g2 index=0 block_index=0 bytes=7267 candidateBytes=7267 replay=0 demand=95f5bd9dc336 demand_origin=rendered_snapshot
+[2027-01-01 19:32:05.082] [PROMPT_SHAPE] session=vcgguf-g2 messages=1 live_elements=0
+[2027-01-01 19:32:05.083] [DIGEST_PREFIX] session=vcgguf-g2 mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 19:32:05.083] [ELEMENT_PREFIX] session=vcgguf-g2 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9549 total_out=9549 unit=bytes rule=v4
+[2027-01-01 19:32:05.083] [DIGEST_PREFIX] session=vcgguf-g2 substituted=1 messages=1
+[2027-01-01 19:32:05.083] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vcgguf-g2
+[2027-01-01 19:32:05.084] [PROMPT_SHAPE] session=vcgguf-g2 messages=1 live_elements=0
+[2027-01-01 19:32:05.084] [DIGEST_PREFIX] session=vcgguf-g2 mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 19:32:05.084] [ELEMENT_PREFIX] session=vcgguf-g2 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9549 total_out=9549 unit=bytes rule=v4
+[2027-01-01 19:32:05.084] [DIGEST_REFRESH] session=vcgguf-g2 messages=1->1
+[2027-01-01 19:32:05.084] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vcgguf-g2
+[2027-01-01 19:32:05.084] [LC] STATE_TRANSITION r=8c256049 s=vcgguf-g2 from=QUEUED to=RUNNING
+[2027-01-01 19:32:08.676] [llama.cpp] 13.16.714.360 I slot print_timing: id  0 | task 21561 | n_gen =    161, tg =  53.07 t/s, tg_3s =  53.40 t/s
+[2027-01-01 19:32:11.686] [llama.cpp] 13.19.724.236 I slot print_timing: id  0 | task 21561 | n_gen =    323, tg =  53.44 t/s, tg_3s =  53.82 t/s
+[2027-01-01 19:32:14.698] [llama.cpp] 13.22.736.811 I slot print_timing: id  0 | task 21561 | n_gen =    486, tg =  53.66 t/s, tg_3s =  54.11 t/s
+[2027-01-01 19:32:17.705] [llama.cpp] 13.25.743.795 I slot print_timing: id  0 | task 21561 | n_gen =    650, tg =  53.88 t/s, tg_3s =  54.54 t/s
+[2027-01-01 19:32:20.715] [llama.cpp] 13.28.753.875 I slot print_timing: id  0 | task 21561 | n_gen =    813, tg =  53.94 t/s, tg_3s =  54.15 t/s
+[2027-01-01 19:32:23.724] [llama.cpp] 13.31.762.875 I slot print_timing: id  0 | task 21561 | n_gen =    975, tg =  53.92 t/s, tg_3s =  53.84 t/s
+[2027-01-01 19:32:26.726] [llama.cpp] 13.34.764.692 I slot print_timing: id  0 | task 21561 | n_gen =   1136, tg =  53.88 t/s, tg_3s =  53.63 t/s
+[2027-01-01 19:32:29.729] [llama.cpp] 13.37.767.533 I slot print_timing: id  0 | task 21561 | n_gen =   1296, tg =  53.81 t/s, tg_3s =  53.28 t/s
+[2027-01-01 19:32:32.739] [llama.cpp] 13.40.777.229 I slot print_timing: id  0 | task 21561 | n_gen =   1455, tg =  53.70 t/s, tg_3s =  52.83 t/s
+[2027-01-01 19:32:34.374] [DIGEST_PREFIX] session=vcgguf-g2 scheduled_turn=1
+[2027-01-01 19:32:34.374] ℹ️ [digest] 尝试开始 vcgguf-g2#1，第 1 次，队里 1 轮
+[2027-01-01 19:32:34.377] ℹ️ [digest] 完成 vcgguf-g2#1（mechanical，elapsed_ms=2），摘要已落库
+[2027-01-01 19:32:34.378] [DIGEST_WARM] session=vcgguf-g2 turn=1 mode=mechanical wrote=1 elapsed_ms=2
+[2027-01-01 19:32:34.378] [LC] RELEASED r=8c256049 s=vcgguf-g2 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 19:32:34.448] [IS_PHASE] scope=vcgguf-g2 roots=0ms notes=2ms objects=8ms chat=10ms turns=10ms settlements=12ms bindings=19ms settle=21ms
+[2027-01-01 19:32:34.448] [IS] contextInject scope=vcgguf-g2 index=2 block_index=2 bytes=6896 candidateBytes=6896 replay=0 demand=94ce4b3c98aa demand_origin=rendered_snapshot
+[2027-01-01 19:32:34.450] [PROMPT_SHAPE] session=vcgguf-g2 messages=3 live_elements=1
+[2027-01-01 19:32:34.450] [DIGEST_PREFIX] session=vcgguf-g2 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:32:34.450] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2
+[2027-01-01 19:32:34.451] [DIGEST_SPAN] session=vcgguf-g2 span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5352 decision_out=5405 prefix_sha=e3b0c44298fc1c14 out_sha=176b0af4fcb41982
+[2027-01-01 19:32:34.451] [ELEMENT_PREFIX] session=vcgguf-g2 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9369 total_out=9369 unit=bytes rule=v4
+[2027-01-01 19:32:34.451] [SHAPE] session=vcgguf-g2 wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=0
+[2027-01-01 19:32:34.451] [DIGEST_PREFIX] session=vcgguf-g2 substituted=1 messages=3
+[2027-01-01 19:32:34.451] [RENDER_SHAPE] session=vcgguf-g2 prev=0 cur=3 lcp=0 head=a2d75d7fc33f42a7 action=first
+[2027-01-01 19:32:34.452] [PROMPT_SHAPE] session=vcgguf-g2 messages=3 live_elements=1
+[2027-01-01 19:32:34.452] [DIGEST_PREFIX] session=vcgguf-g2 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:32:34.452] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2
+[2027-01-01 19:32:34.452] [DIGEST_SPAN] session=vcgguf-g2 span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5352 decision_out=5405 prefix_sha=e3b0c44298fc1c14 out_sha=176b0af4fcb41982
+[2027-01-01 19:32:34.452] [ELEMENT_PREFIX] session=vcgguf-g2 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9369 total_out=9369 unit=bytes rule=v4
+[2027-01-01 19:32:34.453] [DIGEST_REFRESH] session=vcgguf-g2 messages=3->3
+[2027-01-01 19:32:34.453] [LC] STATE_TRANSITION r=53860a2a s=vcgguf-g2 from=QUEUED to=RUNNING
+[2027-01-01 19:32:40.914] [llama.cpp] 13.48.952.481 I slot print_timing: id  0 | task 23105 | n_gen =    161, tg =  53.26 t/s, tg_3s =  53.59 t/s
+[2027-01-01 19:32:42.142] [llama.cpp] slot print_timing: id  0 | task 23105 |   graph reallocs =          0    /     0        (same size) / (changed size)
+[2027-01-01 19:32:42.143] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vcgguf-g2 settlement_written=0 turn_index=0
+[2027-01-01 19:32:42.143] [LC] RELEASED r=53860a2a s=vcgguf-g2 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 19:32:42.184] [IS_PHASE] scope=vcgguf-g2 roots=0ms notes=2ms objects=6ms chat=8ms turns=8ms settlements=10ms
+[2027-01-01 19:32:42.184] [IS] contextInject scope=vcgguf-g2 index=2 block_index=2 bytes=6896 candidateBytes=6896 replay=1 demand=94ce4b3c98aa demand_origin=rendered_snapshot
+[2027-01-01 19:32:42.184] [ROUND_ADOPT] session=vcgguf-g2 user_row=271 action=same_pair
+[2027-01-01 19:32:42.185] [PROMPT_SHAPE] session=vcgguf-g2 messages=5 live_elements=2
+[2027-01-01 19:32:42.185] [DIGEST_PREFIX] session=vcgguf-g2 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:32:42.185] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2
+[2027-01-01 19:32:42.185] [DIGEST_SPAN] session=vcgguf-g2 span=in_place folded=1 kept=5 need=2 prefix_messages=0 prefix_chars=0 decision_in=5411 decision_out=5464 prefix_sha=e3b0c44298fc1c14 out_sha=176b0af4fcb41982
+[2027-01-01 19:32:42.186] [ELEMENT_PREFIX] session=vcgguf-g2 elements=1 replaced=0 legs=1 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9486 total_out=9486 unit=bytes rule=v4
+[2027-01-01 19:32:42.186] [SHAPE] session=vcgguf-g2 wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=1
+[2027-01-01 19:32:42.186] [DIGEST_PREFIX] session=vcgguf-g2 substituted=1 messages=5
+[2027-01-01 19:32:42.186] [RENDER_SHAPE] session=vcgguf-g2 prev=3 cur=5 lcp=3 head=2c9c7cc5c2343b3d action=append
+[2027-01-01 19:32:42.186] [PROMPT_SHAPE] session=vcgguf-g2 messages=5 live_elements=2
+[2027-01-01 19:32:42.186] [DIGEST_PREFIX] session=vcgguf-g2 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:32:42.187] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2
+[2027-01-01 19:32:42.187] [DIGEST_SPAN] session=vcgguf-g2 span=in_place folded=1 kept=5 need=2 prefix_messages=0 prefix_chars=0 decision_in=5411 decision_out=5464 prefix_sha=e3b0c44298fc1c14 out_sha=176b0af4fcb41982
+[2027-01-01 19:32:42.187] [ELEMENT_PREFIX] session=vcgguf-g2 elements=1 replaced=0 legs=1 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9486 total_out=9486 unit=bytes rule=v4
+[2027-01-01 19:32:42.187] [DIGEST_REFRESH] session=vcgguf-g2 messages=5->5
+[2027-01-01 19:32:42.187] [LC] STATE_TRANSITION r=c9a0bc2f s=vcgguf-g2 from=QUEUED to=RUNNING
+[2027-01-01 19:32:45.448] [llama.cpp] 13.53.486.087 I slot print_timing: id  0 | task 23336 | n_gen =    161, tg =  53.11 t/s, tg_3s =  53.44 t/s
+[2027-01-01 19:32:48.460] [llama.cpp] 13.56.498.375 I slot print_timing: id  0 | task 23336 | n_gen =    318, tg =  52.61 t/s, tg_3s =  52.12 t/s
+[2027-01-01 19:32:51.478] [llama.cpp] 13.59.517.032 I slot print_timing: id  0 | task 23336 | n_gen =    468, tg =  51.64 t/s, tg_3s =  49.69 t/s
+[2027-01-01 19:32:54.482] [llama.cpp] 14.02.520.910 I slot print_timing: id  0 | task 23336 | n_gen =    618, tg =  51.21 t/s, tg_3s =  49.94 t/s
+[2027-01-01 19:32:57.484] [llama.cpp] 14.05.522.599 I slot print_timing: id  0 | task 23336 | n_gen =    769, tg =  51.03 t/s, tg_3s =  50.31 t/s
+[2027-01-01 19:33:00.495] [llama.cpp] 14.08.533.779 I slot print_timing: id  0 | task 23336 | n_gen =    919, tg =  50.83 t/s, tg_3s =  49.81 t/s
+[2027-01-01 19:33:00.800] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vcgguf-g2 settlement_written=0 turn_index=0
+[2027-01-01 19:33:00.800] [LC] RELEASED r=c9a0bc2f s=vcgguf-g2 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 19:33:00.846] [IS_PHASE] scope=vcgguf-g2 roots=0ms notes=2ms objects=7ms chat=8ms turns=9ms settlements=11ms
+[2027-01-01 19:33:00.846] [IS] contextInject scope=vcgguf-g2 index=2 block_index=2 bytes=6896 candidateBytes=6896 replay=1 demand=94ce4b3c98aa demand_origin=rendered_snapshot
+[2027-01-01 19:33:00.846] [ROUND_ADOPT] session=vcgguf-g2 user_row=271 action=same_pair
+[2027-01-01 19:33:00.847] [PROMPT_SHAPE] session=vcgguf-g2 messages=7 live_elements=3
+[2027-01-01 19:33:00.847] [DIGEST_PREFIX] session=vcgguf-g2 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:33:00.847] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2
+[2027-01-01 19:33:00.847] [DIGEST_SPAN] session=vcgguf-g2 span=in_place folded=1 kept=7 need=2 prefix_messages=0 prefix_chars=0 decision_in=5470 decision_out=5523 prefix_sha=e3b0c44298fc1c14 out_sha=176b0af4fcb41982
+[2027-01-01 19:33:00.847] [ELEMENT_PREFIX] session=vcgguf-g2 elements=2 replaced=0 legs=2 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9603 total_out=9603 unit=bytes rule=v4
+[2027-01-01 19:33:00.848] [SHAPE] session=vcgguf-g2 wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=2
+[2027-01-01 19:33:00.848] [DIGEST_PREFIX] session=vcgguf-g2 substituted=1 messages=7
+[2027-01-01 19:33:00.848] [RENDER_SHAPE] session=vcgguf-g2 prev=5 cur=7 lcp=5 head=0a471ac5043d0369 action=append
+[2027-01-01 19:33:00.848] [PROMPT_SHAPE] session=vcgguf-g2 messages=7 live_elements=3
+[2027-01-01 19:33:00.848] [DIGEST_PREFIX] session=vcgguf-g2 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:33:00.848] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2
+[2027-01-01 19:33:00.849] [DIGEST_SPAN] session=vcgguf-g2 span=in_place folded=1 kept=7 need=2 prefix_messages=0 prefix_chars=0 decision_in=5470 decision_out=5523 prefix_sha=e3b0c44298fc1c14 out_sha=176b0af4fcb41982
+[2027-01-01 19:33:00.849] [ELEMENT_PREFIX] session=vcgguf-g2 elements=2 replaced=0 legs=2 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9603 total_out=9603 unit=bytes rule=v4
+[2027-01-01 19:33:00.849] [DIGEST_REFRESH] session=vcgguf-g2 messages=7->7
+[2027-01-01 19:33:00.849] [LC] STATE_TRANSITION r=de9593be s=vcgguf-g2 from=QUEUED to=RUNNING
+[2027-01-01 19:33:04.125] [llama.cpp] 14.12.164.035 I slot print_timing: id  0 | task 24272 | n_gen =    151, tg =  49.84 t/s, tg_3s =  50.17 t/s
+[2027-01-01 19:33:05.330] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vcgguf-g2 settlement_written=0 turn_index=0
+[2027-01-01 19:33:05.331] [LC] RELEASED r=de9593be s=vcgguf-g2 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 19:33:05.374] [IS_PHASE] scope=vcgguf-g2 roots=0ms notes=2ms objects=6ms chat=8ms turns=9ms settlements=11ms
+[2027-01-01 19:33:05.374] [IS] contextInject scope=vcgguf-g2 index=2 block_index=2 bytes=6896 candidateBytes=6896 replay=1 demand=94ce4b3c98aa demand_origin=rendered_snapshot
+[2027-01-01 19:33:05.375] [ROUND_ADOPT] session=vcgguf-g2 user_row=271 action=same_pair
+[2027-01-01 19:33:05.375] [PROMPT_SHAPE] session=vcgguf-g2 messages=9 live_elements=4
+[2027-01-01 19:33:05.376] [DIGEST_PREFIX] session=vcgguf-g2 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:33:05.376] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2
+[2027-01-01 19:33:05.376] [DIGEST_SPAN] session=vcgguf-g2 span=in_place folded=1 kept=9 need=2 prefix_messages=0 prefix_chars=0 decision_in=5478 decision_out=5531 prefix_sha=e3b0c44298fc1c14 out_sha=176b0af4fcb41982
+[2027-01-01 19:33:05.376] [ELEMENT_PREFIX] session=vcgguf-g2 elements=3 replaced=0 legs=3 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9611 total_out=9611 unit=bytes rule=v4
+[2027-01-01 19:33:05.376] [SHAPE] session=vcgguf-g2 wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=3
+[2027-01-01 19:33:05.376] [DIGEST_PREFIX] session=vcgguf-g2 substituted=1 messages=9
+[2027-01-01 19:33:05.376] [RENDER_SHAPE] session=vcgguf-g2 prev=7 cur=9 lcp=7 head=a8387f304b05b165 action=append
+[2027-01-01 19:33:05.377] [PROMPT_SHAPE] session=vcgguf-g2 messages=9 live_elements=4
+[2027-01-01 19:33:05.377] [DIGEST_PREFIX] session=vcgguf-g2 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:33:05.377] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2
+[2027-01-01 19:33:05.377] [DIGEST_SPAN] session=vcgguf-g2 span=in_place folded=1 kept=9 need=2 prefix_messages=0 prefix_chars=0 decision_in=5478 decision_out=5531 prefix_sha=e3b0c44298fc1c14 out_sha=176b0af4fcb41982
+[2027-01-01 19:33:05.377] [ELEMENT_PREFIX] session=vcgguf-g2 elements=3 replaced=0 legs=3 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9611 total_out=9611 unit=bytes rule=v4
+[2027-01-01 19:33:05.378] [DIGEST_REFRESH] session=vcgguf-g2 messages=9->9
+[2027-01-01 19:33:05.378] [LC] STATE_TRANSITION r=7dd61b60 s=vcgguf-g2 from=QUEUED to=RUNNING
+[2027-01-01 19:33:08.712] [llama.cpp] 14.16.750.687 I slot print_timing: id  0 | task 24484 | n_gen =    150, tg =  49.66 t/s, tg_3s =  49.99 t/s
+[2027-01-01 19:33:11.724] [llama.cpp] 14.19.762.300 I slot print_timing: id  0 | task 24484 | n_gen =    296, tg =  49.07 t/s, tg_3s =  48.48 t/s
+[2027-01-01 19:33:12.916] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vcgguf-g2 settlement_written=0 turn_index=0
+[2027-01-01 19:33:12.916] [LC] RELEASED r=7dd61b60 s=vcgguf-g2 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 19:33:14.684] ℹ️ [ENGINE] switch from=none to=LiquidAI/LFM2.5-24B-A2B-GGUF engine=llama cold_prefill=required
+[2027-01-01 19:33:14.754] [ENGINE] orphan_sweep found=1
+[2027-01-01 19:33:14.754] [ENGINE] orphan_kill pid=45655 parent=1 cmd=/Users/mr.simi/.vericarry/bin/llama-server --model /Users/mr.simi/.cache/huggingface/hub/models--Liq
+[2027-01-01 19:33:15.105] [llama.cpp] 0.00.029.874 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+[2027-01-01 19:33:16.068] [llama.cpp] 0.00.992.591 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+[2027-01-01 19:33:16.206] ℹ️ [ENGINE] ready engine=llama model=LiquidAI/LFM2.5-24B-A2B-GGUF exclusive=1 cold_prefill=paid
+[2027-01-01 19:33:17.504] [IS_PHASE] scope=vcgguf-g2 roots=3ms notes=13ms objects=23ms chat=25ms turns=26ms settlements=29ms
+[2027-01-01 19:33:17.505] [IS] contextInject scope=vcgguf-g2 index=0 block_index=0 bytes=7267 candidateBytes=7267 replay=0 demand=95f5bd9dc336 demand_origin=rendered_snapshot
+[2027-01-01 19:33:17.510] [PROMPT_SHAPE] session=vcgguf-g2 messages=1 live_elements=0
+[2027-01-01 19:33:17.511] [DIGEST_PREFIX] session=vcgguf-g2 mode=is_only reason=no_anchorable_client_history ledger=1 covered=1 brief=0 dense=1 history_folded=0
+[2027-01-01 19:33:17.511] [ELEMENT_PREFIX] session=vcgguf-g2 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9654 total_out=9654 unit=bytes rule=v4
+[2027-01-01 19:33:17.511] [DIGEST_PREFIX] session=vcgguf-g2 substituted=1 messages=1
+[2027-01-01 19:33:17.514] [TURN_FOLDED] session=vcgguf-g2 request=live-5f93c90 disposition=fingerprint basis=same_question_answer canonical=none
+[2027-01-01 19:33:17.580] [IS_PHASE] scope=vcgguf-g2n roots=0ms notes=9ms objects=16ms chat=18ms turns=19ms settlements=21ms bindings=23ms settle=27ms
+[2027-01-01 19:33:17.581] [IS] contextInject scope=vcgguf-g2n index=0 block_index=0 bytes=7267 candidateBytes=7267 replay=0 demand=b4bc6164368a demand_origin=rendered_snapshot
+[2027-01-01 19:33:17.582] [PROMPT_SHAPE] session=vcgguf-g2n messages=1 live_elements=0
+[2027-01-01 19:33:17.582] [DIGEST_PREFIX] session=vcgguf-g2n mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 19:33:17.582] [ELEMENT_PREFIX] session=vcgguf-g2n elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9549 total_out=9549 unit=bytes rule=v4
+[2027-01-01 19:33:17.583] [DIGEST_PREFIX] session=vcgguf-g2n substituted=1 messages=1
+[2027-01-01 19:33:17.583] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vcgguf-g2n
+[2027-01-01 19:33:17.583] [PROMPT_SHAPE] session=vcgguf-g2n messages=1 live_elements=0
+[2027-01-01 19:33:17.584] [DIGEST_PREFIX] session=vcgguf-g2n mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 19:33:17.584] [ELEMENT_PREFIX] session=vcgguf-g2n elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9549 total_out=9549 unit=bytes rule=v4
+[2027-01-01 19:33:17.584] [DIGEST_REFRESH] session=vcgguf-g2n messages=1->1
+[2027-01-01 19:33:17.584] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vcgguf-g2n
+[2027-01-01 19:33:17.584] [LC] STATE_TRANSITION r=bc4603bb s=vcgguf-g2n from=QUEUED to=RUNNING
+[2027-01-01 19:33:20.860] [llama.cpp] 0.05.784.276 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =   3172, progress = 1.00, t =   3.27 s / 970.14 tokens per second
+[2027-01-01 19:33:24.556] [llama.cpp] 0.09.480.484 I slot print_timing: id  0 | task 0 | n_gen =    143, tg =  47.06 t/s, tg_3s =  47.39 t/s
+[2027-01-01 19:33:27.576] [llama.cpp] 0.12.500.457 I slot print_timing: id  0 | task 0 | n_gen =    282, tg =  46.54 t/s, tg_3s =  46.03 t/s
+[2027-01-01 19:33:30.595] [llama.cpp] 0.15.519.216 I slot print_timing: id  0 | task 0 | n_gen =    418, tg =  46.05 t/s, tg_3s =  45.05 t/s
+[2027-01-01 19:33:33.610] [llama.cpp] 0.18.534.807 I slot print_timing: id  0 | task 0 | n_gen =    553, tg =  45.73 t/s, tg_3s =  44.77 t/s
+[2027-01-01 19:33:36.615] [llama.cpp] 0.21.540.075 I slot print_timing: id  0 | task 0 | n_gen =    686, tg =  45.43 t/s, tg_3s =  44.26 t/s
+[2027-01-01 19:33:36.663] [DIGEST_PREFIX] session=vcgguf-g2n scheduled_turn=1
+[2027-01-01 19:33:36.663] ℹ️ [digest] 尝试开始 vcgguf-g2n#1，第 1 次，队里 1 轮
+[2027-01-01 19:33:36.666] ℹ️ [digest] 完成 vcgguf-g2n#1（mechanical，elapsed_ms=2），摘要已落库
+[2027-01-01 19:33:36.666] [DIGEST_WARM] session=vcgguf-g2n turn=1 mode=mechanical wrote=1 elapsed_ms=2
+[2027-01-01 19:33:36.666] [LC] RELEASED r=bc4603bb s=vcgguf-g2n reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 19:33:36.720] [IS_PHASE] scope=vcgguf-g2n roots=0ms notes=2ms objects=7ms chat=9ms turns=9ms settlements=11ms bindings=18ms settle=19ms
+[2027-01-01 19:33:36.721] [IS] contextInject scope=vcgguf-g2n index=2 block_index=2 bytes=6896 candidateBytes=6896 replay=0 demand=fb99adbde1fd demand_origin=rendered_snapshot
+[2027-01-01 19:33:36.722] [PROMPT_SHAPE] session=vcgguf-g2n messages=3 live_elements=1
+[2027-01-01 19:33:36.722] [DIGEST_PREFIX] session=vcgguf-g2n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:33:36.722] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2n
+[2027-01-01 19:33:36.722] [DIGEST_SPAN] session=vcgguf-g2n span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5352 decision_out=5405 prefix_sha=e3b0c44298fc1c14 out_sha=6ac0f96da1df04d0
+[2027-01-01 19:33:36.722] [ELEMENT_PREFIX] session=vcgguf-g2n elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9369 total_out=9369 unit=bytes rule=v4
+[2027-01-01 19:33:36.722] [SHAPE] session=vcgguf-g2n wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=0
+[2027-01-01 19:33:36.723] [DIGEST_PREFIX] session=vcgguf-g2n substituted=1 messages=3
+[2027-01-01 19:33:36.723] [RENDER_SHAPE] session=vcgguf-g2n prev=0 cur=3 lcp=0 head=35cbd43ba7eeec81 action=first
+[2027-01-01 19:33:36.723] [PROMPT_SHAPE] session=vcgguf-g2n messages=3 live_elements=1
+[2027-01-01 19:33:36.723] [DIGEST_PREFIX] session=vcgguf-g2n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:33:36.724] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2n
+[2027-01-01 19:33:36.724] [DIGEST_SPAN] session=vcgguf-g2n span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5352 decision_out=5405 prefix_sha=e3b0c44298fc1c14 out_sha=6ac0f96da1df04d0
+[2027-01-01 19:33:36.724] [ELEMENT_PREFIX] session=vcgguf-g2n elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9369 total_out=9369 unit=bytes rule=v4
+[2027-01-01 19:33:36.724] [DIGEST_REFRESH] session=vcgguf-g2n messages=3->3
+[2027-01-01 19:33:36.724] [LC] STATE_TRANSITION r=748aba1f s=vcgguf-g2n from=QUEUED to=RUNNING
+[2027-01-01 19:33:40.249] [llama.cpp] 0.25.174.029 I slot print_timing: id  0 | task 693 | prompt processing, n_tokens =   2592, progress = 0.83, t =   3.52 s / 736.46 tokens per second
+[2027-01-01 19:33:40.432] [llama.cpp] 0.25.357.082 I slot print_timing: id  0 | task 693 | prompt processing, n_tokens =   3104, progress = 1.00, t =   3.70 s / 838.33 tokens per second
+[2027-01-01 19:33:41.944] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vcgguf-g2n settlement_written=0 turn_index=0
+[2027-01-01 19:33:41.945] [LC] RELEASED r=748aba1f s=vcgguf-g2n reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 19:33:41.987] [IS_PHASE] scope=vcgguf-g2n roots=0ms notes=2ms objects=7ms chat=8ms turns=9ms settlements=11ms
+[2027-01-01 19:33:41.987] [IS] contextInject scope=vcgguf-g2n index=2 block_index=2 bytes=6896 candidateBytes=6896 replay=1 demand=fb99adbde1fd demand_origin=rendered_snapshot
+[2027-01-01 19:33:41.987] [ROUND_ADOPT] session=vcgguf-g2n user_row=277 action=same_pair
+[2027-01-01 19:33:41.988] [PROMPT_SHAPE] session=vcgguf-g2n messages=5 live_elements=2
+[2027-01-01 19:33:41.988] [DIGEST_PREFIX] session=vcgguf-g2n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:33:41.988] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2n
+[2027-01-01 19:33:41.989] [DIGEST_SPAN] session=vcgguf-g2n span=in_place folded=1 kept=5 need=2 prefix_messages=0 prefix_chars=0 decision_in=5411 decision_out=5464 prefix_sha=e3b0c44298fc1c14 out_sha=6ac0f96da1df04d0
+[2027-01-01 19:33:41.989] [ELEMENT_PREFIX] session=vcgguf-g2n elements=1 replaced=0 legs=1 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9486 total_out=9486 unit=bytes rule=v4
+[2027-01-01 19:33:41.989] [SHAPE] session=vcgguf-g2n wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=1
+[2027-01-01 19:33:41.989] [DIGEST_PREFIX] session=vcgguf-g2n substituted=1 messages=5
+[2027-01-01 19:33:41.989] [RENDER_SHAPE] session=vcgguf-g2n prev=3 cur=5 lcp=3 head=ee0eed55a0599e37 action=append
+[2027-01-01 19:33:41.989] [PROMPT_SHAPE] session=vcgguf-g2n messages=5 live_elements=2
+[2027-01-01 19:33:41.990] [DIGEST_PREFIX] session=vcgguf-g2n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:33:41.990] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2n
+[2027-01-01 19:33:41.990] [DIGEST_SPAN] session=vcgguf-g2n span=in_place folded=1 kept=5 need=2 prefix_messages=0 prefix_chars=0 decision_in=5411 decision_out=5464 prefix_sha=e3b0c44298fc1c14 out_sha=6ac0f96da1df04d0
+[2027-01-01 19:33:41.990] [ELEMENT_PREFIX] session=vcgguf-g2n elements=1 replaced=0 legs=1 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9486 total_out=9486 unit=bytes rule=v4
+[2027-01-01 19:33:41.990] [DIGEST_REFRESH] session=vcgguf-g2n messages=5->5
+[2027-01-01 19:33:41.990] [LC] STATE_TRANSITION r=33c1ce1e s=vcgguf-g2n from=QUEUED to=RUNNING
+[2027-01-01 19:33:45.334] [llama.cpp] 0.30.258.499 I slot print_timing: id  0 | task 737 | n_gen =    118, tg =  38.89 t/s, tg_3s =  39.22 t/s
+[2027-01-01 19:33:45.881] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vcgguf-g2n settlement_written=0 turn_index=0
+[2027-01-01 19:33:45.882] [LC] RELEASED r=33c1ce1e s=vcgguf-g2n reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 19:33:45.926] [IS_PHASE] scope=vcgguf-g2n roots=0ms notes=2ms objects=7ms chat=9ms turns=10ms settlements=12ms
+[2027-01-01 19:33:45.926] [IS] contextInject scope=vcgguf-g2n index=2 block_index=2 bytes=6896 candidateBytes=6896 replay=1 demand=fb99adbde1fd demand_origin=rendered_snapshot
+[2027-01-01 19:33:45.926] [ROUND_ADOPT] session=vcgguf-g2n user_row=277 action=same_pair
+[2027-01-01 19:33:45.927] [PROMPT_SHAPE] session=vcgguf-g2n messages=7 live_elements=3
+[2027-01-01 19:33:45.927] [DIGEST_PREFIX] session=vcgguf-g2n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:33:45.927] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2n
+[2027-01-01 19:33:45.928] [DIGEST_SPAN] session=vcgguf-g2n span=in_place folded=1 kept=7 need=2 prefix_messages=0 prefix_chars=0 decision_in=5470 decision_out=5523 prefix_sha=e3b0c44298fc1c14 out_sha=6ac0f96da1df04d0
+[2027-01-01 19:33:45.928] [ELEMENT_PREFIX] session=vcgguf-g2n elements=2 replaced=0 legs=2 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9603 total_out=9603 unit=bytes rule=v4
+[2027-01-01 19:33:45.928] [SHAPE] session=vcgguf-g2n wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=2
+[2027-01-01 19:33:45.928] [DIGEST_PREFIX] session=vcgguf-g2n substituted=1 messages=7
+[2027-01-01 19:33:45.928] [RENDER_SHAPE] session=vcgguf-g2n prev=5 cur=7 lcp=5 head=459f28091f147539 action=append
+[2027-01-01 19:33:45.928] [PROMPT_SHAPE] session=vcgguf-g2n messages=7 live_elements=3
+[2027-01-01 19:33:45.929] [DIGEST_PREFIX] session=vcgguf-g2n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:33:45.929] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2n
+[2027-01-01 19:33:45.929] [DIGEST_SPAN] session=vcgguf-g2n span=in_place folded=1 kept=7 need=2 prefix_messages=0 prefix_chars=0 decision_in=5470 decision_out=5523 prefix_sha=e3b0c44298fc1c14 out_sha=6ac0f96da1df04d0
+[2027-01-01 19:33:45.929] [ELEMENT_PREFIX] session=vcgguf-g2n elements=2 replaced=0 legs=2 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9603 total_out=9603 unit=bytes rule=v4
+[2027-01-01 19:33:45.929] [DIGEST_REFRESH] session=vcgguf-g2n messages=7->7
+[2027-01-01 19:33:45.930] [LC] STATE_TRANSITION r=ab5725ac s=vcgguf-g2n from=QUEUED to=RUNNING
+[2027-01-01 19:33:49.282] [llama.cpp] 0.34.206.326 I slot print_timing: id  0 | task 879 | n_gen =    128, tg =  42.21 t/s, tg_3s =  42.55 t/s
+[2027-01-01 19:33:52.289] [llama.cpp] 0.37.213.748 I slot print_timing: id  0 | task 879 | n_gen =    250, tg =  41.39 t/s, tg_3s =  40.57 t/s
+[2027-01-01 19:33:55.299] [llama.cpp] 0.40.224.093 I slot print_timing: id  0 | task 879 | n_gen =    371, tg =  40.99 t/s, tg_3s =  40.19 t/s
+[2027-01-01 19:33:58.311] [llama.cpp] 0.43.236.046 I slot print_timing: id  0 | task 879 | n_gen =    490, tg =  40.62 t/s, tg_3s =  39.51 t/s
+[2027-01-01 19:34:01.269] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vcgguf-g2n settlement_written=0 turn_index=0
+[2027-01-01 19:34:01.269] [LC] RELEASED r=ab5725ac s=vcgguf-g2n reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 19:34:01.312] [IS_PHASE] scope=vcgguf-g2n roots=0ms notes=2ms objects=7ms chat=8ms turns=9ms settlements=11ms
+[2027-01-01 19:34:01.312] [IS] contextInject scope=vcgguf-g2n index=2 block_index=2 bytes=6896 candidateBytes=6896 replay=1 demand=fb99adbde1fd demand_origin=rendered_snapshot
+[2027-01-01 19:34:01.312] [ROUND_ADOPT] session=vcgguf-g2n user_row=277 action=same_pair
+[2027-01-01 19:34:01.313] [PROMPT_SHAPE] session=vcgguf-g2n messages=9 live_elements=4
+[2027-01-01 19:34:01.313] [DIGEST_PREFIX] session=vcgguf-g2n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:34:01.313] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2n
+[2027-01-01 19:34:01.313] [DIGEST_SPAN] session=vcgguf-g2n span=in_place folded=1 kept=9 need=2 prefix_messages=0 prefix_chars=0 decision_in=5478 decision_out=5531 prefix_sha=e3b0c44298fc1c14 out_sha=6ac0f96da1df04d0
+[2027-01-01 19:34:01.313] [ELEMENT_PREFIX] session=vcgguf-g2n elements=3 replaced=0 legs=3 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9611 total_out=9611 unit=bytes rule=v4
+[2027-01-01 19:34:01.313] [SHAPE] session=vcgguf-g2n wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=3
+[2027-01-01 19:34:01.313] [DIGEST_PREFIX] session=vcgguf-g2n substituted=1 messages=9
+[2027-01-01 19:34:01.313] [RENDER_SHAPE] session=vcgguf-g2n prev=7 cur=9 lcp=7 head=87f5d8b56e56b8fd action=append
+[2027-01-01 19:34:01.314] [PROMPT_SHAPE] session=vcgguf-g2n messages=9 live_elements=4
+[2027-01-01 19:34:01.314] [DIGEST_PREFIX] session=vcgguf-g2n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 19:34:01.314] [DIGEST_COMPACTION] default=keep0 note=no-backend-declaration session=vcgguf-g2n
+[2027-01-01 19:34:01.314] [DIGEST_SPAN] session=vcgguf-g2n span=in_place folded=1 kept=9 need=2 prefix_messages=0 prefix_chars=0 decision_in=5478 decision_out=5531 prefix_sha=e3b0c44298fc1c14 out_sha=6ac0f96da1df04d0
+[2027-01-01 19:34:01.314] [ELEMENT_PREFIX] session=vcgguf-g2n elements=3 replaced=0 legs=3 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9611 total_out=9611 unit=bytes rule=v4
+[2027-01-01 19:34:01.314] [DIGEST_REFRESH] session=vcgguf-g2n messages=9->9
+[2027-01-01 19:34:01.315] [LC] STATE_TRANSITION r=f58b163b s=vcgguf-g2n from=QUEUED to=RUNNING
+[2027-01-01 19:34:04.787] [llama.cpp] 0.49.711.730 I slot print_timing: id  0 | task 1487 | n_gen =    115, tg =  37.95 t/s, tg_3s =  38.29 t/s
+[2027-01-01 19:34:07.792] [llama.cpp] 0.52.716.294 I slot print_timing: id  0 | task 1487 | n_gen =    229, tg =  37.95 t/s, tg_3s =  37.94 t/s
+[2027-01-01 19:34:10.812] [llama.cpp] 0.55.736.352 I slot print_timing: id  0 | task 1487 | n_gen =    341, tg =  37.66 t/s, tg_3s =  37.09 t/s
+[2027-01-01 19:34:13.826] [llama.cpp] 0.58.751.027 I slot print_timing: id  0 | task 1487 | n_gen =    455, tg =  37.70 t/s, tg_3s =  37.82 t/s
+[2027-01-01 19:34:16.833] [llama.cpp] 1.01.758.119 I slot print_timing: id  0 | task 1487 | n_gen =    566, tg =  37.54 t/s, tg_3s =  36.91 t/s
+[2027-01-01 19:34:19.856] [llama.cpp] 1.04.781.123 I slot print_timing: id  0 | task 1487 | n_gen =    677, tg =  37.40 t/s, tg_3s =  36.72 t/s
+[2027-01-01 19:34:22.859] [llama.cpp] 1.07.783.209 I slot print_timing: id  0 | task 1487 | n_gen =    784, tg =  37.15 t/s, tg_3s =  35.64 t/s
+[2027-01-01 19:34:25.871] [llama.cpp] 1.10.795.346 I slot print_timing: id  0 | task 1487 | n_gen =    894, tg =  37.07 t/s, tg_3s =  36.52 t/s
+[2027-01-01 19:34:28.889] [llama.cpp] 1.13.813.448 I slot print_timing: id  0 | task 1487 | n_gen =   1003, tg =  36.97 t/s, tg_3s =  36.12 t/s
+[2027-01-01 19:34:29.607] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vcgguf-g2n settlement_written=0 turn_index=0
+[2027-01-01 19:34:29.607] [LC] RELEASED r=f58b163b s=vcgguf-g2n reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 19:34:30.503] [TOPIC_SEMANTICS] session=vcgguf-g2n turn=1 status=non-topic basis=route_not_served route=LiquidAI/LFM2.5-24B-A2B-GGUF

@@ -1,0 +1,1 @@
+{"model": "local", "session_id": "vcgguf-g2n", "stream": false, "messages": [{"role": "user", "content": "请原样输出这个编号：VCG-D34A"}], "temperature": 0.0, "disable_thinking": true}

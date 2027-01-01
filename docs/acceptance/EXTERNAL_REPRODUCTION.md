@@ -87,6 +87,32 @@ S4 SIGKILL 后同问句 `answer_reuse=true model_calls=0` / S5 负控 / S6–S7 
 要读到物理前缀命中，必须在同一 turn 内用 tool 腿续接（`[SETTLE_SKIP] … reason=tool_leg` 不结算、不写 digest）。
 见 [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md) §7–§9。
 
+### 2.7 build 93 GGUF 载体链（第二载体：llama.cpp）
+
+```bash
+python3 tools/gguf_carrier_probe.py --session vcgguf-g2 --kill-restart --repeat-legs 2 \
+    --temperature 0 --disable-thinking --out <dir>
+```
+
+需要：运行中的 VeriCarry（build 93，`:8000`）且 `local` 已 loaded 为 llama.cpp 载体
+（`GET /v1/models`：`local.engine=llama`、`local.serves=<gguf 模型名>`，`llama-server` 子进程带
+`--cache-prompt`）；`--app` 指向安装的 app；trace 默认 `~/.vericarry/logs/native_mlx_trace.log`。
+`--model` 传 `/v1/models` 里 `local.serves` 的模型 id（本轮 `LiquidAI/LFM2.5-24B-A2B-GGUF`），
+重启后脚本用它 `POST /v1/vericarry/models/load`。
+
+**与 §2.6 的差别（只有读数装置）**：llama.cpp 载体不发 `[MLX]` trace 行；复用主读数是响应里的
+`usage.prompt_tokens_details.cached_tokens`（宿主透出 llama-server 的 `timings.cache_n`），
+旁证是 `[RENDER_SHAPE] action=append`（`lcp==prev`）、`[DIGEST_SPAN] folded≥1` 与 `[llama.cpp]` 行数。
+判据 23 条：G0 身份×2、G1 真实生成、G2 digest 转换首次不一致（`cached=0`）、G3/G3.2/G3.3 三次续接复用、
+G3a/G3b/G3c 重启 fail-closed 断言×10（含「新 llama-server PID ≠ 旧 PID」）、G4 零调用语义取回、
+G5 负控、G6 重启后 digest 转换、G7/G7.2/G7.3 三次续接复用。
+
+**坑（装置）**：模型是 reasoning 模型，`temperature=0` 的贪心解码可能绕到 `max_tokens` 上限给出空答案
+（Attempt 1 的 G1）；请求带 `disable_thinking=true` 与更短措辞（预注册 §9）后稳定。
+llama.cpp 路径**不转发 `tool_choice`**（`GGUFEngineClient.requestBody` 无该字段），
+结构化 tool_call 靠模型自己产生；模型偶发把调用写成正文 JSON 文本（Attempt 1 的 G2）。
+本轮 Attempt 2 23/23 PASS，见 [GGUF_CARRIER_RESULTS_20270101.md](GGUF_CARRIER_RESULTS_20270101.md)。
+
 ### 2.5 100 轮 Digest 实验
 
 需要语料（`ES-IS-research:evidence/spike-a-h100-deeppress-20261122` 的 turns / needle / keys，private）、独立 `VERICARRY_HOME` 与端口、安装版 App、云端模型密钥（warm 用 `qwen3.6-flash`，第 101 轮用 `deepseek-v4.1-flash-1017`）。记录：`ES-IS-research:docs/research/prefix/DIGEST_SUFFICIENCY_100TURN_20261212.md`。

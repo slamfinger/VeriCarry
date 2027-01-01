@@ -1,0 +1,9 @@
+# Attempt 1 console transcript (2027-01-01 19:26:46 - 19:28:13, session vcgguf-g1)
+# probe exits at G2 when the model returns no structured tool_call (then it writes no summary.json)
+PASS  G0 /v1/models 200, local loaded, engine=llama, serves=GGUF model :: http=200 state=loaded engine=llama serves=LiquidAI/LFM2.5-24B-A2B-GGUF
+PASS  G0 one llama-server child with --cache-prompt serving the GGUF :: servers=[('45655', '.../llama-server --model .../LFM2.5-24B-A2B-Q6_K.gguf --port 61966 ... --cache-prompt ...')]
+PASS  G1 real generation (no answer_reuse, cached=0, llama.cpp activity) :: http=200 usage={'prompt': 2664, 'cached': 0, 'comp': 4096} answer='' llama_activity=27 render=None
+FAIL  G2 digest transition = first inconsistency (cached=0, digest span folded, tool_call) :: http=200 tool_call=None usage={'prompt': 3090, 'cached': 0, 'comp': 225} digest_spans=[]
+# G1 finish_reason=length (capped at 4096), content='' , settlement_written=false
+# G2 content = '{\n  "name": "echo",\n  "arguments": {\n    "text": "VCG-A5A8"\n  }\n}'  (text JSON, not a structured tool_call)
+# trace at G2: [DIGEST_PREFIX] ... mode=is_only reason=no_anchorable_client_history ledger=1 covered=1 no_index=1 history_kept=1  (no [DIGEST_SPAN])

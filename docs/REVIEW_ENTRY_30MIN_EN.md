@@ -83,6 +83,7 @@ python3 .../compose_probe/compose_probe.py --cli <path-to-contract-cli-binary> [
 | Physical incremental prefix reuse after in-process Digest | real MLX runtime readings (build 47 `cacheHitTokens=11488`; build 49 trace) |
 | Universal support for two carriers × two semantic consumption paths | not proven |
 | All three layers joined into one publicly reproducible chain (the P2 four-stage main-chain Run) | a replayable build-93 chain exists (`tools/three_layer_probe.py`; Attempts 5/6 closed, preregistered repeat-leg Attempt 10 passed 14/14); it needs a built App + user-supplied weights + a running instance — **still not a zero-build 30-minute demo**, and no third-party independent replay yet |
+| Same three-layer criteria hold on the second carrier (llama.cpp / GGUF) | build-93 GGUF carrier chain exists (`tools/gguf_carrier_probe.py`; Attempt 2 passed 23/23, Attempt 1 FAIL kept; see [acceptance/GGUF_CARRIER_RESULTS_20270101.md](acceptance/GGUF_CARRIER_RESULTS_20270101.md)) |
 
 The first two rows are **real-model run-level evidence for stage 1** (raw records in `ES-IS-research`, currently private; summary and boundaries in [docs/acceptance/](acceptance/README.md)). They are neither the Tier-2 "zero-build 30-minute full-chain demo" nor the P2 main-chain Run.
 

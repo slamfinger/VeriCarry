@@ -83,6 +83,7 @@ python3 .../compose_probe/compose_probe.py --cli <contract-cli 二进制路径> 
 | 同进程 Digest 后的物理前缀增量复用 | 有真实 MLX 运行读数（build 47 `cacheHitTokens=11488`；build 49 trace） |
 | 两种载体对两种语义消费路径的普遍支持 | 尚未证明 |
 | 三个层次合并为一条可公开复现的完整实验链（P2 四阶段主链 Run） | 有 build 93 可复跑统一链（`tools/three_layer_probe.py`；Attempt 5/6 闭合，Attempt 10 重复续接 14/14 PASS）；需已构建 App + 自备权重 + 运行实例，**仍不是零构建 30 分钟演示**，也尚未经第三方独立复跑 |
+| 同一三层判据在第二载体（llama.cpp / GGUF）上成立 | 有 build 93 GGUF 载体链（`tools/gguf_carrier_probe.py`；Attempt 2 23/23 PASS，Attempt 1 FAIL 保留；见 [acceptance/GGUF_CARRIER_RESULTS_20270101.md](acceptance/GGUF_CARRIER_RESULTS_20270101.md)） |
 
 前两行是**第一阶段的真实模型运行级证据**（原始记录在 `ES-IS-research`，当前 private；摘要与边界见 [docs/acceptance/](acceptance/README.md)）；它们不等于层 2 的「零构建全链 30 分钟演示」，也不等于 P2 主链 Run。
 

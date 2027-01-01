@@ -18,6 +18,8 @@
 | [EXTERNAL_REPRODUCTION.md](EXTERNAL_REPRODUCTION.md) | 第三方用公开仓库能跑到哪一层、需要什么前置、哪些跑不了 | 2027-01-01 现状 |
 | [THREE_LAYER_PREREG_20270101.md](THREE_LAYER_PREREG_20270101.md) | 当前基线（build 93）三层统一实验的预注册：步骤、判据、负控、证伪条件 | build 93（`3f3d7597`，二进制 `303d436d…`） |
 | [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md) | 三层统一实验：同 turn tool 腿续接装置下 Attempt 5/6 闭合；预注册复跑 Attempt 10 验证 digest 转换后连续三次续接均物理复用（14/14 PASS） | build 93（`3f3d7597`，二进制 `303d436d…`） |
+| [GGUF_CARRIER_PREREG_20270101.md](GGUF_CARRIER_PREREG_20270101.md) | 第二载体（llama.cpp / GGUF）同一三层判据的预注册：读数装置（usage.cached_tokens）、23 条判据、Attempt 1 失败与修订 | build 93（`3f3d7597`，二进制 `303d436d…`） |
+| [GGUF_CARRIER_RESULTS_20270101.md](GGUF_CARRIER_RESULTS_20270101.md) | GGUF 载体链：Attempt 2 23/23 PASS（digest 转换后连续三次续接复用，SIGKILL 重启后同形再成立）；Attempt 1 FAIL 保留 | build 93（`3f3d7597`，二进制 `303d436d…`） |
 | [CLOUD_EVALUATION_20270101.md](CLOUD_EVALUATION_20270101.md) | 2027-01-01 云端综合评价的逐条核对与采纳 / 驳回记录 | — |
 
 ## 统一口径（每份报告都记录）
@@ -52,6 +54,7 @@
 | 同进程 Digest 后的物理前缀增量复用 | 有真实 MLX 运行读数（build 47 `cacheHitTokens`、build 49 trace） |
 | 两种载体对两种语义消费路径的普遍支持 | 尚未证明 |
 | 三个层次合并为一条可公开复现的完整实验链 | 有 build 93 可复跑统一链（`tools/three_layer_probe.py`；Attempt 5/6 闭合，Attempt 10 重复续接 14/14 PASS） |
+| 同一三层判据在第二载体（llama.cpp / GGUF）上成立 | 有 build 93 GGUF 载体链（`tools/gguf_carrier_probe.py`；Attempt 2 23/23 PASS，Attempt 1 FAIL 保留） |
 
 同一张表也写进了 [30 分钟外部入口](../REVIEW_ENTRY_30MIN.md) §2 与 [英文稿](../REVIEW_ENTRY_30MIN_EN.md)。
 
