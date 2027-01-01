@@ -20,6 +20,8 @@ VeriCarry 为本地与云端 Agent 提供持久化的信息空间与执行连续
 
 **Digest 替换 + 增量** 把 ES 与 IS 闭合在同一份字节上：已结算轮次先变成带来源的机械摘要，替换历史消息与工具调用内容；重建只追加新结算轮、块首固定，已提交前缀不因语义增长而重写。冻结块在进程内 `ISContextLedger`，进程重启后重建一次；磁盘表 `is_render_snapshots` 只服务压缩摘要文本重建，不是 KV（[已废止 ADR](docs/decisions/ADR_IS_RENDERING_SNAPSHOT_PERSISTENCE_20261122.md)）。Digest 改变的是送入模型的上下文呈现，IS 决定信息是否仍可消费，KV 层决定物理表示是否可复用——三者配合，但不是同一项能力。
 
+**IS 知识重构（`/is-refine`）** 是可反复进行的语义整合，不是一次性压缩或增量搬运：会话切到重构协议后，模型按 `isrefine prompt` 给出的房间规则块把原始问答流水打散重组为少量核心主题与依据边，`isrefine` 护栏校验 plan 后写入工作副本，`isrefine finish` 用新库替换旧库、旧库移入 backup 不删。新结算的轮次回到 inbox，下次再按增量 / 全库 / 单房间切片与既有知识一起整合。前提或数据更新导致的重算属于**过时**而非错误，保留或以 `supersedes` 指向新结论；失效不推翻可复用性。同代只按保留窗（默认 7 天）清理 per-request 行，知识对象与索引只增不删。
+
 一句话：**完成 → 结算（ES/IS）→ 机械摘要 → 替换历史与工具调用内容 → 增量追加 → 下次执行检索/核验/复用。**
 
 ## 能力
@@ -30,6 +32,7 @@ VeriCarry 为本地与云端 Agent 提供持久化的信息空间与执行连续
 | Agent 接入 | `/v1/vericarry/*` HTTP 路由与信息空间消费协议；Codex、Qoder、ZCode 等走同一套路由 |
 | 模型 | 内置 MLX；llama.cpp / GGUF 受管路径；也可接 Ollama、LM Studio、SGLang；支持云端上游路由 |
 | 信息空间 | SQLite 持久化内容寻址对象、结算、来源与依赖、有效性与检索；轮次写入时生成机械摘要与关键词并按内容归入房间 |
+| 知识重构 | `/is-refine` 会话协议＋`isrefine` CLI：`begin → rooms → prompt → apply → finish` 换代链，room 切片，plan 护栏校验（来源锚定、有界重试），换代换库留 backup；`sweep` 同代保留窗，`stats`/`audit`/`snapshot` 只读诊断 |
 | 会话采集 | Markdown、Codex 日志、ChatGPT 导出、Google AI Studio、DeepSeek `conversations.json` |
 | Digest 替换 | 按内容折叠历史消息与工具调用内容；覆盖校验不足时有界回退原文 |
 | 配置与安全 | `~/.vericarry/config.json` 统一管理 `settings` / `models` / `tuning`，密钥在 macOS Keychain；默认只监听回环，局域网需 TLS 与客户端凭证 |
