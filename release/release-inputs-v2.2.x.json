@@ -2569,6 +2569,30 @@
       "output": "docs/V2.1_REFERENCE_APP_ARCHITECTURE.md"
     },
     {
+      "path": "docs/acceptance/CLOUD_EVALUATION_20270101.md",
+      "output": "docs/acceptance/CLOUD_EVALUATION_20270101.md"
+    },
+    {
+      "path": "docs/acceptance/DIGEST_EVIDENCE_BOUNDARIES.md",
+      "output": "docs/acceptance/DIGEST_EVIDENCE_BOUNDARIES.md"
+    },
+    {
+      "path": "docs/acceptance/ES_IS_PHYSICAL_CONTINUITY.md",
+      "output": "docs/acceptance/ES_IS_PHYSICAL_CONTINUITY.md"
+    },
+    {
+      "path": "docs/acceptance/EXTERNAL_REPRODUCTION.md",
+      "output": "docs/acceptance/EXTERNAL_REPRODUCTION.md"
+    },
+    {
+      "path": "docs/acceptance/KV_INCREMENTAL_REUSE.md",
+      "output": "docs/acceptance/KV_INCREMENTAL_REUSE.md"
+    },
+    {
+      "path": "docs/acceptance/README.md",
+      "output": "docs/acceptance/README.md"
+    },
+    {
       "path": "docs/architecture/EXECUTION_RUNTIME_DESIGN_V16.md",
       "output": "docs/architecture/EXECUTION_RUNTIME_DESIGN_V16.md"
     },

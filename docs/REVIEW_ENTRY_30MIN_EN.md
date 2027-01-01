@@ -74,6 +74,18 @@ python3 .../compose_probe/compose_probe.py --cli <path-to-contract-cli-binary> [
 - **Prerequisites (all required)**: a built product App + user-supplied local model weights + a running instance + isolated `VERICARRY_HOME`/`VERICARRY_CACHE_ROOT`/port/experiment DB. The carrier arm's latency readings are contaminated by a parallel production instance (`contaminated=true`); structural assertions are unaffected.
 - **Conclusion**: this tier is **not** a clean-checkout 30-minute demo. Packaging the full chain into a zero-build reproducible artifact is **open work** under the P2 hard precondition, and is not promised by this entry.
 
+**What is being validated, and the current evidence status** (so "the P2 full main-chain Run is not publicly reproducible" is not read as "the stage-1 experiment was never run"):
+
+| Validation object | Current evidence status |
+|---|---|
+| ES/IS cross-process semantic continuity (SIGKILL → cold start → zero-call consumption) | real MLX experiment (2026-11-10, n=1, baseline `29217b0`) |
+| New-ES continuation after KV invalidation | real-machine GGUF four-arm experiment (2026-11-10 `346beda`; re-run 19/19 on 2026-11-16 `014b6f9`). **That continuation used the `previous_es_state_id` contract removed on 2026-12-27, so it holds only for those baselines** |
+| Physical incremental prefix reuse after in-process Digest | real MLX runtime readings (build 47 `cacheHitTokens=11488`; build 49 trace) |
+| Universal support for two carriers × two semantic consumption paths | not proven |
+| All three layers joined into one publicly reproducible chain (the P2 four-stage main-chain Run) | still needs independent acceptance; the public reproducible main-chain Run has not been run |
+
+The first two rows are **real-model run-level evidence for stage 1** (raw records in `ES-IS-research`, currently private; summary and boundaries in [docs/acceptance/](acceptance/README.md)). They are neither the Tier-2 "zero-build 30-minute full-chain demo" nor the P2 main-chain Run.
+
 **Honest scope (must appear in the public text)**:
 - Tier 0 actually run and verified (stub, falsification arm effective; identical on 2026-11-14 and 2026-12-21); Tier 1 was run on 2026-12-21 and reads `POS=BLIND / E2=void` under the current contract (item-level bindings + R-42 risk notices), not the 2026-11-10 `POS=fired / E2=gamma`; Tier 2 has heavy prerequisites and is not a 30-minute demo. **A zero-build full-chain 30-minute demo does not currently exist.**
 - Supporting readings are all n=1 (single machine / single build / single model / single day); latency readings are contaminated by memory pressure and make no steady-state performance claim.

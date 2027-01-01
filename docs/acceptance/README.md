@@ -1,0 +1,60 @@
+# 产品证据桥（docs/acceptance）
+
+**状态**：2027-01-01 建立，回应同日云端综合评价的建议（把三条核心证据的精简、可审计版本放进产品仓，并澄清 30 分钟入口与研究仓表述的差异）。评估本身与采纳记录见 [CLOUD_EVALUATION_20270101.md](CLOUD_EVALUATION_20270101.md)。
+
+**它是什么**：研究仓 `ES-IS-research` 里已有的关键实验数据（跨进程语义连续性、KV 失效后续接、物理前缀增量复用、Digest 证据边界）在**产品仓**的精简验收落点。每份只写已经存在、可复核的读数及其边界，并写明实验当时绑定的产品版本与二进制身份。
+
+**它不是什么**：不是研究档案，不搬研究仓——预注册、失败实验、原始日志与裁定历史仍留 `ES-IS-research`；不替代源码、测试和原始打包记录；不把历史读数升格为当前版本读数。
+
+**为什么需要**：研究仓当前为 **private**（2027-01-01 用 GitHub API 核实 `slamfinger/ES-IS-research` visibility=`PRIVATE`），外部读者能读产品仓、读不到研究仓。所以「作者取得了实验数据」「产品仓宣称某项能力」「第三方能独立核查」三件事不能自动画等号；本目录是公开可读的证据落点。
+
+## 文档
+
+| 文件 | 回答的问题 | 读数当时绑定的版本 |
+|---|---|---|
+| [ES_IS_PHYSICAL_CONTINUITY.md](ES_IS_PHYSICAL_CONTINUITY.md) | 进程死 / KV 失效之后，已结算信息还能不能被新执行消费或续接 | 2026-11-10 `29217b0`（MLX）；2026-11-10 `346beda`、2026-11-16 `014b6f9`（GGUF） |
+| [KV_INCREMENTAL_REUSE.md](KV_INCREMENTAL_REUSE.md) | 真实推理后端是否报告了物理前缀复用（`cacheHitTokens`）、Digest 替换与增量追加的读数 | build 47 / build 49（2026-12-20） |
+| [DIGEST_EVIDENCE_BOUNDARIES.md](DIGEST_EVIDENCE_BOUNDARIES.md) | 字符压缩、Token、召回、语义充分性各自证明了什么、没证明什么 | 2026-12-14 读数窗口；2026-12-12 100 轮实验（安装版 build 28） |
+| [EXTERNAL_REPRODUCTION.md](EXTERNAL_REPRODUCTION.md) | 第三方用公开仓库能跑到哪一层、需要什么前置、哪些跑不了 | 2027-01-01 现状 |
+| [CLOUD_EVALUATION_20270101.md](CLOUD_EVALUATION_20270101.md) | 2027-01-01 云端综合评价的逐条核对与采纳 / 驳回记录 | — |
+
+## 统一口径（每份报告都记录）
+
+- 产品 commit、build 与二进制 SHA-256；
+- 模型、tokenizer、引擎版本与硬件；
+- 实验步骤、控制臂与判定标准；
+- 实际结果与样本量（n 如实标注）；
+- 运行日志、关键回执与 SHA-256 清单（或在原始记录里的位置）；
+- 已证 / 未证；
+- 对应研究仓原始记录与历史修正（勘误、裁定）。
+
+原始记录里没单列的字段（如 tokenizer 版本、硬件型号）如实标缺，不补造；硬件一律记到记录里写过的粒度（如「本机 Apple Silicon macOS」）。
+
+## 版本绑定原则
+
+每一项证据绑定到**当时真正运行的产品版本**；历史版本的读数不因最新版本通过 CI 而自动升级为新版本验收。例如 build 47 的 `cacheHitTokens=11488` 是 build 47 的读数，不是 build 91/92 的运行成绩。
+
+## 当前状态（2027-01-01）
+
+- 当前发布：`v2.2.8-91`（tag `v2.2.8-91`，DMG `VeriCarry-v2.2.8-91-48411f86.dmg`，SHA-256 `7628e0b7…ba3c`）。见 [RELEASE.md](../../RELEASE.md) 与 [PACK 91](../releases/PACK_v2.2.8-build91_20270101.md)。release 事件 CI run [`53090879411`](https://github.com/slamfinger/VeriCarry/actions/runs/53090879411)（head `d3681379`）13 个 job 全 success，日志里可读到 `Executed 836 tests` / `Executed 227 tests` / `Executed 75 tests` 等行。**build 91 的装机件未发真模型请求**（PACK 91「未证 / 边界」）。
+- `main` 在发布后多 1 个提交：`403d798a`（IS 消费协议 v20，build 92），未发 Release。
+- 2026-12-27 起（`f41d0c00`），`/v1/responses` 上的续接／消费扩展字段（`previous_es_state_id`、`continuation_settle`、`result_contract`、`settlement_consumption`、`recompute_policy` 等）与对应 422／501 拒绝入口已整批撤除（owner 裁定）；当前产品保留 IS 路由（`/v1/vericarry/es/settle`、`/v1/vericarry/es/consume`）、IS 自动答案复用与 RuntimeContract 里的结算消费域代码。2026-11-10／11-16 的 GGUF D6 续接实验跑在被撤除的 `previous_es_state_id` 路径上，见 [ES_IS_PHYSICAL_CONTINUITY.md](ES_IS_PHYSICAL_CONTINUITY.md) §6。
+
+## 证据状态区分表
+
+| 验证对象 | 当前证据状态 |
+|---|---|
+| ES/IS 跨进程语义连续性（SIGKILL → 冷启动 → 零调用消费） | 有 MLX 真实实验（2026-11-10，n=1，`29217b0`） |
+| KV 失效后新 ES 续接 | 有 GGUF 四臂真机实验（2026-11-10 `346beda`；2026-11-16 `014b6f9` 复跑 19/19） |
+| 同进程 Digest 后的物理前缀增量复用 | 有真实 MLX 运行读数（build 47 `cacheHitTokens`、build 49 trace） |
+| 两种载体对两种语义消费路径的普遍支持 | 尚未证明 |
+| 三个层次合并为一条可公开复现的完整实验链 | 仍需独立验收 |
+
+同一张表也写进了 [30 分钟外部入口](../REVIEW_ENTRY_30MIN.md) §2 与 [英文稿](../REVIEW_ENTRY_30MIN_EN.md)。
+
+## 维护规则
+
+- 新读数只向对应文档**追加带日期的条目**；不改写旧条目，不把未证升格为已证。
+- 引用研究仓用 `ES-IS-research:<path>`；本仓不再复制研究原件。
+- 读数与当前源码行为不一致时，以源码与最新打包记录为准，并在文档里写明版本差。
+- 本目录引用的研究裁定（R-ID）必须已在 [裁定落点表](../knowledge/ruling-landings.tsv) 登记，由 `tools/ruling_landings.py` 校验。

@@ -6,6 +6,8 @@
 
 **用法**：先看本节层级口径，再按条目进入原始记录；引用数字必须带日期与口径。
 
+**2027-01-01 补**：当前发布已到 `v2.2.8-91`（tag `v2.2.8-91`，DMG `VeriCarry-v2.2.8-91-48411f86.dmg`，见 [RELEASE.md](../RELEASE.md) 与 [PACK 91](releases/PACK_v2.2.8-build91_20270101.md)；装机件未发真模型请求）；`main` 在其后多 1 个提交 `403d798a`（IS 消费协议 v20，build 92，未发 Release）；release 事件 CI run [`53090879411`](https://github.com/slamfinger/VeriCarry/actions/runs/53090879411)（head `d3681379`）13 个 job 全 success。跨进程语义连续性、KV 失效后续接、物理前缀增量复用、Digest 证据边界四类关键实验的**精简验收摘要与版本绑定**见产品证据桥 [docs/acceptance/](acceptance/README.md)（2027-01-01 建立）；本页下方 2026-12-27 基线及更早条目保留为历史。
+
 ## 1. 层级口径
 
 | 层级 | 含义 | 原始记录在哪 |
