@@ -1076,8 +1076,9 @@ Oversized `maxTokens` 有效值规则、三层统一实验的证据桥。构建 
   attempt 1 有 3 条 macOS job 因 `xcode-27` 车位未获配 `cancelled`（LOCALB core package tests、
   VeriCarryRuntime contract tests、macOS targeted tests），attempt 2 剩 contract tests 再 `cancelled`，
   attempt 3 获配转绿。
-- release 事件 run `PENDING_RELEASE_RUN`（tag `v2.2.8-94`）：`Attach portable packages to the release`
-  车道把 Windows / Linux 便携包与 `VeriCarry-v2.2.8-94-SHA256SUMS.txt` 附到本 Release。
+- release 事件 run `53194673578`（tag `v2.2.8-94`）attempt 2 completed success（13 个 job 全 success）：
+  `Attach portable packages to the release` 车道把 5 个便携包与 `VeriCarry-v2.2.8-94-SHA256SUMS.txt`
+  附到本 Release（共 7 个资产：DMG + 6）；attempt 1 的 macOS 车位未获配 `cancelled` 后重跑转绿。
 
 ### 打包与装机
 
