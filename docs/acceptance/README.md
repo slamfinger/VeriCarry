@@ -17,6 +17,7 @@
 | [DIGEST_EVIDENCE_BOUNDARIES.md](DIGEST_EVIDENCE_BOUNDARIES.md) | 字符压缩、Token、召回、语义充分性各自证明了什么、没证明什么 | 2026-12-14 读数窗口；2026-12-12 100 轮实验（安装版 build 28） |
 | [EXTERNAL_REPRODUCTION.md](EXTERNAL_REPRODUCTION.md) | 第三方用公开仓库能跑到哪一层、需要什么前置、哪些跑不了 | 2027-01-01 现状 |
 | [THREE_LAYER_PREREG_20270101.md](THREE_LAYER_PREREG_20270101.md) | 当前基线（build 93）三层统一实验的预注册：步骤、判据、负控、证伪条件 | build 93（`3f3d7597`，二进制 `303d436d…`） |
+| [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md) | 三层统一实验 Attempt 2 结果：S4 跨进程零调用语义复用通过，S2/S6 物理前缀复用未出现，链未闭合（附 trace 摘录与响应） | build 93（`3f3d7597`，二进制 `303d436d…`） |
 | [CLOUD_EVALUATION_20270101.md](CLOUD_EVALUATION_20270101.md) | 2027-01-01 云端综合评价的逐条核对与采纳 / 驳回记录 | — |
 
 ## 统一口径（每份报告都记录）

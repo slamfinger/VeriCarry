@@ -1,0 +1,1 @@
+{"engine":"mlx","id":"ornith-ai\/Ornith-1.5-35B-A3B-MLX-4bit","note":"listener goes down during the switch; GET \/v1\/models until it answers and this id says loaded","switch":"cold_prefill","state":"loading"}

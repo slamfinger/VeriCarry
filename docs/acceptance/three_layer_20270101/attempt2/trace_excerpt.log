@@ -1,0 +1,143 @@
+[2027-01-01 17:12:44.597] [IS_PHASE] scope=vc3l-a1 roots=0ms notes=12ms objects=16ms chat=16ms turns=17ms settlements=17ms bindings=18ms settle=21ms
+[2027-01-01 17:12:44.597] [IS] contextInject scope=vc3l-a1 index=0 block_index=0 bytes=909 candidateBytes=909 replay=0 demand=c8d2ffe7f677 demand_origin=rendered_snapshot
+[2027-01-01 17:12:44.597] [PROMPT_SHAPE] session=vc3l-a1 messages=1 live_elements=0
+[2027-01-01 17:12:44.597] [DIGEST_PREFIX] session=vc3l-a1 mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 17:12:44.597] [ELEMENT_PREFIX] session=vc3l-a1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=3255 total_out=3255 unit=bytes rule=v4
+[2027-01-01 17:12:44.598] [DIGEST_PREFIX] session=vc3l-a1 substituted=1 messages=1
+[2027-01-01 17:12:44.598] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-a1
+[2027-01-01 17:12:44.598] [PROMPT_SHAPE] session=vc3l-a1 messages=1 live_elements=0
+[2027-01-01 17:12:44.598] [DIGEST_PREFIX] session=vc3l-a1 mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 17:12:44.598] [ELEMENT_PREFIX] session=vc3l-a1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=3255 total_out=3255 unit=bytes rule=v4
+[2027-01-01 17:12:44.598] [DIGEST_REFRESH] session=vc3l-a1 messages=1->1
+[2027-01-01 17:12:44.598] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-a1
+[2027-01-01 17:12:48.544] [LC] STATE_TRANSITION r=48ac9aab s=vc3l-a1 from=QUEUED to=RUNNING
+[2027-01-01 17:12:51.169] [MLX] session=a1/main messages=1 exec=c4a251 history=2 delta=1 reuse=false ttft=2467ms cacheHitTokens=0 cacheEff=0.00 mode=cold promptTokens=1035 promptTime=2.5s tps=55.9 toolChoice=auto toolSchemas=0 toolCalls=0 rawEv=8 rawB=9 emitB=9 stop=complete genTokens=8 maxTokens=4096
+[2027-01-01 17:12:51.169] [LC] TASK_ENDED r=48ac9aab s=vc3l-a1 to=RUNNING
+[2027-01-01 17:12:51.179] [DIGEST_PREFIX] session=vc3l-a1 scheduled_turn=1
+[2027-01-01 17:12:51.179] ℹ️ [digest] 尝试开始 vc3l-a1#1，第 1 次，队里 1 轮
+[2027-01-01 17:12:51.186] ℹ️ [digest] 完成 vc3l-a1#1（mechanical，elapsed_ms=6），摘要已落库
+[2027-01-01 17:12:51.187] [DIGEST_WARM] session=vc3l-a1 turn=1 mode=mechanical wrote=1 elapsed_ms=6
+[2027-01-01 17:12:51.188] [LC] RELEASED r=48ac9aab s=vc3l-a1 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 17:12:52.214] [TOPIC_SEMANTICS] session=vc3l-a1 turn=1 status=non-topic basis=route_not_served route=ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit
+[2027-01-01 17:13:15.957] [IS_PHASE] scope=vc3l-a1 roots=1ms notes=16ms objects=23ms chat=24ms turns=25ms settlements=25ms bindings=26ms settle=29ms
+[2027-01-01 17:13:15.957] [IS] contextInject scope=vc3l-a1 index=2 block_index=2 bytes=6909 candidateBytes=6909 replay=0 demand=845b8e953026 demand_origin=rendered_snapshot
+[2027-01-01 17:13:15.958] [PROMPT_SHAPE] session=vc3l-a1 messages=3 live_elements=1
+[2027-01-01 17:13:15.958] [DIGEST_PREFIX] session=vc3l-a1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 17:13:15.959] [DIGEST_COMPACTION] session=vc3l-a1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 17:13:15.959] [DIGEST_SPAN] session=vc3l-a1 span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5163 decision_out=5238 prefix_sha=e3b0c44298fc1c14 out_sha=4fd74ebe02559b10
+[2027-01-01 17:13:15.959] [ELEMENT_PREFIX] session=vc3l-a1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9478 total_out=9478 unit=bytes rule=v4
+[2027-01-01 17:13:15.959] [SHAPE] session=vc3l-a1 wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6911B folded=0 legs=0
+[2027-01-01 17:13:15.959] [DIGEST_PREFIX] session=vc3l-a1 substituted=1 messages=3
+[2027-01-01 17:13:15.959] [RENDER_SHAPE] session=vc3l-a1 prev=0 cur=3 lcp=0 head=3e093cb151c14f89 action=first
+[2027-01-01 17:13:15.959] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-a1
+[2027-01-01 17:13:15.989] [PROMPT_SHAPE] session=vc3l-a1 messages=3 live_elements=1
+[2027-01-01 17:13:15.989] [DIGEST_PREFIX] session=vc3l-a1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 17:13:15.989] [DIGEST_COMPACTION] session=vc3l-a1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 17:13:15.989] [DIGEST_SPAN] session=vc3l-a1 span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5163 decision_out=5238 prefix_sha=e3b0c44298fc1c14 out_sha=4fd74ebe02559b10
+[2027-01-01 17:13:15.989] [ELEMENT_PREFIX] session=vc3l-a1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9478 total_out=9478 unit=bytes rule=v4
+[2027-01-01 17:13:15.989] [DIGEST_REFRESH] session=vc3l-a1 messages=3->3
+[2027-01-01 17:13:15.989] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-a1
+[2027-01-01 17:13:15.990] [LC] STATE_TRANSITION r=ad1b6cbe s=vc3l-a1 from=QUEUED to=RUNNING
+[2027-01-01 17:13:19.146] [MLX] session=a1/main messages=3 exec=a4d923 history=4 delta=1 reuse=false ttft=2513ms cacheHitTokens=0 cacheEff=0.00 mode=cold promptTokens=3181 promptTime=2.5s tps=53.7 toolChoice=auto toolSchemas=0 toolCalls=0 rawEv=34 rawB=118 emitB=118 stop=complete genTokens=34 maxTokens=4096
+[2027-01-01 17:13:19.146] [LC] TASK_ENDED r=ad1b6cbe s=vc3l-a1 to=RUNNING
+[2027-01-01 17:13:19.148] [DIGEST_PREFIX] session=vc3l-a1 scheduled_turn=2
+[2027-01-01 17:13:19.148] ℹ️ [digest] 尝试开始 vc3l-a1#2，第 1 次，队里 1 轮
+[2027-01-01 17:13:19.151] ℹ️ [digest] 完成 vc3l-a1#2（mechanical，elapsed_ms=2），摘要已落库
+[2027-01-01 17:13:19.151] [DIGEST_WARM] session=vc3l-a1 turn=2 mode=mechanical wrote=1 elapsed_ms=2
+[2027-01-01 17:13:19.152] [LC] RELEASED r=ad1b6cbe s=vc3l-a1 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 17:13:20.177] [TOPIC_SEMANTICS] session=vc3l-a1 turn=2 status=non-topic basis=route_not_served route=ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit
+[2027-01-01 17:18:23.663] [IS_PHASE] scope=vc3l-a1 roots=0ms notes=14ms objects=19ms chat=21ms turns=22ms settlements=22ms
+[2027-01-01 17:18:23.663] [IS] contextInject scope=vc3l-a1 index=0 block_index=0 bytes=909 candidateBytes=909 replay=0 demand=c8d2ffe7f677 demand_origin=rendered_snapshot
+[2027-01-01 17:18:23.665] [PROMPT_SHAPE] session=vc3l-a1 messages=1 live_elements=0
+[2027-01-01 17:18:23.666] [DIGEST_PREFIX] session=vc3l-a1 mode=is_only reason=no_anchorable_client_history ledger=2 covered=2 brief=0 dense=2 history_folded=0
+[2027-01-01 17:18:23.666] [ELEMENT_PREFIX] session=vc3l-a1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=3653 total_out=3653 unit=bytes rule=v4
+[2027-01-01 17:18:23.666] [DIGEST_PREFIX] session=vc3l-a1 substituted=1 messages=1
+[2027-01-01 17:18:23.668] [TURN_FOLDED] session=vc3l-a1 request=live-3e8eba7 disposition=fingerprint basis=same_question_answer canonical=none
+[2027-01-01 17:18:30.515] [IS_PHASE] scope=vc3l-n1 roots=1ms notes=18ms objects=21ms chat=23ms turns=23ms settlements=24ms bindings=25ms settle=28ms
+[2027-01-01 17:18:30.515] [IS] contextInject scope=vc3l-n1 index=0 block_index=0 bytes=1319 candidateBytes=1319 replay=0 demand=853a5ac4a8e0 demand_origin=rendered_snapshot
+[2027-01-01 17:18:30.517] [PROMPT_SHAPE] session=vc3l-n1 messages=1 live_elements=0
+[2027-01-01 17:18:30.517] [DIGEST_PREFIX] session=vc3l-n1 mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 17:18:30.517] [ELEMENT_PREFIX] session=vc3l-n1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=3665 total_out=3665 unit=bytes rule=v4
+[2027-01-01 17:18:30.517] [DIGEST_PREFIX] session=vc3l-n1 substituted=1 messages=1
+[2027-01-01 17:18:30.517] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-n1
+[2027-01-01 17:18:30.559] [PROMPT_SHAPE] session=vc3l-n1 messages=1 live_elements=0
+[2027-01-01 17:18:30.559] [DIGEST_PREFIX] session=vc3l-n1 mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 17:18:30.559] [ELEMENT_PREFIX] session=vc3l-n1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=3665 total_out=3665 unit=bytes rule=v4
+[2027-01-01 17:18:30.559] [DIGEST_REFRESH] session=vc3l-n1 messages=1->1
+[2027-01-01 17:18:30.559] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-n1
+[2027-01-01 17:18:30.560] [LC] STATE_TRANSITION r=dc90584c s=vc3l-n1 from=QUEUED to=RUNNING
+[2027-01-01 17:18:38.528] [MLX] session=n1/main messages=1 exec=d2fbc6 history=2 delta=1 reuse=false ttft=7803ms cacheHitTokens=0 cacheEff=0.00 mode=cold promptTokens=1178 promptTime=7.8s tps=50.0 toolChoice=auto toolSchemas=0 toolCalls=0 rawEv=8 rawB=9 emitB=9 stop=complete genTokens=8 maxTokens=4096
+[2027-01-01 17:18:38.529] [LC] TASK_ENDED r=dc90584c s=vc3l-n1 to=RUNNING
+[2027-01-01 17:18:38.533] [DIGEST_PREFIX] session=vc3l-n1 scheduled_turn=1
+[2027-01-01 17:18:38.533] ℹ️ [digest] 尝试开始 vc3l-n1#1，第 1 次，队里 1 轮
+[2027-01-01 17:18:38.547] ℹ️ [digest] 完成 vc3l-n1#1（mechanical，elapsed_ms=14），摘要已落库
+[2027-01-01 17:18:38.558] [DIGEST_WARM] session=vc3l-n1 turn=1 mode=mechanical wrote=1 elapsed_ms=23
+[2027-01-01 17:18:38.558] [LC] RELEASED r=dc90584c s=vc3l-n1 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 17:18:39.603] [TOPIC_SEMANTICS] session=vc3l-n1 turn=1 status=non-topic basis=route_not_served route=ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit
+[2027-01-01 17:18:42.883] [IS_PHASE] scope=vc3l-n1 roots=1ms notes=16ms objects=23ms chat=23ms turns=24ms settlements=24ms bindings=26ms settle=29ms
+[2027-01-01 17:18:42.884] [IS] contextInject scope=vc3l-n1 index=2 block_index=2 bytes=7309 candidateBytes=7309 replay=0 demand=a04dfe9f536c demand_origin=rendered_snapshot
+[2027-01-01 17:18:42.885] [PROMPT_SHAPE] session=vc3l-n1 messages=3 live_elements=1
+[2027-01-01 17:18:42.886] [DIGEST_PREFIX] session=vc3l-n1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 17:18:42.886] [DIGEST_COMPACTION] session=vc3l-n1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 17:18:42.886] [DIGEST_SPAN] session=vc3l-n1 span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5377 decision_out=5452 prefix_sha=e3b0c44298fc1c14 out_sha=1577f86f940107ff
+[2027-01-01 17:18:42.886] [ELEMENT_PREFIX] session=vc3l-n1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9878 total_out=9878 unit=bytes rule=v4
+[2027-01-01 17:18:42.886] [SHAPE] session=vc3l-n1 wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+7311B folded=0 legs=0
+[2027-01-01 17:18:42.887] [DIGEST_PREFIX] session=vc3l-n1 substituted=1 messages=3
+[2027-01-01 17:18:42.887] [RENDER_SHAPE] session=vc3l-n1 prev=0 cur=3 lcp=0 head=e9a780b1788f057f action=first
+[2027-01-01 17:18:42.887] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-n1
+[2027-01-01 17:18:42.917] [PROMPT_SHAPE] session=vc3l-n1 messages=3 live_elements=1
+[2027-01-01 17:18:42.918] [DIGEST_PREFIX] session=vc3l-n1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 17:18:42.918] [DIGEST_COMPACTION] session=vc3l-n1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 17:18:42.918] [DIGEST_SPAN] session=vc3l-n1 span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5377 decision_out=5452 prefix_sha=e3b0c44298fc1c14 out_sha=1577f86f940107ff
+[2027-01-01 17:18:42.918] [ELEMENT_PREFIX] session=vc3l-n1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9878 total_out=9878 unit=bytes rule=v4
+[2027-01-01 17:18:42.918] [DIGEST_REFRESH] session=vc3l-n1 messages=3->3
+[2027-01-01 17:18:42.918] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-n1
+[2027-01-01 17:18:42.918] [LC] STATE_TRANSITION r=a55b5c13 s=vc3l-n1 from=QUEUED to=RUNNING
+[2027-01-01 17:18:45.853] [MLX] session=n1/main messages=3 exec=3011bd history=4 delta=1 reuse=false ttft=2766ms cacheHitTokens=0 cacheEff=0.00 mode=cold promptTokens=3309 promptTime=2.7s tps=50.9 toolChoice=auto toolSchemas=0 toolCalls=0 rawEv=8 rawB=9 emitB=9 stop=complete genTokens=8 maxTokens=4096
+[2027-01-01 17:18:45.853] [LC] TASK_ENDED r=a55b5c13 s=vc3l-n1 to=RUNNING
+[2027-01-01 17:18:45.855] [DIGEST_PREFIX] session=vc3l-n1 scheduled_turn=2
+[2027-01-01 17:18:45.855] ℹ️ [digest] 尝试开始 vc3l-n1#2，第 1 次，队里 1 轮
+[2027-01-01 17:18:45.858] ℹ️ [digest] 完成 vc3l-n1#2（mechanical，elapsed_ms=2），摘要已落库
+[2027-01-01 17:18:45.858] [DIGEST_WARM] session=vc3l-n1 turn=2 mode=mechanical wrote=1 elapsed_ms=2
+[2027-01-01 17:18:45.859] [LC] RELEASED r=a55b5c13 s=vc3l-n1 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 17:18:46.910] [TOPIC_SEMANTICS] session=vc3l-n1 turn=2 status=non-topic basis=route_not_served route=ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit
+[2027-01-01 17:18:56.264] [PREFIX_SHAPE] session=vc3l-r1 base= fp=455382bf match=1 roles=1 tools=0
+[2027-01-01 17:18:56.267] [PREFIX_SHAPE] session=vc3l-r1 action=keep_turn reason=first_sighting
+[2027-01-01 17:18:56.291] [IS_PHASE] scope=vc3l-r1 roots=1ms notes=14ms objects=16ms chat=18ms turns=18ms settlements=19ms bindings=20ms settle=22ms
+[2027-01-01 17:18:56.291] [IS] contextInject scope=vc3l-r1 index=1 block_index=1 bytes=1605 candidateBytes=1605 replay=0 demand=e4f2bd71a439 demand_origin=rendered_snapshot
+[2027-01-01 17:18:56.302] [PROMPT_SHAPE] session=vc3l-r1 messages=2 live_elements=0
+[2027-01-01 17:18:56.302] [DIGEST_PREFIX] session=vc3l-r1 mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 17:18:56.302] [ELEMENT_PREFIX] session=vc3l-r1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=3949 total_out=3949 unit=bytes rule=v4
+[2027-01-01 17:18:56.302] [SHAPE] session=vc3l-r1 wire=responses users=1 carriers=0 demoted=0 reminders=0 question=1 inject=1+1607B folded=0 legs=0
+[2027-01-01 17:18:56.302] [DIGEST_PREFIX] session=vc3l-r1 substituted=1 messages=2
+[2027-01-01 17:18:56.302] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-r1
+[2027-01-01 17:18:56.316] [LC] STATE_TRANSITION r=bd507b1e s=vc3l-r1 from=QUEUED to=RUNNING
+[2027-01-01 17:18:57.569] [MLX] session=r1/main messages=2 exec=b9338a history=3 delta=1 reuse=false ttft=1100ms cacheHitTokens=0 cacheEff=0.00 mode=cold promptTokens=1282 promptTime=1.1s tps=54.9 toolChoice=auto toolSchemas=0 toolCalls=0 rawEv=8 rawB=9 emitB=9 stop=complete genTokens=8 maxTokens=4096
+[2027-01-01 17:18:57.569] [LC] TASK_ENDED r=bd507b1e s=vc3l-r1 to=RUNNING
+[2027-01-01 17:18:57.572] [DIGEST_PREFIX] session=vc3l-r1 scheduled_turn=1
+[2027-01-01 17:18:57.572] ℹ️ [digest] 尝试开始 vc3l-r1#1，第 1 次，队里 1 轮
+[2027-01-01 17:18:57.575] ℹ️ [digest] 完成 vc3l-r1#1（mechanical，elapsed_ms=3），摘要已落库
+[2027-01-01 17:18:57.576] [DIGEST_WARM] session=vc3l-r1 turn=1 mode=mechanical wrote=1 elapsed_ms=2
+[2027-01-01 17:18:57.576] [LC] RELEASED r=bd507b1e s=vc3l-r1 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 17:18:58.604] [TOPIC_SEMANTICS] session=vc3l-r1 turn=1 status=non-topic basis=route_not_served route=ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit
+[2027-01-01 17:19:02.238] [PREFIX_SHAPE] session=vc3l-r1 base=455382bf fp=455382bf match=1 roles=1 tools=0
+[2027-01-01 17:19:02.267] [IS_PHASE] scope=vc3l-r1 roots=1ms notes=15ms objects=19ms chat=21ms turns=21ms settlements=22ms bindings=23ms settle=25ms
+[2027-01-01 17:19:02.267] [IS] contextInject scope=vc3l-r1 index=3 block_index=3 bytes=7314 candidateBytes=7314 replay=0 demand=f005393aed36 demand_origin=rendered_snapshot
+[2027-01-01 17:19:02.269] [PROMPT_SHAPE] session=vc3l-r1 messages=4 live_elements=1
+[2027-01-01 17:19:02.269] [DIGEST_PREFIX] session=vc3l-r1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 17:19:02.269] [DIGEST_COMPACTION] session=vc3l-r1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 17:19:02.270] [DIGEST_SPAN] session=vc3l-r1 span=in_place folded=1 kept=4 need=3 prefix_messages=1 prefix_chars=1334 decision_in=6215 decision_out=6290 prefix_sha=77026755dee0fb0c out_sha=2f7d9adb31f6fb62
+[2027-01-01 17:19:02.270] [ELEMENT_PREFIX] session=vc3l-r1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=11488 total_out=11488 unit=bytes rule=v4
+[2027-01-01 17:19:02.270] [SHAPE] session=vc3l-r1 wire=responses users=2 carriers=0 demoted=0 reminders=0 question=3 inject=3+7316B folded=0 legs=0
+[2027-01-01 17:19:02.270] [DIGEST_PREFIX] session=vc3l-r1 substituted=1 messages=4
+[2027-01-01 17:19:02.270] [RENDER_SHAPE] session=vc3l-r1 prev=0 cur=4 lcp=0 head=a476f087fe41bf9c action=first
+[2027-01-01 17:19:02.270] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-r1
+[2027-01-01 17:19:02.306] [LC] STATE_TRANSITION r=3ce88bfb s=vc3l-r1 from=QUEUED to=RUNNING
+[2027-01-01 17:19:06.240] [MLX] session=r1/main messages=4 exec=cdd6c0 history=5 delta=1 reuse=false ttft=3242ms cacheHitTokens=0 cacheEff=0.00 mode=cold promptTokens=3884 promptTime=3.2s tps=49.9 toolChoice=auto toolSchemas=0 toolCalls=0 rawEv=34 rawB=118 emitB=118 stop=complete genTokens=34 maxTokens=4096
+[2027-01-01 17:19:06.241] [LC] TASK_ENDED r=3ce88bfb s=vc3l-r1 to=RUNNING
+[2027-01-01 17:19:06.243] [DIGEST_PREFIX] session=vc3l-r1 scheduled_turn=2
+[2027-01-01 17:19:06.243] ℹ️ [digest] 尝试开始 vc3l-r1#2，第 1 次，队里 1 轮
+[2027-01-01 17:19:06.245] ℹ️ [digest] 完成 vc3l-r1#2（mechanical，elapsed_ms=2），摘要已落库
+[2027-01-01 17:19:06.246] [DIGEST_WARM] session=vc3l-r1 turn=2 mode=mechanical wrote=1 elapsed_ms=2
+[2027-01-01 17:19:06.246] [LC] RELEASED r=3ce88bfb s=vc3l-r1 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
+[2027-01-01 17:19:07.305] [TOPIC_SEMANTICS] session=vc3l-r1 turn=2 status=non-topic basis=route_not_served route=ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit

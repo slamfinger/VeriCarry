@@ -2637,6 +2637,50 @@
       "output": "docs/acceptance/THREE_LAYER_PREREG_20270101.md"
     },
     {
+      "path": "docs/acceptance/THREE_LAYER_RESULTS_20270101.md",
+      "output": "docs/acceptance/THREE_LAYER_RESULTS_20270101.md"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt2/r1_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt2/r1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt2/r2_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt2/r2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt2/s0_exe_sha.txt",
+      "output": "docs/acceptance/three_layer_20270101/attempt2/s0_exe_sha.txt"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt2/s1_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt2/s1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt2/s2_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt2/s2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt2/s4_load_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt2/s4_load_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt2/s4_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt2/s4_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt2/s5_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt2/s5_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt2/s6_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt2/s6_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt2/trace_excerpt.log",
+      "output": "docs/acceptance/three_layer_20270101/attempt2/trace_excerpt.log"
+    },
+    {
       "path": "docs/architecture/EXECUTION_RUNTIME_DESIGN_V16.md",
       "output": "docs/architecture/EXECUTION_RUNTIME_DESIGN_V16.md"
     },
