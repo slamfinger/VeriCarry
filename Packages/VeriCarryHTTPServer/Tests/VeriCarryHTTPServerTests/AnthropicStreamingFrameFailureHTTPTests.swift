@@ -50,6 +50,7 @@ final class AnthropicStreamingFrameFailureHTTPTests: XCTestCase {
 
         // Only the encoder built for the streaming answer consumes this.
         AnthropicStreamEncoder.failNextCreatedEncoderFrameForTesting()
+        defer { AnthropicStreamEncoder.resetCreatedEncoderFrameFailureForTesting() }
 
         var request = URLRequest(
             url: URL(string: "http://127.0.0.1:\(port)/v1/messages")!)

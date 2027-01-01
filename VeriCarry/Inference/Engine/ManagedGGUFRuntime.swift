@@ -224,7 +224,7 @@ final class ManagedGGUFRuntime: Runtime, @unchecked Sendable {
             current.running = false
             return snapshot
         }
-        let cancelled = client?.cancelAll() ?? []
+        let cancelled = client?.shutdown() ?? []
         // Cloud routes belong to the process-lifetime gateway; unloading this
         // engine must not cancel them.
         if let server {
@@ -235,13 +235,17 @@ final class ManagedGGUFRuntime: Runtime, @unchecked Sendable {
         // what is still pending: those calls can no longer receive a late
         // client result, like the MLX lifecycle. The wait is bounded so a task
         // that never observes cancellation cannot hold the lifecycle lock for
-        // the request timeout.
-        await Self.drainCancelled(cancelled)
-        client?.reportOrphans()
+        // the request timeout. Only a completed drain is safe to report from:
+        // a task that outlived the deadline is still pending, so marking its
+        // in-flight calls orphaned would call a call that can still finish an
+        // orphan — the scan is skipped rather than misreported.
+        if await Self.drainCancelled(cancelled) {
+            client?.reportOrphans()
+        }
     }
 
     /// Upper bound on how long `stop()` waits for cancelled generations to
-    /// unwind. `cancelAll()` cancels every task and invalidates the session, so
+    /// unwind. `shutdown()` cancels every task and invalidates the session, so
     /// the drain normally finishes at once; the deadline only covers a task
     /// that cannot be interrupted promptly (connection setup, DNS, a socket
     /// read that never reaches its checkpoint).
@@ -251,17 +255,26 @@ final class ManagedGGUFRuntime: Runtime, @unchecked Sendable {
     /// comes first. `Task.result` does not observe cancellation of the awaiting
     /// task, so the deadline races the completion signal instead of relying on
     /// a structured task group (which would still await the stuck child when
-    /// leaving the group).
+    /// leaving the group). Returns true when every cancelled task unwound
+    /// before the deadline, false when at least one is still pending.
+    @discardableResult
     private static func drainCancelled(
         _ cancelled: [Task<GenerationResult, Error>]
-    ) async {
-        guard !cancelled.isEmpty else { return }
+    ) async -> Bool {
+        guard !cancelled.isEmpty else { return true }
         let gate = DrainGate()
-        Task.detached(priority: .utility) {
-            for task in cancelled {
+        let pending = Locked(cancelled.count)
+        for task in cancelled {
+            Task.detached(priority: .utility) {
                 _ = await task.result
+                let remaining = pending.mutateReturning { count -> Int in
+                    count -= 1
+                    return count
+                }
+                if remaining == 0 {
+                    gate.finish()
+                }
             }
-            gate.finish()
         }
         let deadline = Task.detached(priority: .utility) {
             try? await Task.sleep(
@@ -270,6 +283,7 @@ final class ManagedGGUFRuntime: Runtime, @unchecked Sendable {
         }
         await gate.wait()
         deadline.cancel()
+        return pending.value == 0
     }
 
     func checkHealth() async -> Bool {

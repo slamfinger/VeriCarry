@@ -151,12 +151,9 @@ final class GGUFEngineClient: @unchecked Sendable {
 
     /// Cancels every in-flight generation and hands back the cancelled tasks so
     /// a finalizing caller can wait for their `defer` blocks before it reports
-    /// orphans. The session is invalidated too: task cancellation alone is only
-    /// observed at the stream's read checkpoint, while invalidation interrupts a
-    /// request still waiting for connection setup or response headers. The
-    /// runtime unloads the client after this call, so the session is not needed
-    /// again. (Off Apple the chunk collector owns its own session, so there the
-    /// caller's deadline is what bounds the wait.)
+    /// orphans. The session stays usable: cancelling tasks is a per-request
+    /// act and must not poison later requests. Teardown that will never reuse
+    /// the client goes through `shutdown()`, which adds the invalidation.
     @discardableResult
     func cancelAll() -> [Task<GenerationResult, Error>] {
         let running = tasks.withLock { state -> [Task<GenerationResult, Error>] in
@@ -165,6 +162,21 @@ final class GGUFEngineClient: @unchecked Sendable {
             return values
         }
         running.forEach { $0.cancel() }
+        return running
+    }
+
+    /// Final teardown of the client: cancels every in-flight generation, hands
+    /// back the cancelled tasks (so a finalizing caller can wait for their
+    /// `defer` blocks before it reports orphans) and invalidates the session.
+    /// Invalidation is what interrupts a request still waiting for connection
+    /// setup or response headers — task cancellation alone is only observed at
+    /// the stream's read checkpoint. After this call the client is spent; call
+    /// `cancelAll()` instead when the client is meant to keep serving. (Off
+    /// Apple the chunk collector owns its own session, so there the caller's
+    /// deadline is what bounds the wait.)
+    @discardableResult
+    func shutdown() -> [Task<GenerationResult, Error>] {
+        let running = cancelAll()
         session.invalidateAndCancel()
         return running
     }

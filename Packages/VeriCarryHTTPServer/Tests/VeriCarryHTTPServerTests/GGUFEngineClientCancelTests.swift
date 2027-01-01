@@ -91,6 +91,62 @@ final class GGUFEngineClientCancelTests: XCTestCase {
             }
         }
     }
+
+    /// `cancelAll()` cancels the in-flight generations only; it must leave the
+    /// session usable so the client can still serve the next request. Session
+    /// invalidation belongs to `shutdown()`, the runtime's unload path.
+    func testCancelAllLeavesTheSessionUsableForTheNextCall() async throws {
+        let port = try reservePort()
+        let server = HTTPServer(
+            port: port,
+            modelId: "gguf-cancel-test-model",
+            bonjourEnabled: false,
+            generateHandler: { _, _, _, _, _, _, _, onChunk, _, _ in
+                onChunk("ok")
+                return GenerationResult(text: "ok", usage: nil, completion: .complete)
+            },
+            forkBranchHandler: { _, _, _, _ in
+                throw ServiceError.backendNotAvailable("no branch storage in this test")
+            },
+            deleteBranchHandler: { _, _, _, _ in
+                throw ServiceError.backendNotAvailable("no branch storage in this test")
+            },
+            listBranchesHandler: { _, _ in [] },
+            checkHealthHandler: { true })
+        server.listenerBackend = .socket
+        server.configureLOCALBSecurityMode(.legacyPlaintextCompat)
+        try server.start()
+        defer { server.stop() }
+
+        let client = GGUFEngineClient(
+            endpoint: .init(
+                baseURL: URL(string: "http://127.0.0.1:\(port)")!, model: "local"))
+        func call() async throws -> GenerationResult {
+            try await client.generate(
+                requestId: "next-request-id",
+                messages: [
+                    .object([
+                        "role": .string("user"),
+                        "content": .string("hi \(UUID().uuidString)"),
+                    ])
+                ],
+                tools: nil,
+                config: ModelConfig(),
+                onChunk: { _ in },
+                onToolCall: { _ in },
+                onReasoning: { _ in })
+        }
+
+        let first = try await call()
+        XCTAssertEqual(first.text, "ok")
+        XCTAssertEqual(
+            client.cancelAll().count, 0, "nothing was in flight to cancel")
+
+        let second = try await call()
+        XCTAssertEqual(
+            second.text, "ok",
+            "cancelAll() must not invalidate the session the next call needs")
+    }
 }
 
 /// One-shot completion signal a stub handler can wait on and the test can fire.

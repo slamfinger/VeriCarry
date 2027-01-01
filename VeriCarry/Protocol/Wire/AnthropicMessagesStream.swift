@@ -39,6 +39,12 @@ nonisolated struct AnthropicStreamEncoder {
         nextCreatedEncoderFails.set(true)
     }
 
+    /// Clears a pending failure (a test whose request never built an encoder
+    /// leaves the flag set, which would hit the next test's first encoder).
+    static func resetCreatedEncoderFrameFailureForTesting() {
+        nextCreatedEncoderFails.set(false)
+    }
+
     private static func consumeNextCreatedEncoderFailure() -> Bool {
         nextCreatedEncoderFails.mutateReturning { pending in
             defer { pending = false }

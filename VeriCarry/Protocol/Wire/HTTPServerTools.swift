@@ -262,6 +262,18 @@ extension HTTPServer {
         let verifiedAt: Date
     }
 
+    /// What the stat says about the file at the store's path. The inode alone
+    /// is not an identity: after an unlink the kernel may hand the same number
+    /// to the next file created there (Linux does), so a fresh empty store
+    /// would inherit the confirmation of the file it replaced — and a store
+    /// that was never migrated would be handed out as confirmed. Size keeps
+    /// the two apart: a confirmed store has been written to, a fresh one is
+    /// empty.
+    private struct StoreFile: Equatable {
+        let number: UInt64
+        let size: UInt64
+    }
+
     /// Stores this process already brought to the head schema, keyed by path.
     /// Every tool request calls `openESISDatabase`, and the migration pass
     /// takes a process-wide lock; a store whose file is still the one already
@@ -277,23 +289,30 @@ extension HTTPServer {
     /// again. Every tool request opens the store; without a window the hit path
     /// ran the schema-version and freelist probes on every request. An inode
     /// change (a different file at the same path) is still noticed at once by
-    /// the stat that does not need the window.
-    nonisolated(unsafe) static var migratedStoreRecheckInterval: TimeInterval = 5
+    /// the stat that does not need the window. The value lives behind `Locked`
+    /// so a test that shortens the window while other requests open stores
+    /// cannot race the read path.
+    private static let recheckInterval = Locked<TimeInterval>(5)
+    static var migratedStoreRecheckInterval: TimeInterval {
+        get { recheckInterval.value }
+        set { recheckInterval.set(newValue) }
+    }
 
-    private static func databaseFileNumber(_ url: URL) -> UInt64? {
+    private static func databaseFile(_ url: URL) -> StoreFile? {
         guard let attributes = try? FileManager.default.attributesOfItem(
             atPath: url.path),
-            let number = attributes[.systemFileNumber] as? NSNumber
+            let number = attributes[.systemFileNumber] as? NSNumber,
+            let size = attributes[.size] as? NSNumber
         else { return nil }
-        return number.uint64Value
+        return StoreFile(number: number.uint64Value, size: size.uint64Value)
     }
 
     static func openESISDatabase(_ url: URL) throws -> ESISDatabase {
         let db = try ESISDatabase(url: url, createIfNeeded: true)
         let key = url.standardizedFileURL.path
-        let fileNumber = databaseFileNumber(url)
-        if let fileNumber, let cached = migratedStores.value[key],
-           cached.fileNumber == fileNumber {
+        let file = databaseFile(url)
+        if let file, let cached = migratedStores.value[key],
+           cached.fileNumber == file.number, file.size > 0 {
             // Inside the window the confirmation stands: no probe query per
             // request. After it (or on a replaced file) both probes run again.
             if cached.verifiedAt.addingTimeInterval(Self.migratedStoreRecheckInterval)
@@ -309,18 +328,18 @@ extension HTTPServer {
                 // A read that fails is not trusted: fall through to runMigrations.
                 migratedStores.mutate {
                     $0[key] = MigratedStore(
-                        fileNumber: fileNumber, headVersion: cached.headVersion,
+                        fileNumber: file.number, headVersion: cached.headVersion,
                         verifiedAt: Date())
                 }
                 return db
             }
         }
         try db.runMigrations()
-        if let fileNumber = databaseFileNumber(url),
+        if let file = databaseFile(url),
            let headVersion = try? db.schemaVersion() {
             migratedStores.mutate {
                 $0[key] = MigratedStore(
-                    fileNumber: fileNumber, headVersion: headVersion, verifiedAt: Date())
+                    fileNumber: file.number, headVersion: headVersion, verifiedAt: Date())
             }
         }
         return db
