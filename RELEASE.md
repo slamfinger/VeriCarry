@@ -12,20 +12,20 @@
 
 本表只记录**已发布**的那一颗产物。主线源码的构建号会继续前进，它与本记录不是同一件事：
 主分支版本号不等于正式发布，发行状态一律以本表为准。构建号在发布之间不连续，是因为中间的
-构建（42–47、49、57–60、63–65、76）只在本机用于验证、从未发布。
+构建（42–47、49、57–60、63–65、76、79–90）只在本机用于验证、从未发布。
 
 | 项 | 值 |
 | --- | --- |
-| Release | [VeriCarry v2.2.8 (78)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-78)（Latest） |
-| tag | `v2.2.8-78` |
-| 文件 | `VeriCarry-v2.2.8-78-c03b8955.dmg` |
-| 大小 | 23,647,237 bytes |
-| DMG SHA-256 | `33b817bd1c1f7c1b5b3f4d23ff3674cb75e222f5b769adafddacc31906dd14f8` |
-| 可执行文件 SHA-256 | `c03b895524d7c9b228c47dd75034965e054614fdb4c8482a7f0d7308696ca33e` |
-| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 78` |
+| Release | [VeriCarry v2.2.8 (91)](https://github.com/slamfinger/VeriCarry/releases/tag/v2.2.8-91)（Latest） |
+| tag | `v2.2.8-91` |
+| 文件 | `VeriCarry-v2.2.8-91-48411f86.dmg` |
+| 大小 | 23,928,270 bytes |
+| DMG SHA-256 | `7628e0b7ad2a53f77798eb79dff363c22aedae0f7f3f05a38f3da89c7826ba3c` |
+| 可执行文件 SHA-256 | `48411f86ad65332cf3367e4a557a126e01526a486b995c793593c7b182bb6351` |
+| 版本字段 | `MARKETING_VERSION = 2.2.8`，`CURRENT_PROJECT_VERSION = 91` |
 | 签名 | ad-hoc，未公证。首次打开需在「系统设置 → 隐私与安全性」放行 |
 | 平台 | Apple Silicon，macOS 26.4 及以上 |
-| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-78-win-x64.zip`、`VeriCarry-v2.2.8-78-linux-x64.tar.gz`、`vericarry_2.2.8-78_x64-setup.exe`、`vericarry_2.2.8-78_amd64.deb`、`vericarry-2.2.8-78.x86_64.rpm` 与 `VeriCarry-v2.2.8-78-SHA256SUMS.txt`（Open Source CI 跨平台车道在发布后上产；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-78.x86_64.rpm` 安装） |
+| 便携包 | 同一 Release 下另附 `VeriCarry-v2.2.8-91-win-x64.zip`、`VeriCarry-v2.2.8-91-linux-x64.tar.gz`、`vericarry_2.2.8-91_x64-setup.exe`、`vericarry_2.2.8-91_amd64.deb`、`vericarry-2.2.8-91.x86_64.rpm` 与 `VeriCarry-v2.2.8-91-SHA256SUMS.txt`（Open Source CI 跨平台车道在发布后上产；zip/tar.gz 解压即用，Windows 安装器按用户安装免管理员，deb 用 `sudo dpkg -i` 安装，rpm 用 `sudo dnf install ./vericarry-2.2.8-91.x86_64.rpm` 安装） |
 
 ## 安装形态
 
@@ -37,20 +37,16 @@ DMG 内 `VeriCarry.app` 共 24 个文件，不含任何 sqlite / jsonl / log。
 
 ## 这一版是什么
 
-构建 78 是构建 77 之后的下一个发布构建：一轮审核补丁与它的测试/CI 收口。
+构建 91 是构建 78 之后的下一个发布构建：IS 知识重构（`/is-refine`）落地（schema v75）＋一轮护栏收缩与 CI 收口。
 
-- **IS 读路径**：`is/object` 单次读取 `objectRow`，用同一份字节做 byteSize 与 sha256 校验；
-  读错误分级只把字节 / 地址失配与摘要失配判 409（`MIGRATED_LEGACY` 的 "not verifiable" 从
-  409 改回 500 读失败）。
-- **消费契约的 Host 授权门**：改写「地址前缀」前先过 RFC 3986 authority 校验（ASCII host、
-  端口 1…65535、括号 IPv6 字面量形状，拒绝空白 / userinfo / 路径 / 控制字符），非法 Host 不改写；
-  `cloudOutboundBody` 带 `origin:`，`TurnLifecycle` 与 `prepareInfoTurn` 的调用点传 `isTLS`；
-  `lanListenerPort(65535)` fail-closed 为 0。
-- **测试与 CI**：`ConsumptionContractRendererTests` 补 hostile authority 与 IPv6 正例，并加入
-  CI 的 core_files 派生清单与两处 P0/P1 `-only-testing`（此前 CI 不跑它）。
+- **IS 知识重构（`/is-refine`）**：会话切到重构协议后，模型按 `isrefine prompt` 的房间规则块把问答流水打散重组为核心主题与依据边；`ESISRefinement` 护栏校验（每个节点锚到引用原文，结论要有依据链，旧节点逐个 retain / update / merge / split / retire）；`isrefine` CLI 走 `begin → rooms → prompt → apply → finish`，换代时旧库留 backup 并用 store 指纹拒绝在库已增长时收尾；`sweep` 只按 7 天保留窗清 per-request 行。`ISRefineDaily` 每天 22:00 窗口且空闲时触发一次增量。
+- **消费契约的 authority 护栏收缩**：手写的 IPv6 / IPv4 文法解析换成行安全形状检查（空白 / 控制字符 / `@` / 路径 / 未加括号的冒号 / 端口 1…65535）；LAN 节点 `apiPort` 65535 在配置边界就被拒绝（它没有相邻 TLS 端口），`AppConfig` 不再拼 `:0` 地址。
+- **迁移与平台**：v70 / v71 迁移自带 `space_turns` DDL（空库上 inbox 视图有依赖表，Linux 的 SQLite 3.45 不再被 `foreign_key_check` 中断 v71）；`isrefine` 补 `WinSDK` 的 `stderr` / `exit` 垫片，Windows 车道能编译。
+- **测试与 CI**：摘要测试、smoke 引擎窗口（4096）、gap 测试收口；push CI 全绿。
 
-规则版本仍为 v4。细节与**未证明的边界**见 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md)
-第三十节与 [`PACK_v2.2.8-build78_20261229.md`](docs/releases/PACK_v2.2.8-build78_20261229.md)。
+规则版本仍为 v4；schema 版本 75。细节与**未证明的边界**见 [发布说明](docs/releases/RELEASE_NOTES_v2.2.8.md)
+第三十一节与 [`PACK_v2.2.8-build91_20270101.md`](docs/releases/PACK_v2.2.8-build91_20270101.md)。
+
 ## 本版未包含
 
 - Developer ID 签名与公证：本机没有相应凭据，发布件是 ad-hoc 签名，离线可分发的

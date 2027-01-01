@@ -943,3 +943,70 @@ owner 裁定（2026-12-27）：只有本机一个数据库（已在 schema 69）
 - ad-hoc 签名、未公证。
 - 上轮审核点名但本构建未处理的：`ToolGovernance` 的 `.requested → .result` 映射、
   AGENT-ACCESS 表的状态口径、`HTTPServerResponsesStreamingPhases.swift` 一处缩进（不影响逻辑）。
+
+## 三十一、本构建（91）相对（78）
+
+构建 91 是构建 78 之后的下一个发布构建：IS 知识重构（`/is-refine`）落地（schema v75），
+另有消费契约 authority 护栏收缩、迁移与 Windows 编译收口。构建 79–90 没有提交，只在本机
+验证、从未发布。
+
+### IS 知识重构：版本化换代（`b2e7c2c7`）
+
+- **schema v75**：v69 一次性建库基线之上加 70…75 步（重构层、知识结构、版本化知识与证据、
+  inbox、知识结构、source guard 的 `session_turn_highwater`）。
+- **`ESISRefinement` 护栏**：房间级版本化知识（房间 brief、摘要、类型化结论、主题、类型化关系）；
+  每个节点锚到引用原文，结论需要落地依据链，上一代每个节点都要给出
+  retain / update / merge / split / retire。
+- **`ESISRefinementEngine` 编排**：模型材料、plan JSON 编解码、defect 回灌与有界重试。
+- **`ESISRefinementGeneration` 换代**：在线 SQLite backup → 只带知识的新库 → 换入现库
+  （旧库留作 backup）；store 指纹（计数＋高水位）在库已增长时拒绝 finish。
+- **`ESISRefinementSweep`**：同代 7 天保留窗，只清 per-request 行，不碰知识对象。
+- **`isrefine` CLI**：`begin/rooms/prompt/apply/finish`、`stats/audit/snapshot`、
+  `reopen/mark/sweep/gen-*`，作为产品可执行体进 `Package.swift`。
+- **`/is-refine` 协议**：重构块在同一指令槽位替换消费契约，按会话粘滞（`ISContextLedger`）、
+  按客户端身份隔离；消费协议正文改为代码常量 `ISConsumptionProtocol`，`contract@owner` 与
+  Settings 追加栏变成可选补充。
+- **`ISRefineDaily`**：22:00 窗口且 `ActivityClock` 判定空闲时触发一次增量重构，只写文件日志。
+- **宿主**：`relayRefine` 把重构块写进云端系统槽；云端出站不对重构块再叠消费契约；
+  `storeFileIdentity` 让长持有的 `ESIS` 句柄在换代后重开。
+- **测试**：`ESISRefinementTests`、`ISRefineTurnTests`、`ISRefineProtocolTests`（进 CI 的 P0/P1 门）。
+
+### 消费契约的 authority 护栏收缩（`c1086d36`）
+
+- `isAuthority` 去掉手写 IPv6 / IPv4 文法解析（约 50 行），保留行安全形状检查
+  （空白 / 控制字符 / `@` / 路径 / 未加括号的冒号 / 括号成对 / 端口 1…65535）：畸形但带括号的
+  字面量原样放行，被拒的 authority 不改写「地址前缀」行。
+- `InferenceNodeDefaults.lanPortRejection`：LAN 节点不能用的端口给出唯一一句面向操作者的原因
+  （65535 没有相邻 TLS 端口）；localhost 仍可用 65535。`InferenceNodeConfiguration.configure`
+  返回该原因并拒绝 LAN 配置（旧快照保留），覆盖 `Service.configureLANNode`、`Service` 的 init
+  环境路径与 `MenuApp` 切换前的预检。
+- `AppConfig.lanAPIAddress` / `lanAPIBaseURL`：端口被拒时不再拼出 `:0` 地址。
+
+### 迁移、平台与测试收口
+
+- `ccc60266`：`space_turns` 的 DDL 由 v70 / v71 迁移自带（`ensureRoomSchema` 仍懒建同一张表）；
+  空库上 inbox 视图有依赖表可解析，Linux 的 SQLite 3.45 不再因 `foreign_key_check` 跨悬空视图而
+  中断 v71。
+- `6d0961ed`：`is-refine/main.swift` 按 `canImport(Glibc)` / `canImport(WinSDK)` 分支，Windows 用
+  `WinSDK` 补 `stderr` / `exit` 垫片；gap 测试不再依赖 room 表。
+- `a9dd6c39`：本地 smoke 引擎窗口 2048 → 4096。
+- `5f4a85c5`：smoke 失败时保留最后一次检索答案与宿主日志尾。
+- `ca05e1df`：摘要测试把 trunk 读成带协议前缀块的尾段。
+- `afacabcc`：代码注释中文译英文（纯注释）。
+- 文档：代码图谱快照刷新（`1a45c2e3` → 7e288933，`f20103f3` → 6d0961ed，327 文件 / 116,584 行）；
+  首页补 `/is-refine` 一段与能力表一行（`6581bf30`）。
+
+### CI
+
+- push run `53063334084`（head `6581bf30`）completed success（12 success + 1 skipped，45m58s）。
+
+### 打包与装机
+
+- 读数见 [`PACK_v2.2.8-build91_20270101.md`](PACK_v2.2.8-build91_20270101.md)。
+
+### 未证明的边界（本构建）
+
+- 未在装机件 91 上发真模型请求；本轮改动由 CI 与隔离测试覆盖。
+- Windows / Linux 便携资产由 `release: published` 车道上产；本记录不含它们的读数。
+- 本轮未在本机重跑 `xcodebuild` 隔离测试套件与 `swift test`，以 push CI 为准。
+- ad-hoc 签名、未公证。
