@@ -18,14 +18,22 @@ enum RequestIdentityRules {
         guard !trimmed.isEmpty else {
             return nil
         }
-        if trimmed.count <= 128 {
-            return trimmed
+        // The same value is echoed into response headers (`X-Client-Request-Id`)
+        // and trace lines. A body-supplied id is not header-parsed, so CR/LF or
+        // any other control scalar in it would split a response head or a log line.
+        let cleaned = String(
+            trimmed.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) })
+        guard !cleaned.isEmpty else {
+            return nil
+        }
+        if cleaned.count <= 128 {
+            return cleaned
         }
 
-        let prefix = String(trimmed.prefix(64))
+        let prefix = String(cleaned.prefix(64))
         // Same bytes as the `Crypto` digest this used to format byte by byte,
         // without an import the core package cannot supply off Apple.
-        let digest = NativeSHA256.hexDigest(Data(trimmed.utf8)).prefix(16)
+        let digest = NativeSHA256.hexDigest(Data(cleaned.utf8)).prefix(16)
         return "\(prefix)_\(digest)"
     }
 

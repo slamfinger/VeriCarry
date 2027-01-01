@@ -140,10 +140,11 @@ public final class Service: ObservableObject {
         // path (this survives a cache relocation) and refresh the runtime locators.
         if backendSelection != .cloudAPI, let url = AppConfig.resolvedSelectedModelURL {
             let resolved = url.path
-            if resolved != modelPath, FileManager.default.fileExists(atPath: resolved) {
+            if resolved != modelPath, FileManager.default.fileExists(atPath: resolved),
+               let info = ModelDetector.detect(path: resolved) {
                 modelPath = resolved
                 AppConfig.set(resolved, for: .modelPath)
-                switch ModelDetector.detect(path: resolved).kind {
+                switch info.kind {
                 case .mlx: mlxModelPath = resolved; AppConfig.set(resolved, for: .mlxModelPath)
                 case .gguf: llamaModelPath = resolved; AppConfig.set(resolved, for: .llamaModelPath)
                 }
@@ -339,7 +340,7 @@ public final class Service: ObservableObject {
     public func canStartLocal(_ expectedKind: ModelKind) -> Bool {
         let path = expectedKind == .gguf ? llamaModelPath : mlxModelPath
         guard !path.isEmpty, FileManager.default.fileExists(atPath: path) else { return false }
-        return ModelDetector.detect(path: path).kind == expectedKind
+        return ModelDetector.detect(path: path)?.kind == expectedKind
     }
 
     public var isInformationSpaceHostRunning: Bool {
@@ -355,9 +356,10 @@ public final class Service: ObservableObject {
     }
 
     public func selectModel(_ path: String) {
-        guard FileManager.default.fileExists(atPath: path) else { return }
+        guard FileManager.default.fileExists(atPath: path),
+              let info = ModelDetector.detect(path: path) else { return }
 
-        switch ModelDetector.detect(path: path).kind {
+        switch info.kind {
         case .mlx:
             mlxModelPath = path
             AppConfig.set(path, for: .mlxModelPath)
@@ -723,13 +725,18 @@ public final class Service: ObservableObject {
             return
         }
 
+        guard let info = ModelDetector.detect(path: path) else {
+            ModelArbitration.fail()
+            await fallBackToInfoSpaceHost(after: "无法识别的模型目录：\(path)")
+            return
+        }
+
         modelPath = path
 
         let resolvedConfig = resolveConfig(for: path)
         applyConfig(resolvedConfig)
         logResolvedConfig(resolvedConfig, path: path)
 
-        let info = ModelDetector.detect(path: path)
         backendKind = info.kind
 
         // The switch was accepted for this id: from here on the list says

@@ -20,14 +20,20 @@ extension HTTPServer {
         extraHeaders: [String: String] = [:]
     ) {
 
-        guard
-            let data =
-                try? JSONSerialization.data(
-                    withJSONObject:
-                        object
-                )
-        else {
-            return
+        let body: Data
+        let responseStatus: Int
+        if let encoded = try? JSONSerialization.data(withJSONObject: object) {
+            body = encoded
+            responseStatus = status
+        } else {
+            // A silently dropped response leaves the client waiting for its
+            // timeout; answer with a constant 500 instead (it needs no encoder).
+            RuntimeTraceLogger.shared.trace(
+                "[RESPONSE_DROP] sendJSON encode failed status=\(status)")
+            body = Data(
+                "{\"error\":{\"message\":\"response encoding failed\",\"type\":\"server_error\"}}"
+                    .utf8)
+            responseStatus = 500
         }
 
         var headers =
@@ -41,7 +47,7 @@ extension HTTPServer {
             "application/json; charset=utf-8"
 
         headers["Content-Length"] =
-            "\(data.count)"
+            "\(body.count)"
 
         headers["X-Request-Id"] =
             context.requestId
@@ -54,9 +60,9 @@ extension HTTPServer {
         }
 
         _ = sendResponse(
-            status: status,
+            status: responseStatus,
             headers: headers,
-            body: data,
+            body: body,
             on: connection,
             context: context,
             close: true

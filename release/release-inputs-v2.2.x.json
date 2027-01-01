@@ -429,6 +429,10 @@
       "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/PortableHostTLSTests.swift"
     },
     {
+      "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/RequestInputHardeningTests.swift",
+      "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/RequestInputHardeningTests.swift"
+    },
+    {
       "path": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/TLSTestClient.swift",
       "output": "Packages/VeriCarryHTTPServer/Tests/VeriCarryHTTPServerTests/TLSTestClient.swift"
     },

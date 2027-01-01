@@ -570,6 +570,16 @@ public struct Tuning: Codable, Equatable, Sendable {
         digestLineCapChars =
             try container.decodeIfPresent(Int.self, forKey: .digestLineCapChars)
             ?? base.digestLineCapChars
+        // `config.json` is a hand-editable surface: a non-positive value here
+        // reaches HTTPServer.RequestLimits' preconditions and traps the process.
+        // Non-finite (NaN) fails the `> 0` test too and falls back to the default.
+        maxConnections = max(1, maxConnections)
+        if !(requestHeaderTimeoutSeconds > 0) {
+            requestHeaderTimeoutSeconds = base.requestHeaderTimeoutSeconds
+        }
+        if !(requestBodyTimeoutSeconds > 0) {
+            requestBodyTimeoutSeconds = base.requestBodyTimeoutSeconds
+        }
     }
 }
 

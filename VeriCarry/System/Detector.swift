@@ -5,13 +5,15 @@ import Foundation
 public struct Detector: Sendable {
 
     /// Resolves ModelInfo here so callers branch on the detected format, not on file names.
+    /// Nil when the path does not exist or is neither an MLX nor a GGUF layout:
+    /// a wrong folder picked in the UI must not take the process down.
     nonisolated
-    public static func detect(path: String) -> ModelInfo {
+    public static func detect(path: String) -> ModelInfo? {
         let fm = FileManager.default
         var isDirectory: ObjCBool = false
 
         guard fm.fileExists(atPath: path, isDirectory: &isDirectory) else {
-            fatalError("❌ 模型路径不存在: \(path)")
+            return nil
         }
 
         // 1. Single GGUF file: the path is the model itself, so no directory scan is needed.
@@ -29,7 +31,7 @@ public struct Detector: Sendable {
             return ggufInfo
         }
 
-        fatalError("❌ 无法识别的模型架构，目录不包含合法的 MLX 或 GGUF 结构: \(path)")
+        return nil
     }
 
     // MARK: - GGUF Single File Detection
@@ -274,7 +276,9 @@ public struct Detector: Sendable {
 
     nonisolated
     public static func describeModel(at path: String) -> String {
-        let info = detect(path: path)
+        guard let info = detect(path: path) else {
+            return "无法识别的模型: \(path)"
+        }
         var description = "模型类型: \(info.backendName)"
 
         if info.isVisualModel {

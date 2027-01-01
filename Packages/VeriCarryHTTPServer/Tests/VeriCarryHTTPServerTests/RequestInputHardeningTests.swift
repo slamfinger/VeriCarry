@@ -1,0 +1,143 @@
+import Foundation
+import XCTest
+import VeriCarryInferenceHost
+@testable import VeriCarryHTTPServer
+
+/// Regression pins for the 2027-01-01 review findings that turned out real:
+/// hand-edited `config.json` preconditions, client sampling domains, identifier
+/// control characters, and cancellation racing a grant in the admission queue.
+final class RequestInputHardeningTests: XCTestCase {
+
+    // MARK: - tuning decode (HTTPServer.RequestLimits preconditions)
+
+    func testTuningDecodeClampsNonPositiveConnectionAndTimeoutValues() throws {
+        let decoded = try JSONDecoder().decode(
+            Tuning.self,
+            from: Data(
+                #"{"maxConnections": 0, "requestHeaderTimeoutSeconds": -3, "requestBodyTimeoutSeconds": 0}"#
+                    .utf8))
+        XCTAssertEqual(decoded.maxConnections, 1)
+        XCTAssertEqual(decoded.requestHeaderTimeoutSeconds, 10)
+        XCTAssertEqual(decoded.requestBodyTimeoutSeconds, 60)
+
+        // These reach RequestLimits.init's preconditions; building must not trap.
+        let limits = HTTPServer.RequestLimits(
+            maxConnections: decoded.maxConnections,
+            headerTimeout: .seconds(decoded.requestHeaderTimeoutSeconds),
+            bodyTimeout: .seconds(decoded.requestBodyTimeoutSeconds))
+        XCTAssertEqual(limits.maxConnections, 1)
+
+        let valid = try JSONDecoder().decode(
+            Tuning.self,
+            from: Data(
+                #"{"maxConnections": 8, "requestHeaderTimeoutSeconds": 4, "requestBodyTimeoutSeconds": 30}"#
+                    .utf8))
+        XCTAssertEqual(valid.maxConnections, 8)
+        XCTAssertEqual(valid.requestHeaderTimeoutSeconds, 4)
+        XCTAssertEqual(valid.requestBodyTimeoutSeconds, 30)
+    }
+
+    // MARK: - identifier echoed into response headers / logs
+
+    func testNormalizeIdentifierDropsControlCharacters() {
+        XCTAssertEqual(
+            RequestIdentityRules.normalizeIdentifier("abc\r\nX-Injected: 1"),
+            "abcX-Injected: 1")
+        XCTAssertEqual(
+            RequestIdentityRules.normalizeIdentifier("id\u{0000}\u{000B}7"),
+            "id7")
+        XCTAssertNil(
+            RequestIdentityRules.normalizeIdentifier("\r\n\t"))
+    }
+
+    // MARK: - client sampling values
+
+    private func makeServer() -> HTTPServer {
+        HTTPServer(
+            port: 0,
+            modelId: "hardening-test-model",
+            bonjourEnabled: false,
+            generateHandler: { _, _, _, _, _, _, _, _, _, _ in
+                GenerationResult(text: "", usage: nil, completion: .complete)
+            },
+            forkBranchHandler: { _, _, _, _ in
+                throw ServiceError.backendNotAvailable("no branch storage")
+            },
+            deleteBranchHandler: { _, _, _, _ in
+                throw ServiceError.backendNotAvailable("no branch storage")
+            },
+            listBranchesHandler: { _, _ in [] },
+            checkHealthHandler: { true })
+    }
+
+    func testExtractConfigClampsSamplingValuesToTheirDomains() {
+        let server = makeServer()
+
+        let outOfRange = server.extractConfig(from: [
+            "temperature": -1.0,
+            "top_p": 2.0,
+            "top_k": -5,
+            "min_p": -0.5,
+            "repeat_penalty": -2.0,
+            "presence_penalty": 9.0,
+        ])
+        XCTAssertEqual(outOfRange.temperature, 0)
+        XCTAssertEqual(outOfRange.topP, 1)
+        XCTAssertEqual(outOfRange.topK, 0)
+        XCTAssertEqual(outOfRange.minP, 0)
+        XCTAssertEqual(outOfRange.repeatPenalty, 0)
+        XCTAssertEqual(outOfRange.presencePenalty, 2)
+
+        let inRange = server.extractConfig(from: [
+            "temperature": 0.7,
+            "top_p": 0.9,
+            "top_k": 20,
+            "min_p": 0.05,
+            "repeat_penalty": 1.05,
+            "presence_penalty": 0.5,
+        ])
+        XCTAssertEqual(inRange.temperature, 0.7)
+        XCTAssertEqual(inRange.topP, 0.9)
+        XCTAssertEqual(inRange.topK, 20)
+        XCTAssertEqual(inRange.minP, 0.05)
+        XCTAssertEqual(inRange.repeatPenalty, 1.05)
+        XCTAssertEqual(inRange.presencePenalty, 0.5)
+    }
+
+    // MARK: - admission scheduler: cancel racing a grant
+
+    func testCancelAfterGrantLeavesNoQueuedWaiterAndFreesTheSlot() async throws {
+        let scheduler = RequestAdmissionScheduler(limit: 1, queueCapacity: 4)
+        guard case .admitted(let first) = await scheduler.acquire(requestId: "first") else {
+            return XCTFail("expected the first acquire to be admitted")
+        }
+
+        let waiting = Task { await scheduler.acquire(requestId: "second") }
+        let deadline = Date().addingTimeInterval(2)
+        while await scheduler.debugSnapshot().waiting != 1, Date() < deadline {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        let queued = await scheduler.debugSnapshot()
+        XCTAssertEqual(queued.waiting, 1)
+
+        // Grant and cancel race: either the cancel removes the waiter, or the
+        // grant wins and the caller returns its ticket. Both end with no slot
+        // held and no waiter left in the queue.
+        scheduler.release(first)
+        waiting.cancel()
+        let result = await waiting.value
+        if case .admitted(let ticket) = result {
+            return XCTFail("a cancelled acquire must not report admitted")
+        }
+
+        let after = await scheduler.debugSnapshot()
+        XCTAssertEqual(after.active, 0)
+        XCTAssertEqual(after.waiting, 0)
+
+        // The slot is usable again.
+        guard case .admitted(let next) = await scheduler.acquire(requestId: "next") else {
+            return XCTFail("slot leaked after cancel/grant race")
+        }
+        scheduler.release(next)
+    }
+}

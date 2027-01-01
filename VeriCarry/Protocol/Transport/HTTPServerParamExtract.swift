@@ -255,51 +255,34 @@ extension HTTPServer {
             config.requestedMaxTokens = maxTokens
         }
 
-        if let value =
-            (json["temperature"] as? NSNumber)?
-            .floatValue {
-
-            config.temperature =
-                value
+        // Sampling values are clamped to their documented domains: the local
+        // samplers do not reject a negative temperature (it inverts the
+        // distribution) and a non-finite value would poison every logit.
+        if let value = Self.clampedSamplingValue(json["temperature"], 0...2) {
+            config.temperature = value
         }
 
-        if let value =
-            (json["top_p"] as? NSNumber)?
-            .floatValue {
-
-            config.topP =
-                value
+        if let value = Self.clampedSamplingValue(json["top_p"], 0...1) {
+            config.topP = value
         }
 
         if let value =
             json["top_k"] as? Int {
 
             config.topK =
-                value
+                max(0, value)
         }
 
-        if let value =
-            (json["min_p"] as? NSNumber)?
-            .floatValue {
-
-            config.minP =
-                value
+        if let value = Self.clampedSamplingValue(json["min_p"], 0...1) {
+            config.minP = value
         }
 
-        if let value =
-            (json["repeat_penalty"] as? NSNumber)?
-            .floatValue {
-
-            config.repeatPenalty =
-                value
+        if let value = Self.clampedSamplingValue(json["repeat_penalty"], 0...20) {
+            config.repeatPenalty = value
         }
 
-        if let value =
-            (json["presence_penalty"] as? NSNumber)?
-            .floatValue {
-
-            config.presencePenalty =
-                value
+        if let value = Self.clampedSamplingValue(json["presence_penalty"], -2...2) {
+            config.presencePenalty = value
         }
 
         if let disableThinking =
@@ -331,5 +314,16 @@ extension HTTPServer {
         }
 
         return config
+    }
+
+    /// A finite client number, clamped to `range`. Non-numbers and non-finite
+    /// values are ignored so the model's own configured value stays in force.
+    static func clampedSamplingValue(
+        _ raw: Any?, _ range: ClosedRange<Float>
+    ) -> Float? {
+        guard let value = (raw as? NSNumber)?.floatValue, value.isFinite else {
+            return nil
+        }
+        return min(max(value, range.lowerBound), range.upperBound)
     }
 }

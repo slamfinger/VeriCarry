@@ -70,7 +70,7 @@ final class OversizedRuntimeE2ETests: XCTestCase {
         guard FileManager.default.fileExists(atPath: modelPath) else {
             throw XCTSkip("oversized model not present")
         }
-        let detected = ModelDetector.detect(path: modelPath)
+        let detected = try XCTUnwrap(ModelDetector.detect(path: modelPath))
         let runtime = OversizedRuntime(info: detected)
         // LOCALB-authorized E2E host (owner ruling, option (a)): real
         // transport identity + real paired client; requests pass the SAME
@@ -138,7 +138,7 @@ final class OversizedRuntimeE2ETests: XCTestCase {
         guard FileManager.default.fileExists(atPath: modelPath) else {
             throw XCTSkip("oversized model not present: \(modelPath)")
         }
-        let info = ModelDetector.detect(path: modelPath)
+        let info = try XCTUnwrap(ModelDetector.detect(path: modelPath))
         let runtime = OversizedRuntime(info: info)
         let host = try LOCALBAuthorizedE2E.makeHost()
         try await runtime.startWithLOCALB(
@@ -213,7 +213,7 @@ final class OversizedRuntimeE2ETests: XCTestCase {
         guard FileManager.default.fileExists(atPath: modelPath) else {
             throw XCTSkip("oversized model not present: \(modelPath)")
         }
-        let info = ModelDetector.detect(path: modelPath)
+        let info = try XCTUnwrap(ModelDetector.detect(path: modelPath))
         XCTAssertEqual(info.kind, .mlx)
         XCTAssertTrue(OversizedRuntime.supports(path: modelPath))
 

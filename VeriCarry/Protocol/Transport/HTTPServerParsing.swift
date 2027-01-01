@@ -355,6 +355,11 @@ extension HTTPServer {
         let bodyStart = headerRange.upperBound
         var body = buffer.subdata(in: bodyStart..<buffer.count)
         let contentLength = head.contentLength
+        if contentLength > body.count {
+            // Content-Length is already capped by maxBodyBytes; pre-sizing
+            // avoids regrowth copies while the loop appends 32 KiB chunks.
+            body.reserveCapacity(contentLength)
+        }
 
         if contentLength == 0, !body.isEmpty {
             throw HTTPServerError.badRequest(
