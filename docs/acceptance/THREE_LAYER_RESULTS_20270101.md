@@ -4,6 +4,8 @@
 **结论（按预注册 §5 判据）**：**链在 S2 / S6 失败——三层未闭合**。
 其中 **S4（SIGKILL 后同问句零模型调用取回同答案）通过**、负控 S5 通过；**物理增量前缀复用（S2 / S6）未出现**。
 
+> **后补（同日 18:16，§7 Attempt 4）**：上面是「每请求一个 turn」装置的读数。该装置里每次请求都是一次 raw↔digest 转换（settle-time digest 写入 → 下一轮替换），前缀门必然 false —— **装置错，不是物理层不会复用**。改用同一 turn 内的工具腿续接后，build 93 上读到 `reuse=true cacheHitTokens=3289 / 5758 / 5882`（见 §7）。
+
 ## 0. 运行身份
 
 - 产品：`main` @ `3f3d7597`（build 93），`/Applications/VeriCarry.app/Contents/MacOS/VeriCarry` sha256 `303d436d63cb79ab273558726a48e666ce5b460e0cd53ac4f9d4adf51cf86034`
@@ -73,3 +75,42 @@
   也就是说：要复用需要「上一轮 assistant 的入账字节」与「本轮渲染后的字节」一致；本装置的 digest 折叠
   改变了它（build 47 的读数里 `[ELEMENT_PREFIX] replaced=1` 之后仍 `reuse=true`，差别在 fold 的时机/条件）。
 - 判据未变：物理层仍未通过。证据：`three_layer_20270101/attempt3/`（2 个响应 + 50 行 trace 摘录）。
+
+
+## 7. Attempt 4（2027-01-01 18:16，修正装置：同一 turn 内的工具腿续接）
+
+**为什么 Attempt 2 / 3 的装置永远无法通过**：build 93 在 settle 时立刻写 digest（`[DIGEST_WARM] … wrote=1`），
+下一个请求就把上一 turn 折成 `[Earlier turn tN digest] …`（或非末元素的 `[Earlier turn tN]` 指针），
+同时 IS 上下文块跟着「当前问题」那条 user 消息走（消息 0 → 新问题位置）。因此「一个请求走完一个 turn」
+的装置下，每次请求的渲染字节都和上一次引擎入账的历史不同 —— 每次都是一次 raw↔digest 转换。
+代码注释写明这种转换「rewires committed bytes once per transition (engine message-prefix reuse miss)」
+（`VeriCarry/Protocol/Wire/HTTPServerDigestRendering.swift`），转换之后同 turn 的续接才是 append-only 复用。
+所以本文件 §1／§6 以及 Attempt 3、Attempt 5（`vc3l-c1`）的失败是**装置形态**决定的，不是产品不复用。
+
+**修正装置**：同一个 turn 内、不产生新 digest 的续接 —— 工具腿（assistant `tool_calls` → `tool` 回执）。
+`[SETTLE_SKIP] wire=chat reason=tool_leg … settlement_written=0 turn_index=0` → 不结算、不写 digest；
+渲染 = 上一轮渲染 + 追加（`[RENDER_SHAPE] action=append lcp=prev`）→ 引擎 prefix gate 通过。
+
+**身份**：同 build 93 / 同装机二进制 `303d436d…` / live 实例 `:8000` / `model=local`（`ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit`）/
+session `vc3l-f1`（新会话，含 `tools=[echo]` 与 `tool_choice` 强制）；6 次 `POST /v1/chat/completions`，18:16:06–18:16:57。
+
+| 步 | messages | 渲染（trace） | 引擎读数（`[MLX] session=f1/main` 行） |
+|---|---|---|---|
+| S1 | 1 | `action=first`（无 digest） | `reuse=false cold promptTokens=918 ttft=1788ms cacheHitTokens=0` |
+| S2 | 3 | `DIGEST_SPAN folded=1`（turn 1 → `[Earlier turn t1 digest] …`）；IS 注入从消息 0 移到消息 2；`RENDER_SHAPE prev=0 cur=3 action=first` | `reuseMiss prefix=false index=0`：stored len 1704 `[Information Space] 已结算并…` vs incoming len 1348 `[VeriCarry IS 消费协议] v20 …` → `reuse=false cold promptTokens=3258 ttft=3136ms` |
+| S3 | 5 | `RENDER_SHAPE prev=3 cur=5 lcp=3 action=append`；`[ELEMENT_PREFIX] legs=1 replaced=0` | **`reuse=true ttft=150ms cacheHitTokens=3289 cacheEff=0.99 mode=prefix promptTokens=24`**（usage `cached_tokens=3289`） |
+| S4 | 7 | `DIGEST_SPAN folded=4`（turn 2 → `[Earlier turn t2]` 指针）；`RENDER_SHAPE prev=5 cur=7 lcp=3 action=diverged` | `reuseMiss prefix=false index=3`：stored assistant toolcall len 0 vs incoming `[Earlier turn t2]` len 17 → `reuse=false cold promptTokens=5688 ttft=4754ms` |
+| S5 | 9 | `RENDER_SHAPE prev=7 cur=9 lcp=7 action=append` | **`reuse=true ttft=349ms cacheHitTokens=5758 cacheEff=1.00 mode=prefix promptTokens=24`**（usage `cached_tokens=5758`） |
+| S6 | 11 | `RENDER_SHAPE prev=9 cur=11 lcp=9 action=append` | **`reuse=true ttft=529ms cacheHitTokens=5882 cacheEff=1.00 mode=prefix promptTokens=18`**（usage `cached_tokens=5882`） |
+
+**读法（只写本链读数）**：build 93 + 本机 MLX 上，digest 替换之后**首次请求不一致**（raw↔digest 转换，prefix 门 false，整段冷 prefill），
+**转换之后同一 turn 内的续接请求连续命中物理前缀**（`reuse=true`、`mode=prefix`、`cacheEff≈1.0`、`promptTokens=24/18` = 只算增量）。
+S4→S5→S6 说明命中不是一次性的：S5、S6 连续两次命中（第二次命中在 S5 的渲染之上继续 append）。
+
+**边界（不宣称）**：
+- 本链没做 SIGKILL／跨进程那一段（L2 的 `answer_reuse=true model_calls=0` 见 §1 S4，未在本链重跑）；
+- n=1 会话、6 请求、单模型（本机 MLX）、单 build（93）；
+- 「每次」的范围是「一次 raw↔digest 转换之后、下一个 turn 的 digest 落地之前」的续接；新 turn 的 digest 落地后会有一次新的转换 miss（S4 即此形）；
+- 仍不宣称 token 节省比例/时延收益的统计口径，只报引擎上报的 `cacheHitTokens` 与 usage `cached_tokens`。
+
+**证据**：`three_layer_20270101/attempt4/`（f1_s1…f1_s6 的请求/响应 JSON + 138 行 trace 摘录，含 6 条 `[MLX] session=f1/main` 行、2 条 `reuseMiss`/`prefixDiff`、渲染形状与 digest 行）。
