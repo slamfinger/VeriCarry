@@ -134,6 +134,10 @@ final class ToolChoiceSelectionTests: XCTestCase {
     func testNamedFunctionChoiceRequiresTheSelectedFunction() {
         let choice = ToolChoiceSelection(mode: .function, functionName: "lookup")
         XCTAssertTrue(choice.isSatisfied(by: ["lookup"]))
+        // Repeated/parallel calls to the named function stay inside the choice;
+        // any other name in the set still violates it (fail closed).
+        XCTAssertTrue(choice.isSatisfied(by: ["lookup", "lookup"]))
+        XCTAssertFalse(choice.isSatisfied(by: ["lookup", "exec_command"]))
         XCTAssertFalse(choice.isSatisfied(by: ["exec_command"]))
         XCTAssertFalse(choice.isSatisfied(by: []))
     }

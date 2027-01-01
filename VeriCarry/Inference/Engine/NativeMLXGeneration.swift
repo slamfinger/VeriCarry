@@ -93,8 +93,12 @@ extension NativeMLX {
 
         if let oversized = state.withLock({ $0.oversized }) {
             try OversizedRuntime.validateToolChoiceSupport(toolChoice, tools: generationTools)
+            // Same effective-max-tokens rule as the MLX decode path below:
+            // a missing or non-positive request value falls back to the model
+            // configuration, and the decode loop needs a positive bound.
+            let requested = config.maxTokens > 0 ? config.maxTokens : baseConfig.maxTokens
             return try await oversized.handleGenerate(
-                messages: messages, maxTokens: config.maxTokens, onChunk: onChunk
+                messages: messages, maxTokens: max(1, requested), onChunk: onChunk
             )
         }
         // Loading weights and building kernels evaluates MLX work too: a device

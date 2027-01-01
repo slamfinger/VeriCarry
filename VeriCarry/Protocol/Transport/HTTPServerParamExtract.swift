@@ -321,9 +321,10 @@ extension HTTPServer {
     static func clampedSamplingValue(
         _ raw: Any?, _ range: ClosedRange<Float>
     ) -> Float? {
-        guard let value = (raw as? NSNumber)?.floatValue, value.isFinite else {
-            return nil
-        }
+        // JSON booleans bridge to NSNumber; `true` is not the number 1.
+        guard let number = raw as? NSNumber, !JSONValue.isBoolean(number) else { return nil }
+        let value = number.floatValue
+        guard value.isFinite else { return nil }
         return min(max(value, range.lowerBound), range.upperBound)
     }
 }

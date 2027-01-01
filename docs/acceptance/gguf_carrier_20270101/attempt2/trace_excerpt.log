@@ -117,7 +117,7 @@
 [2027-01-01 19:33:12.916] [LC] RELEASED r=7dd61b60 s=vcgguf-g2 reason=completed path=RUNNING→COMPLETING→COMPLETED→RELEASING→RELEASED
 [2027-01-01 19:33:14.684] ℹ️ [ENGINE] switch from=none to=LiquidAI/LFM2.5-24B-A2B-GGUF engine=llama cold_prefill=required
 [2027-01-01 19:33:14.754] [ENGINE] orphan_sweep found=1
-[2027-01-01 19:33:14.754] [ENGINE] orphan_kill pid=45655 parent=1 cmd=/Users/mr.simi/.vericarry/bin/llama-server --model /Users/mr.simi/.cache/huggingface/hub/models--Liq
+[2027-01-01 19:33:14.754] [ENGINE] orphan_kill pid=45655 parent=1 cmd=<HOME>/.vericarry/bin/llama-server --model <HOME>/.cache/huggingface/hub/models--Liq
 [2027-01-01 19:33:15.105] [llama.cpp] 0.00.029.874 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
 [2027-01-01 19:33:16.068] [llama.cpp] 0.00.992.591 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
 [2027-01-01 19:33:16.206] ℹ️ [ENGINE] ready engine=llama model=LiquidAI/LFM2.5-24B-A2B-GGUF exclusive=1 cold_prefill=paid

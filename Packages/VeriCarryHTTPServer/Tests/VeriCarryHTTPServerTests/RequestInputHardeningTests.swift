@@ -102,6 +102,11 @@ final class RequestInputHardeningTests: XCTestCase {
         XCTAssertEqual(inRange.minP, 0.05)
         XCTAssertEqual(inRange.repeatPenalty, 1.05)
         XCTAssertEqual(inRange.presencePenalty, 0.5)
+
+        // JSON booleans bridge through NSNumber; `true` is not the number 1.
+        let booleans = server.extractConfig(from: ["min_p": true, "presence_penalty": true])
+        XCTAssertEqual(booleans.minP, 0.05)
+        XCTAssertEqual(booleans.presencePenalty, 0.0)
     }
 
     // MARK: - admission scheduler: cancel racing a grant
@@ -127,7 +132,10 @@ final class RequestInputHardeningTests: XCTestCase {
         waiting.cancel()
         let result = await waiting.value
         if case .admitted(let ticket) = result {
-            return XCTFail("a cancelled acquire must not report admitted")
+            // The grant can win before the cancellation is observed; the
+            // ticket is then the caller's to release, exactly like any other
+            // admitted acquire.
+            scheduler.release(ticket)
         }
 
         let after = await scheduler.debugSnapshot()
@@ -137,6 +145,42 @@ final class RequestInputHardeningTests: XCTestCase {
         // The slot is usable again.
         guard case .admitted(let next) = await scheduler.acquire(requestId: "next") else {
             return XCTFail("slot leaked after cancel/grant race")
+        }
+        scheduler.release(next)
+    }
+
+    // Cancellation observed while the waiter is still queued: the waiter
+    // leaves the queue and the slot passes to the next request only.
+    func testCancelWhileQueuedRemovesWaiterAndFreesTheSlot() async throws {
+        let scheduler = RequestAdmissionScheduler(limit: 1, queueCapacity: 4)
+        guard case .admitted(let first) = await scheduler.acquire(requestId: "first") else {
+            return XCTFail("expected the first acquire to be admitted")
+        }
+
+        let waiting = Task { await scheduler.acquire(requestId: "second") }
+        let deadline = Date().addingTimeInterval(2)
+        while await scheduler.debugSnapshot().waiting != 1, Date() < deadline {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        let queuedBefore = await scheduler.debugSnapshot()
+        XCTAssertEqual(queuedBefore.waiting, 1)
+
+        waiting.cancel()
+        let result = await waiting.value
+        guard case .cancelled = result else {
+            return XCTFail("a queued acquire cancelled before grant must report cancelled")
+        }
+        let queued = await scheduler.debugSnapshot()
+        XCTAssertEqual(queued.waiting, 0)
+        XCTAssertEqual(queued.active, 1)
+
+        scheduler.release(first)
+        let after = await scheduler.debugSnapshot()
+        XCTAssertEqual(after.active, 0)
+        XCTAssertEqual(after.waiting, 0)
+
+        guard case .admitted(let next) = await scheduler.acquire(requestId: "next") else {
+            return XCTFail("slot leaked after queued cancellation")
         }
         scheduler.release(next)
     }
