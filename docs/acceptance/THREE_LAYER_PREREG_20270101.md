@@ -1,6 +1,6 @@
 # 三层统一实验预注册（当前基线 · build 93）
 
-**状态**：2027-01-01 预注册，**尚未运行**。读数后补（只追加，不改判据）。
+**状态**：2027-01-01 预注册；同日**跑前修订**（见 §8，仍未运行）。读数后补（只追加，不改判据）。
 
 ## 1. 问题
 
@@ -23,16 +23,19 @@
 | 载体 / 模型 | 本机 MLX Native，`ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit`（HF cache 已有） |
 | 装置 | 隔离 `VERICARRY_HOME=/tmp/vc3l/home`（独立 sqlite / 日志），独立端口 8321（不碰 live `~/.vericarry` 与 8000） |
 
-## 3. 步骤（单链，n=1）
+## 3. 步骤（单链，n=1；跑前修订版，见 §8）
+
+运行环境：**live 实例**（`~/.vericarry`，`:8000`，模型 `local` 已 loaded，见 §8）。请求的 `user` 字段统一带 `vc3l-` 前缀便于回查。
 
 | 步 | 动作 | 判据（必须全中） |
 |---|---|---|
-| S0 | 写隔离 home 的 `config.json`（APIPort=8321、mlx、本机模型），起进程 A，等 `[READY]` | 端口 8321 `/v1/models` 200 |
-| S1 | A：`POST /v1/chat/completions`（`model=local`）发一个带一次性 nonce 的问句，让模型原样回 nonce | HTTP 200；回答含 nonce（不要求逐字相等）；库里落下结算 |
-| S2 | 读 trace / 回执取 `settlement_id`（或本轮结算标识） | 能定位一条已结算对象 |
-| S3 | `kill -9` A，确认端口释放、进程消失 | 端口不再监听 |
-| S4 | 在同一 `VERICARRY_HOME` 起进程 B（冷启动，等 `[READY]`），再发同一问句（`model=local`） | 响应 `answer_reuse=true`、`model_calls=0`、答案与 S1 相等 |
-| S5 | 同 session 发一轮续接（追问、让模型继续答） | trace 中 `reuse=true` 且 `cacheHitTokens>0`（`mode=prefix`）；同一窗口可见 `[ELEMENT_PREFIX]` 或 `DIGEST_*` 的替换记录 |
+| S0 | 记录 `GET /v1/models`（`local` state=loaded）、`/v1/vericarry/env`、进程 PID 与二进制 sha256 | `/v1/models` 200 且 `local.state=loaded` |
+| S1 | A（进程 P1）：`POST /v1/chat/completions`（`model=local`）发带一次性 nonce `VC93-7F3A` 的问句，要求只回编号 | HTTP 200；回答含 `VC93-7F3A`；trace 出现本轮 `[MLX]` 行（`cacheHitTokens=0`，`reuse=false` 或首轮无复用） |
+| S2 | A：同会话第 2 轮（`messages` = 问 1 + 答 1 + 追问） | trace：`[ELEMENT_PREFIX]`（`replaced>0`）或 `DIGEST_*` 替换记录出现，且紧随的 `[MLX]` 行 `reuse=true` 且 `cacheHitTokens>0`（`mode=prefix`） |
+| S3 | `kill -9` P1，确认端口释放、进程消失 | 端口 8000 不再监听 |
+| S4 | 重开 `/Applications/VeriCarry.app`（进程 P2，冷启动）；如模型未 loaded，先 `POST /v1/vericarry/models/load {"id":"ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit"}` 等 `state=loaded`（只载权重，不生成）；再发**与 S1 完全同文**的问句（`model=local`） | 响应 `answer_reuse=true`、`model_calls=0`、答案含 `VC93-7F3A` 且与 S1 相等；trace 无本轮 `[MLX]` 生成行 |
+| S5 | P2：**负控 N1** —— 发一个未结算的新问句（`vc3l-n1`，nonce `VC93-9D41`） | 响应**不得**出现 `answer_reuse=true`；真实生成（trace 有非零 `promptTokens` 的 `[MLX]` 行），回答含 `VC93-9D41` |
+| S6 | P2：N1 同会话第 2 轮（追问） | trace `reuse=true` 且 `cacheHitTokens>0`（`mode=prefix`）——重启之后物理增量复用仍成立 |
 
 ## 4. 负控（至少 1 条，防「服务器给啥都叫复用」）
 
@@ -40,10 +43,10 @@
 
 ## 5. 证伪条件
 
+- S2 或 S6 若 `reuse=false` / `cacheHitTokens=0` → **失败**（物理增量复用未发生）；
 - S4 若 `answer_reuse=true` 但 `model_calls>0`，或返回答案与 S1 不等 → **失败**；
 - S4 若 `answer_reuse` 缺席（发生了模型调用）→ **失败**（说明零调用消费未跨进程成立）；
-- S5 若 `cacheHitTokens=0` / `reuse=false` → **失败**（说明物理增量复用未发生）；
-- 任一负控出现 `answer_reuse=true` → **失败**。
+- S5 若出现 `answer_reuse=true` → **失败**（负控）。
 
 判据不看事后解释：跑完再改判据视为作废重跑，并保留原记录。
 
@@ -60,3 +63,9 @@
 - 不宣称 KV 持久化（`NativeMLXPrefixPool` 是进程内前缀表示池，进程死即失；本实验测的是「语义跨进程存活 + 之后重建出的新前缀复用」）；
 - 不宣称统计显著（n=1 单链）；不宣称 `es/consume` 路由路径（本轮走 `model=local` 自动答案复用；若顺手也测 `es/consume`，另记，不替换主判据）；
 - 不宣称 build 91/92 的读数；只绑定 build 93 及其二进制 hash。
+
+## 8. 跑前修订（2027-01-01，未运行前）
+
+1. **运行环境**：用户已在**本机 live 实例**启动本地 MLX 模型（`GET /v1/models`：`local` → `ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit`，`state=loaded`），模型 35B 重复装载不划算。本轮用 live 实例（`~/.vericarry`，`:8000`）做实验，不另起隔离 home。隔离 home（`:8321`）方案留给公开复现装置，本轮不跑。**live 库会写入带 `vc3l-` 前缀的实验轮次**，其余数据不动。
+2. **步骤重排**：原 S4 是 `answer_reuse` 零调用轮，不产生新的 KV（无模型调用就没有经过模型的前缀）；在原 S5 直接续接不可能命中物理前缀。故把**物理复用轮移到同一进程的相邻两轮**（S2：S1 后同会话第 2 轮；S6：S5 负控后同会话第 2 轮），并保留 S4 的零调用跨进程判据与 S5 负控。判据本身不变（`reuse=true` + `cacheHitTokens>0`；`answer_reuse=true` + `model_calls=0`；负控不得 reuse）。
+3. **模型装载**：S4 允许在发问前先 load 模型权重（不生成、不计 `model_calls`）——重启后进程内模型未加载，不 load 则请求无法到达 IS 复用判定。
