@@ -137,3 +137,21 @@ echo 指令」，14/14 PASS（S3／S3.2／S3.3 与 S7／S7.2／S7.3 均 reuse=tr
   `mode=prefix`、`usage.cached_tokens>0`、`[RENDER_SHAPE] action=append`）。
 - 预期：S2／S6 仍为 digest 转换后的首次 cold；S3／S3.2／S3.3 与 S7／S7.2／S7.3 为逐次 append 命中。
 - 边界：n=1 预注册链；tool 结果为探针装置文本，不宣称真实工具语义；不宣称跨进程 KV。
+
+## 13. 追加复跑（Attempt 11，跑前）：重启断言补强（fail-closed）
+
+**触发**：云端再评价指出探针 `--kill-restart` 有缺口——未检查 `kill -9` 返回值，未断言旧 PID
+消失、端口关闭，也未断言新 PID ≠ 旧 PID（旧进程仍在时服务照样 200，会把「没重启」判成 PASS）。
+
+**装置变更（只加断言，不改判据）**：`tools/three_layer_probe.py` 的 `--kill-restart` 块增加：
+
+- S3a（4 条）：kill 前 `pgrep -x VeriCarry` 恰一个 PID；`kill -9` 返回码 0；旧 PID 在 10 s 内消失
+  （`ps -o stat=` 非 `Z` 视为存活）；`GET /v1/models` 在 10 s 内不再 200（端口 8000 已释放）。
+- S3b（3 条新增）：重开后 `GET /v1/models` 200 时 `pgrep` 恰一个新 PID 且 `!=` 旧 PID；新进程
+  `ps -o comm=` 指向的二进制 sha256 与旧进程相等；`models/load` 之前 `local.state != loaded`（冷启动）。
+- S3c 与 S4–S7 判据与 §10/§12 相同。
+
+**判据**：§12 的 14 条 + 本节新增 7 条（S3a 4 条 + S3b 3 条）= 21 条全部 PASS；任一新断言失败即整链 FAIL（fail-closed）。
+
+**边界**：同 §12（build 93 live、本机 MLX、n=1 预注册链）；只加断言，不改变装置行为
+（仍 SIGKILL → 重开 → `models/load` → S4…S7）。

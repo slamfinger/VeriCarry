@@ -23,7 +23,7 @@ Usage:
 
 Exit 0 only if every criterion holds.
 """
-import argparse, json, os, re, subprocess, sys, time, urllib.request, urllib.error, uuid
+import argparse, hashlib, json, os, re, subprocess, sys, time, urllib.request, urllib.error, uuid
 
 TOOLS = [{"type": "function", "function": {
     "name": "echo", "description": "Echo the given text back.",
@@ -79,6 +79,29 @@ def render_lines(trace, sid):
     except FileNotFoundError:
         pass
     return out
+
+
+def pid_alive(pid):
+    """True when the pid exists and is not a zombie."""
+    if not pid:
+        return False
+    out = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)],
+                         capture_output=True, text=True).stdout.strip()
+    return bool(out) and not out.startswith("Z")
+
+
+def proc_exe_sha(pid):
+    """Executable path and sha256 of a live pid (empty sha if unreadable)."""
+    path = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)],
+                          capture_output=True, text=True).stdout.strip()
+    try:
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        return path, h.hexdigest()
+    except OSError:
+        return path, ""
 
 
 def session_key(sid):
@@ -251,18 +274,67 @@ def main():
         cur_msgs, cur_resp = msgs, r
 
     if a.kill_restart:
-        pid = subprocess.run(["pgrep", "-x", "VeriCarry"], capture_output=True, text=True).stdout.split()
-        if pid:
-            subprocess.run(["kill", "-9", pid[0]])
-        time.sleep(1.0)
+        def vc_pids():
+            return subprocess.run(["pgrep", "-x", "VeriCarry"], capture_output=True, text=True).stdout.split()
+
+        pre = vc_pids()
+        check("S3a exactly one VeriCarry pid before SIGKILL", len(pre) == 1, f"pids={pre}")
+        pid_before = pre[0] if len(pre) == 1 else ""
+        exe_before, sha_before = proc_exe_sha(pid_before) if pid_before else ("", "")
+        t_kill = time.time()
+        kill = (subprocess.run(["kill", "-9", pid_before], capture_output=True, text=True)
+                if pid_before else None)
+        check("S3a kill -9 accepted (rc=0)",
+              kill is not None and kill.returncode == 0,
+              f"pid={pid_before} rc={kill.returncode if kill else None} "
+              f"err={(kill.stderr.strip() if kill else '')!r}")
+        gone = False
+        for _ in range(50):
+            if not pid_alive(pid_before):
+                gone = True
+                break
+            time.sleep(0.2)
+        check("S3a old pid gone after SIGKILL", gone,
+              f"old_pid={pid_before} alive={pid_alive(pid_before) if pid_before else None}")
+        closed = False
+        for _ in range(50):
+            c, _ = get(base + "/v1/models", timeout=1)
+            if c != 200:
+                closed = True
+                break
+            time.sleep(0.2)
+        check("S3a listener closed after SIGKILL (GET /v1/models not 200)", closed, f"http={c}")
+
         subprocess.run(["open", "-na", a.app])
         ok = False
-        for _ in range(60):
+        while time.time() - t_kill < 60:
             c, _ = get(base + "/v1/models")
             if c == 200:
-                ok = True; break
+                ok = True
+                break
             time.sleep(1)
-        check("S3b app restarted and listener back", ok, f"http={c}")
+        t_back = time.time()
+        check("S3b app restarted and listener back", ok, f"http={c} after_s={t_back - t_kill:.1f}")
+        after = vc_pids()
+        pid_after = after[0] if len(after) == 1 else ""
+        check("S3b new process: exactly one pid and pid != old pid",
+              len(after) == 1 and pid_after != pid_before, f"before={pid_before} after={after}")
+        exe_after, sha_after = proc_exe_sha(pid_after) if pid_after else ("", "")
+        check("S3b restarted process runs the same executable (sha256 equal)",
+              bool(sha_before) and sha_after == sha_before,
+              f"before={sha_before[:16]} after={sha_after[:16]} exe={exe_after}")
+        _, m0 = get(base + "/v1/models")
+        st0 = ""
+        for m in (m0 or {}).get("data", []):
+            if m.get("id") == "local":
+                st0 = m.get("state", "")
+        check("S3b fresh process starts cold: local.state != loaded before models/load",
+              st0 != "loaded", f"state={st0!r}")
+        restart_info = {"pid_before": pid_before, "pid_after": pid_after,
+                        "kill_rc": kill.returncode if kill else None,
+                        "seconds_kill_to_listener": round(t_back - t_kill, 1),
+                        "exe_sha_before": sha_before, "exe_sha_after": sha_after,
+                        "state_before_load": st0}
         post(base + "/v1/vericarry/models/load", {"id": a.model}, timeout=30)
         st = ""
         for _ in range(90):
@@ -351,6 +423,7 @@ def main():
     failed = [r for r in results if not r[1]]
     print("\n%d checks, %d failed" % (len(results), len(failed)))
     summary = {"session": sid, "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+               "restart": locals().get("restart_info"),
                "checks": [{"label": l, "ok": ok, "detail": d} for l, ok, d in results]}
     json.dump(summary, open(os.path.join(out, "summary.json"), "w"), ensure_ascii=False, indent=1)
     sys.exit(1 if failed else 0)

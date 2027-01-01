@@ -2741,6 +2741,106 @@
       "output": "docs/acceptance/three_layer_20270101/attempt10/trace_excerpt.log"
     },
     {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s0_exe_sha.txt",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s0_exe_sha.txt"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s1_req.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s1_req.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s1_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s2_req.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s2_req.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s2_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s3_2_req.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s3_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s3_2_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s3_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s3_3_req.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s3_3_req.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s3_3_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s3_3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s3_req.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s3_req.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s3_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s4_req.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s4_req.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s4_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s4_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s5_req.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s5_req.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s5_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s5_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s6_req.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s6_req.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s6_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s6_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s7_2_req.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s7_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s7_2_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s7_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s7_3_req.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s7_3_req.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s7_3_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s7_3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s7_req.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s7_req.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/s7_resp.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/s7_resp.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/summary.json",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/summary.json"
+    },
+    {
+      "path": "docs/acceptance/three_layer_20270101/attempt11/trace_excerpt.log",
+      "output": "docs/acceptance/three_layer_20270101/attempt11/trace_excerpt.log"
+    },
+    {
       "path": "docs/acceptance/three_layer_20270101/attempt2/r1_resp.json",
       "output": "docs/acceptance/three_layer_20270101/attempt2/r1_resp.json"
     },

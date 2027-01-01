@@ -77,6 +77,8 @@ S4 SIGKILL 后同问句 `answer_reuse=true model_calls=0` / S5 负控 / S6–S7 
 写下一腿 echo 指令以驱动模型继续调用；判据仍是每次 HTTP 200、新 `[MLX]` 一行、`reuse=true`、
 `cacheHitTokens>0`、`usage.cached_tokens>0`、`[RENDER_SHAPE] action=append`。build 93 的预注册复跑
 （Attempt 10）14/14 PASS，见 [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md) §13。
+`--kill-restart` 的重启断言是 fail-closed 的（Attempt 11，21/21 PASS，§14）：`kill -9` rc=0、旧 PID 消失、
+端口 8000 关闭、新 PID ≠ 旧 PID、重启后同一二进制 sha256、`models/load` 前 `local.state != loaded`。
 `--kill-restart` 会 `kill -9` 并重新打开 app（中断正在使用该网关的其他会话）；不要它则只跑到 S3。
 
 **坑（装置，不是产品）**：**一个请求走完一个 turn** 的装置读不到 `reuse=true` —— settle 即写 digest，

@@ -1,0 +1,120 @@
+{
+ "session": "vc3l-q1",
+ "time": "2027-01-01 19:06:42",
+ "restart": {
+  "pid_before": "41901",
+  "pid_after": "44534",
+  "kill_rc": 0,
+  "seconds_kill_to_listener": 1.3,
+  "exe_sha_before": "303d436d63cb79ab273558726a48e666ce5b460e0cd53ac4f9d4adf51cf86034",
+  "exe_sha_after": "303d436d63cb79ab273558726a48e666ce5b460e0cd53ac4f9d4adf51cf86034",
+  "state_before_load": "on_disk"
+ },
+ "checks": [
+  {
+   "label": "S0 /v1/models 200 and local loaded",
+   "ok": true,
+   "detail": "http=200 state=loaded"
+  },
+  {
+   "label": "S1 real generation (no answer_reuse, answer has nonce)",
+   "ok": true,
+   "detail": "http=200 answer='VC93-315A' line={'reuse': False, 'hit': 0, 'eff': '0.00', 'mode': 'cold', 'prompt': 2841, 'ts': '2027-01-01 19:06:03'}"
+  },
+  {
+   "label": "S2 digest transition = first inconsistency (reuse=false)",
+   "ok": true,
+   "detail": "http=200 tool_call=call_3d47c2012a6c46e8a2b6e49d7fa0e58e line={'reuse': False, 'hit': 0, 'eff': '0.00', 'mode': 'cold', 'prompt': 3304, 'ts': '2027-01-01 19:06:07'}"
+  },
+  {
+   "label": "S3 tool-leg continuation reuses prefix (reuse=true, cacheHitTokens>0)",
+   "ok": true,
+   "detail": "http=200 line={'reuse': True, 'hit': 3336, 'eff': '0.98', 'mode': 'prefix', 'prompt': 55, 'ts': '2027-01-01 19:06:08'} usage.cached_tokens=3336 render={'prev': 3, 'cur': 5, 'lcp': 3, 'action': 'append'}"
+  },
+  {
+   "label": "S3.2 repeated tool-leg continuation reuses prefix",
+   "ok": true,
+   "detail": "http=200 line={'reuse': True, 'hit': 3423, 'eff': '0.98', 'mode': 'prefix', 'prompt': 55, 'ts': '2027-01-01 19:06:09'} usage.cached_tokens=3423 render={'prev': 5, 'cur': 7, 'lcp': 5, 'action': 'append'}"
+  },
+  {
+   "label": "S3.3 repeated tool-leg continuation reuses prefix",
+   "ok": true,
+   "detail": "http=200 line={'reuse': True, 'hit': 3510, 'eff': '0.99', 'mode': 'prefix', 'prompt': 25, 'ts': '2027-01-01 19:06:09'} usage.cached_tokens=3510 render={'prev': 7, 'cur': 9, 'lcp': 7, 'action': 'append'}"
+  },
+  {
+   "label": "S3a exactly one VeriCarry pid before SIGKILL",
+   "ok": true,
+   "detail": "pids=['41901']"
+  },
+  {
+   "label": "S3a kill -9 accepted (rc=0)",
+   "ok": true,
+   "detail": "pid=41901 rc=0 err=''"
+  },
+  {
+   "label": "S3a old pid gone after SIGKILL",
+   "ok": true,
+   "detail": "old_pid=41901 alive=False"
+  },
+  {
+   "label": "S3a listener closed after SIGKILL (GET /v1/models not 200)",
+   "ok": true,
+   "detail": "http=0"
+  },
+  {
+   "label": "S3b app restarted and listener back",
+   "ok": true,
+   "detail": "http=200 after_s=1.3"
+  },
+  {
+   "label": "S3b new process: exactly one pid and pid != old pid",
+   "ok": true,
+   "detail": "before=41901 after=['44534']"
+  },
+  {
+   "label": "S3b restarted process runs the same executable (sha256 equal)",
+   "ok": true,
+   "detail": "before=303d436d63cb79ab after=303d436d63cb79ab exe=/Applications/VeriCarry.app/Contents/MacOS/VeriCarry"
+  },
+  {
+   "label": "S3b fresh process starts cold: local.state != loaded before models/load",
+   "ok": true,
+   "detail": "state='on_disk'"
+  },
+  {
+   "label": "S3c local model loaded after restart",
+   "ok": true,
+   "detail": "state=loaded"
+  },
+  {
+   "label": "S4 after SIGKILL: answer_reuse=true, model_calls=0, same answer, no [MLX] line",
+   "ok": true,
+   "detail": "answer_reuse=True model_calls=0 settlement=93430FE6-3437-4466-9288-918469CB2C39 same_answer=True mlx_lines 5->5"
+  },
+  {
+   "label": "S5 negative control: no answer_reuse, real generation",
+   "ok": true,
+   "detail": "http=200 answer='VC93-793E' line={'reuse': False, 'hit': 0, 'eff': '0.00', 'mode': 'cold', 'prompt': 2831, 'ts': '2027-01-01 19:06:36'}"
+  },
+  {
+   "label": "S6 post-restart digest transition (reuse=false)",
+   "ok": true,
+   "detail": "http=200 tool_call=call_a43c3dcbaff04e449dcf91022ab179c9 line={'reuse': False, 'hit': 0, 'eff': '0.00', 'mode': 'cold', 'prompt': 3304, 'ts': '2027-01-01 19:06:39'}"
+  },
+  {
+   "label": "S7 post-restart tool-leg continuation reuses prefix",
+   "ok": true,
+   "detail": "http=200 line={'reuse': True, 'hit': 3336, 'eff': '0.98', 'mode': 'prefix', 'prompt': 54, 'ts': '2027-01-01 19:06:40'} usage.cached_tokens=3336 render={'prev': 3, 'cur': 5, 'lcp': 3, 'action': 'append'}"
+  },
+  {
+   "label": "S7.2 repeated tool-leg continuation reuses prefix",
+   "ok": true,
+   "detail": "http=200 line={'reuse': True, 'hit': 3421, 'eff': '0.98', 'mode': 'prefix', 'prompt': 53, 'ts': '2027-01-01 19:06:41'} usage.cached_tokens=3421 render={'prev': 5, 'cur': 7, 'lcp': 5, 'action': 'append'}"
+  },
+  {
+   "label": "S7.3 repeated tool-leg continuation reuses prefix",
+   "ok": true,
+   "detail": "http=200 line={'reuse': True, 'hit': 3505, 'eff': '0.99', 'mode': 'prefix', 'prompt': 24, 'ts': '2027-01-01 19:06:42'} usage.cached_tokens=3505 render={'prev': 7, 'cur': 9, 'lcp': 7, 'action': 'append'}"
+  }
+ ]
+}

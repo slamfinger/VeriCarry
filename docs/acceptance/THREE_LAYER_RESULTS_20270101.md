@@ -7,6 +7,8 @@
 - L2：SIGKILL 冷重启后同问句 `answer_reuse=true`、`model_calls=0`、答案相等、无新 `[MLX]` 行；
 - L3：digest 转换点先出现一次 cold，随后同一 turn 的连续三次 tool 腿续接全部 `reuse=true`、`mode=prefix`、`[RENDER_SHAPE] action=append`，`cacheHitTokens` 递增（`3328→3410→3493`；重启后 `3334→3418→3502`）。
 
+**补充（2027-01-01 19:06，Attempt 11）**：同一条链在补强 fail-closed 重启断言（kill rc / 旧 PID 消失 / 端口关闭 / 新 PID ≠ 旧 PID / 同一二进制 sha256 / 冷启动）后复跑，21/21 PASS，见 §14。
+
 **历史（Attempt 2，原装置）**：下面 §1 记录的是「每请求一个 turn」装置，S2/S6 必然 raw↔digest 改写而 cold，**装置错，不是物理层不会复用**；§7–§9 改用同 turn tool 腿续接后闭合，§13 为重复续接的最终预注册复跑。
 
 ## 0. 运行身份
@@ -223,3 +225,40 @@ S4 `answer_reuse=true`、`model_calls=0`、settlement `AC103E7D-649C-46E8-AC76-0
 之后在同一进程内复用）；不宣称统计显著。
 
 **证据**：`three_layer_20270101/attempt10/`（s1…s7_3 请求/响应 JSON、`summary.json`、169 行 trace 摘录、exe sha）。
+
+## 14. Attempt 11（预注册复跑，补强重启断言；证据目录 `attempt11/`）
+
+时间 19:05:44–19:06:43，会话 `vc3l-q1`（负控 `vc3l-q1n`），build 93，二进制 sha256
+`303d436d63cb79ab273558726a48e666ce5b460e0cd53ac4f9d4adf51cf86034`；
+`python3 tools/three_layer_probe.py --session vc3l-q1 --kill-restart --repeat-legs 2 --out docs/acceptance/three_layer_20270101/attempt11`；
+预注册见 [PREREG §13](THREE_LAYER_PREREG_20270101.md)（**只加断言，不改判据**）。**21 条判据全部 PASS，退出码 0。**
+
+| 步 | 进程 | 读数 | 判定 |
+|---|---|---|---|
+| S0 | P1 | `/v1/models` 200，`local.state=loaded` | PASS |
+| S1 | P1 | 答 `VC93-315A`；`reuse=false cold promptTokens=2841` | PASS |
+| S2 | P1 | digest 转换，tool_call `call_3d47c2…`；`reuse=false cold promptTokens=3304` | PASS |
+| S3 | P1 | `reuse=true cacheHitTokens=3336 mode=prefix`；`RENDER_SHAPE 3→5 lcp=3 append` | PASS |
+| S3.2 | P1 | `reuse=true cacheHitTokens=3423`；`5→7 lcp=5 append` | PASS |
+| S3.3 | P1 | `reuse=true cacheHitTokens=3510`；`7→9 lcp=7 append` | PASS |
+| S3a | P1 | kill 前唯一 PID `41901`；`kill -9` rc=0；旧 PID 消失；`GET /v1/models` 非 200（端口已释放） | PASS |
+| S3b | P2 | 1.3 s 后 listener 回来；新 PID `44534` ≠ `41901`；exe sha 同上；`models/load` 前 `state=on_disk` | PASS |
+| S3c | P2 | `models/load` → `state=loaded` | PASS |
+| S4 | P2 | 重发 S1：`answer_reuse=true`、`model_calls=0`、答案同 S1、`mlx_lines 5→5`；settlement `93430FE6-3437-4466-9288-918469CB2C39` | PASS |
+| S5 | P2 | 负控答 `VC93-793E`；无 `answer_reuse`；`reuse=false cold promptTokens=2831` | PASS |
+| S6 | P2 | 重启后 digest 转换：`reuse=false cold promptTokens=3304` | PASS |
+| S7 | P2 | `reuse=true cacheHitTokens=3336`；`RENDER_SHAPE 3→5 append` | PASS |
+| S7.2 | P2 | `reuse=true cacheHitTokens=3421`；`5→7 append` | PASS |
+| S7.3 | P2 | `reuse=true cacheHitTokens=3505`；`7→9 append` | PASS |
+
+**判读**：与 §13 同一结论；新增的 fail-closed 重启断言全部通过——旧进程确实消失、端口确实关闭、
+新进程 PID 不同且跑的是同一二进制提交的同一文件（sha256 相等）、重启后模型确为冷启动
+（`state=on_disk` 之后才 `models/load`）。「旧进程还在→服务仍 200→被判成重启成功」的假阳性路径，
+现在会被 4 条 S3a 断言加上 S3b 的 PID/sha/冷启动断言判 FAIL。
+
+**边界**：同 §13（本机 MLX、单 build 93、单二进制、单模型、n=1 预注册链）。本次 S1 前模型处于
+30 s idle 挂起态，先 `resume_started→resume_done`（4.2 s）再 prefill；只记读数，不改判据。
+
+**证据**：`three_layer_20270101/attempt11/`（s1…s7_3 请求/响应 JSON、`summary.json`（新增 `restart`
+段：`pid_before`/`pid_after`/`kill_rc`/`seconds_kill_to_listener`/`exe_sha_before`/`exe_sha_after`/
+`state_before_load`）、225 行 trace 摘录、exe sha）。
