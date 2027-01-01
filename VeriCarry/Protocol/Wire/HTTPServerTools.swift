@@ -264,11 +264,11 @@ extension HTTPServer {
 
     /// What the stat says about the file at the store's path. The inode alone
     /// is not an identity: after an unlink the kernel may hand the same number
-    /// to the next file created there (Linux does), so a fresh empty store
-    /// would inherit the confirmation of the file it replaced — and a store
-    /// that was never migrated would be handed out as confirmed. Size keeps
-    /// the two apart: a confirmed store has been written to, a fresh one is
-    /// empty.
+    /// to the next file created there (Linux does), so a fresh store would
+    /// inherit the confirmation of the file it replaced — and a store that was
+    /// never migrated would be handed out as confirmed. Two extra facts keep
+    /// them apart: the file must already exist before this open creates it,
+    /// and it must be non-empty (a confirmed store has been written to).
     private struct StoreFile: Equatable {
         let number: UInt64
         let size: UInt64
@@ -308,10 +308,15 @@ extension HTTPServer {
     }
 
     static func openESISDatabase(_ url: URL) throws -> ESISDatabase {
+        // Stat before opening: when the path has no file yet, `createIfNeeded`
+        // makes a fresh one, and no cached confirmation can describe it even if
+        // the kernel reuses the replaced file's inode for it.
+        let fileBefore = databaseFile(url)
         let db = try ESISDatabase(url: url, createIfNeeded: true)
         let key = url.standardizedFileURL.path
         let file = databaseFile(url)
-        if let file, let cached = migratedStores.value[key],
+        if let before = fileBefore, let file, before.number == file.number,
+           let cached = migratedStores.value[key],
            cached.fileNumber == file.number, file.size > 0 {
             // Inside the window the confirmation stands: no probe query per
             // request. After it (or on a replaced file) both probes run again.
