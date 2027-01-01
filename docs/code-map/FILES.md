@@ -2,14 +2,14 @@
 
 **性质**：产品源码文件的逐文件说明（每条一行「这是什么」）。只描述当前快照，不含过程记录或变更建议。
 
-**快照**：`main` @ `7e288933`（2027-01-01 现树）。
+**快照**：`main` @ `6d0961ed`（2027-01-01 现树）。
 
-**口径**：产品源码 327 个 Swift 文件 / 116,545 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
+**口径**：产品源码 327 个 Swift 文件 / 116,584 行（排除 `*Tests*`、`tools/` 与 `Package.swift`）；行数按 `wc -l` 实测。按模块分节。
 
 **范围**：`VeriCarry/` 与 `Packages/*/Sources`；`Packages/VeriCarryCollection/Sources/QoderTurns/main.swift`（QoderTurns）与 `Packages/VeriCarryRuntime/Sources/is-refine/main.swift`（IsRefineEntry）单独成节。
 
 
-## VeriCarryRuntimeContract（77 文件 / 34,423 行）— ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`）
+## VeriCarryRuntimeContract（77 文件 / 34,444 行）— ES/IS 语义核心（MLX-free，SQLite；libc 只经 `LibC.swift`）
 
 - **AsyncLock.swift**（52）— 异步锁：FIFO 交接，允许跨 await 持有。
 - **Bootstrap.swift**（205）— 启动预检：fail-closed 报告＋launchedAt 贯通。
@@ -22,7 +22,7 @@
 - **ESISDatabaseCarrier.swift**（238）— IS 物理载体与依赖区间扩展：CarrierReport、IndexEntry/DependencyEntry、readObject、resolveIndexIdentity 及双时钟依赖区间。
 - **ESISDatabaseChatSession.swift**（351）— 会话链接与客户端身份扩展：insertChatSessionLink、currentChatStateID、latestUserQuestionText、执行状态身份查询、MCP/客户端身份注册与撤销、ClientExecutionState(s)、chatSessionIDs、结算身份查询、连续性绑定与 discardExecutionState。
 - **ESISDatabaseCoreHelpers.swift**（262）— 事务/语句/绑定助手扩展：rawExec、begin/commit/rollback、transaction/transactionResult、count、prepare/bind/execBinding/reset/stepRowOrDone、生产者身份绑定与 as-of 快照引用。
-- **ESISDatabaseCurrentSchema.swift**（1,402）— 现行 schema v75 唯一权威：`currentSchemaV69` 一次性建库（全部表/索引/触发器/视图＋69 行迁移账）与 `createCurrentSchemaV69`（单事务、FK OFF 建表、恢复 FK ON、foreign_key_check 收口），其上 v70 重构层 / v71 知识结构 / v72 版本化知识与证据 / v73 inbox / v74 知识结构 / v75 source guard（session_turn_highwater 等）升级步。
+- **ESISDatabaseCurrentSchema.swift**（1,423）— 现行 schema v75 唯一权威：`currentSchemaV69` 一次性建库（全部表/索引/触发器/视图＋69 行迁移账）与 `createCurrentSchemaV69`（单事务、FK OFF 建表、恢复 FK ON、foreign_key_check 收口），其上 v70 重构层 / v71 知识结构 / v72 版本化知识与证据 / v73 inbox / v74 知识结构 / v75 source guard（session_turn_highwater 等）升级步；v70/v71 自带 `spaceTurnsDDL`（`space_turns` 表＋索引），空库未分房时 inbox 视图不再悬空（旧 SQLite 3.45 上 v71 迁移不再被 foreign_key_check 中断）。
 - **ESISDatabaseDemandSettle.swift**（259）— ES demand / IS 结算缝扩展：InformationDemandRow、demand 生命周期读取与状态推进。
 - **ESISDatabaseDependencies.swift**（1,173）— 双源依赖与本地失效：外部来源位置事件、来源依赖链接、依赖边、失效闭包、有效性事件、风险提示与结算风险报告。
 - **ESISDatabaseExternalFiles.swift**（288）— 外部根/文件索引扩展：upsertRoot、markRootScanned、indexExternalFile、importDirectoryNames、ensureSpaceForRoot、外部文件标题读写、indexAgentSession、ExternalFileRow 与 listExternalFiles。
@@ -89,9 +89,9 @@
 - **ESISRefinementGeneration.swift**（472）— IS 换代：copyRefinementGeneration（SQLite 在线备份）→ buildKnowledgeGeneration（新空库只带知识节点/修订/引文/边/关键词与旧代血缘）→ swapRefinementGeneration（换入 live，旧库留备份）；含 refinementStoreFingerprint（计数＋highwater）与 live 增长拒绝。
 - **ESISRefinementSweep.swift**（100）— 同代保留窗清理（来源护栏 3）：按 7 天保留期删除 per-request 行（demand / retrieval_settlements / settlements 等），不碰知识节点与 append-only 表。
 
-## IsRefineEntry（1 文件 / 696 行）— isrefine 入口（与宿主同一次构建）
+## IsRefineEntry（1 文件 / 714 行）— isrefine 入口（与宿主同一次构建）
 
-- **main.swift**（696）— `isrefine` CLI 入口（与宿主同一次构建）：begin/rooms/prompt/apply/finish 换代链，stats/audit/snapshot 只读诊断，reopen/mark/sweep/gen-* 维护；只带规则与校验，不调模型。
+- **main.swift**（714）— `isrefine` CLI 入口（与宿主同一次构建）：begin/rooms/prompt/apply/finish 换代链，stats/audit/snapshot 只读诊断，reopen/mark/sweep/gen-* 维护；只带规则与校验，不调模型；非 Apple 平台按 `canImport(Glibc)` / `canImport(WinSDK)` 分支，Windows 上用 `WinSDK` 补 `stderr` / `exit` 垫片。
 
 ## VeriCarry2Experimental（17 文件 / 2,704 行）— MLX 载体（执行状态、分段引擎、内存前缀身份）
 

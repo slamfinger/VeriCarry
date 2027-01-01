@@ -5,7 +5,7 @@ This directory contains current contracts, evidence records, and historical rese
 ## Start here
 
 - [Agent access contract](AGENT-ACCESS.md) — current OpenAI-compatible entry and `/v1/vericarry/*` IS contract; the MCP door is closed (historical MCP sections kept for reference) and current evidence limits are marked.
-- [Code map](code-map/README.md) — module scale, dependency map, entrypoints, and per-file dictionary for the current source snapshot (`main @ 7e288933`).
+- [Code map](code-map/README.md) — module scale, dependency map, entrypoints, and per-file dictionary for the current source snapshot (`main @ 6d0961ed`).
 - [Acceptance evidence](ACCEPTANCE_EVIDENCE.md) — dated index of local multi-agent client, local model, cross-platform release, and Digest evidence levels and their limits.
 - [IS external-turn contract](architecture/IS_EXTERNAL_TURN_CONTRACT_20261030.md) — retained data contract and historical client evidence; not a current cloud-provider path.
 - [Historical runtime design](architecture/EXECUTION_RUNTIME_DESIGN_V16.md) — archived reference, not a current implementation plan.
