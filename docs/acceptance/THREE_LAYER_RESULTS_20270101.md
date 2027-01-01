@@ -191,7 +191,7 @@ live 实例（`~/.vericarry`，`:8000`）；模型 `local` = `ornith-ai/Ornith-1
 S4 `answer_reuse=true`、`model_calls=0`、settlement `AC103E7D-649C-46E8-AC76-02350AD747AE`。
 因未先写入预注册，只作装置可行性读数；正式复跑见 §13。
 
-## 13. Attempt 10（预注册复跑，正式证据；证据目录 `attempt7/`）
+## 13. Attempt 10（预注册复跑，正式证据；证据目录 `attempt10/`）
 
 时间 18:30:37–18:31:37，会话 `vc3l-p1`（负控 `vc3l-p1n`），build 93，二进制 sha256
 `303d436d63cb79ab273558726a48e666ce5b460e0cd53ac4f9d4adf51cf86034`；
@@ -222,4 +222,4 @@ S4 `answer_reuse=true`、`model_calls=0`、settlement `AC103E7D-649C-46E8-AC76-0
 追加腿的 tool 结果为探针写入的引导文本；不宣称跨进程 KV 持久化（重启后由重新 prefill 建立新前缀，
 之后在同一进程内复用）；不宣称统计显著。
 
-**证据**：`three_layer_20270101/attempt7/`（s1…s7_3 请求/响应 JSON、`summary.json`、169 行 trace 摘录、exe sha）。
+**证据**：`three_layer_20270101/attempt10/`（s1…s7_3 请求/响应 JSON、`summary.json`、169 行 trace 摘录、exe sha）。
