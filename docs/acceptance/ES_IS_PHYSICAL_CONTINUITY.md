@@ -122,7 +122,7 @@
 | `GGUFModelIdentityTests` | 14 | 0 failures | 0.189 s |
 | 合计 | 19 | `Executed 19 tests, with 0 failures (0 unexpected)` | 29.681 s |
 
-**哈希口径注意**：证据包 `run2_test_cases.txt` 在 `MANIFEST.md` 与 11-16 记录里的 sha256 是 `86a327c8…5d8db4`（5,544 B，抓取当时）；2026-12-17 的 SimiGo→VeriCarry 更名提交（`054716c`）只把文件里的套件名 `SimiGoTests` 改为 `VeriCarryTests`（40 行同构替换），当前树里该文件为 5,664 B、sha256 `cf93351136f5951601e46a9dc41086dcd849dae13f8cc5e9c69095af05f5ba81`。**行数、耗时与通过状态未变**。
+**哈希口径注意**：证据包 `run2_test_cases.txt` 在 11-16 记录里的 sha256 是 `86a327c8…5d8db4`（5,544 B，抓取当时）；2026-12-17 的 SimiGo→VeriCarry 更名提交（`054716c`）只把文件里的套件名 `SimiGoTests` 改为 `VeriCarryTests`（40 行同构替换），当前树里该文件为 5,664 B、sha256 `cf93351136f5951601e46a9dc41086dcd849dae13f8cc5e9c69095af05f5ba81`。**行数、耗时与通过状态未变**。研究仓 2027-01-01 已补勘误（`ES-IS-research:docs/research/records/CORRECTIONS_20270101_RENAME_HASH_DRIFT.md`，提交 `5760eee` / PR #56）：`evidence/gguf-real-machine-20261116/MANIFEST.md` 刷新为现值、更名前旧值留档。
 
 ### 4.3 本实验不主张（研究记录 §5 七条原样成立）
 
