@@ -2625,6 +2625,14 @@
       "output": "docs/acceptance/EXTERNAL_REPRODUCTION.md"
     },
     {
+      "path": "docs/acceptance/GGUF_CARRIER_PREREG_20270101.md",
+      "output": "docs/acceptance/GGUF_CARRIER_PREREG_20270101.md"
+    },
+    {
+      "path": "docs/acceptance/GGUF_CARRIER_RESULTS_20270101.md",
+      "output": "docs/acceptance/GGUF_CARRIER_RESULTS_20270101.md"
+    },
+    {
       "path": "docs/acceptance/KV_INCREMENTAL_REUSE.md",
       "output": "docs/acceptance/KV_INCREMENTAL_REUSE.md"
     },
@@ -2639,6 +2647,134 @@
     {
       "path": "docs/acceptance/THREE_LAYER_RESULTS_20270101.md",
       "output": "docs/acceptance/THREE_LAYER_RESULTS_20270101.md"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt1/console.txt",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt1/console.txt"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt1/g1_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt1/g1_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt1/g1_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt1/g1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt1/g2_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt1/g2_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt1/g2_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt1/g2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt1/identity.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt1/identity.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/exe_sha.txt",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/exe_sha.txt"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g1_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g1_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g1_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g2_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g2_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g2_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_2_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_2_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_3_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_3_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_3_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g4_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g4_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g4_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g4_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g5_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g5_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g5_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g5_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g6_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g6_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g6_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g6_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_2_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_2_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_3_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_3_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_3_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_req.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_req.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_resp.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/g7_resp.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/identity.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/identity.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/summary.json",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/summary.json"
+    },
+    {
+      "path": "docs/acceptance/gguf_carrier_20270101/attempt2/trace_excerpt.log",
+      "output": "docs/acceptance/gguf_carrier_20270101/attempt2/trace_excerpt.log"
     },
     {
       "path": "docs/acceptance/three_layer_20270101/attempt10/s0_exe_sha.txt",
@@ -3575,6 +3711,10 @@
     {
       "path": "tools/digest_metrics.py",
       "output": "tools/digest_metrics.py"
+    },
+    {
+      "path": "tools/gguf_carrier_probe.py",
+      "output": "tools/gguf_carrier_probe.py"
     },
     {
       "path": "tools/install_dmg.sh",
