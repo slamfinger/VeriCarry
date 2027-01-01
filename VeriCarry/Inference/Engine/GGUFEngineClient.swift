@@ -120,7 +120,7 @@ final class GGUFEngineClient: @unchecked Sendable {
                 generationId: requestId,
                 toolCallId: toolCallId,
                 sizeBytes: size,
-                ignoreIfNotAwaiting: true
+                silenceNonAwaitingObservations: true
             )
         }
     }
@@ -136,13 +136,18 @@ final class GGUFEngineClient: @unchecked Sendable {
         task?.cancel()
     }
 
-    func cancelAll() {
+    /// Cancels every in-flight generation and hands back the cancelled tasks so
+    /// a finalizing caller can wait for their `defer` blocks before it reports
+    /// orphans.
+    @discardableResult
+    func cancelAll() -> [Task<GenerationResult, Error>] {
         let running = tasks.withLock { state -> [Task<GenerationResult, Error>] in
             let values = Array(state.values)
             state.removeAll()
             return values
         }
         running.forEach { $0.cancel() }
+        return running
     }
 
     private func stream(

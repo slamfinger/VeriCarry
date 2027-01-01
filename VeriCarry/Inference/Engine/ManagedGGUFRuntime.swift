@@ -224,16 +224,19 @@ final class ManagedGGUFRuntime: Runtime, @unchecked Sendable {
             current.running = false
             return snapshot
         }
-        client?.cancelAll()
+        let cancelled = client?.cancelAll() ?? []
         // Cloud routes belong to the process-lifetime gateway; unloading this
         // engine must not cancel them.
         if let server {
             server.stop()
         }
         await engine?.stop()
-        // The engine is down and its tasks have finished; calls still pending
-        // can no longer receive a late client result, so record them as
-        // orphans, like the MLX lifecycle.
+        // Wait for the cancelled generations' finalizers to run, then record
+        // what is still pending: those calls can no longer receive a late
+        // client result, like the MLX lifecycle.
+        for task in cancelled {
+            _ = await task.result
+        }
         client?.reportOrphans()
     }
 

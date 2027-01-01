@@ -38,11 +38,11 @@ final class ToolGovernanceTests: XCTestCase {
 
     // MARK: - Legal transitions
 
-    func testResultObservedIgnoreIfNotAwaitingIsSilentForNonPendingIds() {
+    func testResultObservedSilenceNonAwaitingObservationsIsSilentForNonPendingIds() {
         // Unknown id (replayed history from another process): silent.
         governance.resultObserved(
             requestId: "r1", generationId: "r1", toolCallId: "unknown",
-            sizeBytes: nil, ignoreIfNotAwaiting: true)
+            sizeBytes: nil, silenceNonAwaitingObservations: true)
         XCTAssertFalse(recorder.contains("anomaly="))
 
         // Requested but not yet validated: silent, state untouched.
@@ -51,7 +51,7 @@ final class ToolGovernanceTests: XCTestCase {
             tool: "shell", argumentsRaw: "{}")
         governance.resultObserved(
             requestId: "r1", generationId: "r1", toolCallId: "c1",
-            sizeBytes: nil, ignoreIfNotAwaiting: true)
+            sizeBytes: nil, silenceNonAwaitingObservations: true)
         XCTAssertFalse(recorder.contains("anomaly="))
         XCTAssertEqual(governance.state(of: "c1"), .requested)
 
@@ -60,12 +60,12 @@ final class ToolGovernanceTests: XCTestCase {
         governance.validated(requestId: "r1", generationId: "r1", toolCallId: "c1")
         governance.resultObserved(
             requestId: "r1", generationId: "r1", toolCallId: "c1",
-            sizeBytes: nil, ignoreIfNotAwaiting: true)
+            sizeBytes: nil, silenceNonAwaitingObservations: true)
         XCTAssertEqual(governance.state(of: "c1"), .result)
         let count = recorder.count
         governance.resultObserved(
             requestId: "r1", generationId: "r1", toolCallId: "c1",
-            sizeBytes: nil, ignoreIfNotAwaiting: true)
+            sizeBytes: nil, silenceNonAwaitingObservations: true)
         XCTAssertEqual(recorder.count, count)
     }
 

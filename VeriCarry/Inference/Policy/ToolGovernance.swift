@@ -229,21 +229,25 @@ nonisolated public final class ToolGovernance: @unchecked Sendable {
     // MARK: - ③ RESULT / FAILED (terminal states)
 
     /// External execution observation: the client returns the tool result (function_call_output).
+    ///
+    /// `silenceNonAwaitingObservations` is for a stateless backend (GGUF) that
+    /// replays its whole history every turn and cannot tell a fresh result from
+    /// an old one: an id the governance does not hold, or one that is not in
+    /// `validated`/`dispatched`, is ignored without the `unknown_tc` /
+    /// `unexpected_state` anomaly lines. The check and the transition run under
+    /// the same lock.
     public func resultObserved(
         requestId: String,
         generationId: String,
         toolCallId: String,
         sizeBytes: Int?,
-        ignoreIfNotAwaiting: Bool = false
+        silenceNonAwaitingObservations: Bool = false
     ) {
         lock.lock()
         _ = pruneExpiredLocked(now: Date())
         guard var invocation = invocations[toolCallId] else {
             lock.unlock()
-            // A stateless backend (GGUF) replays its whole history every turn
-            // and cannot tell a fresh result from an old one; it asks for
-            // silence on ids the governance no longer holds.
-            if ignoreIfNotAwaiting { return }
+            if silenceNonAwaitingObservations { return }
             emitLine(
                 event: .result,
                 requestId: requestId, generationId: generationId,
@@ -261,7 +265,7 @@ nonisolated public final class ToolGovernance: @unchecked Sendable {
         }
         guard invocation.state == .validated || invocation.state == .dispatched else {
             lock.unlock()
-            if ignoreIfNotAwaiting { return }
+            if silenceNonAwaitingObservations { return }
             emitLine(
                 event: .result,
                 requestId: requestId,

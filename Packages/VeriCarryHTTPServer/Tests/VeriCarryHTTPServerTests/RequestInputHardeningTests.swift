@@ -174,6 +174,7 @@ final class RequestInputHardeningTests: XCTestCase {
     // A frame that cannot be encoded emits the Anthropic error event, refuses
     // to write anything after it, and flags the encoder so the streaming caller
     // fails the turn instead of settling it as a success.
+    // Debug builds only: `failNextFrameForTesting()` is compiled under #if DEBUG.
     func testAnthropicStreamEncoderStopsAfterAnEncodeFailure() {
         var encoder = AnthropicStreamEncoder(modelID: "m", messageID: "msg_test")
         encoder.failNextFrameForTesting()
