@@ -31,6 +31,7 @@ TOOLS = [{"type": "function", "function": {
 
 MLX_RE = re.compile(r"\[MLX\] session=(\S+)/main .*?reuse=(true|false) ttft=\S+.*?"
                     r"cacheHitTokens=(\d+) cacheEff=(\S+) mode=(\w+) promptTokens=(\d+)")
+RENDER_RE = re.compile(r"\[RENDER_SHAPE\] session=(\S+) prev=(\d+) cur=(\d+) lcp=(\d+) .*?action=(\w+)")
 
 
 def post(url, body, timeout=180):
@@ -66,6 +67,20 @@ def mlx_lines(trace, key):
     return out
 
 
+def render_lines(trace, sid):
+    out = []
+    try:
+        with open(trace, "r", errors="ignore") as f:
+            for line in f:
+                m = RENDER_RE.search(line)
+                if m and m.group(1) == sid:
+                    out.append(dict(prev=int(m.group(2)), cur=int(m.group(3)),
+                                    lcp=int(m.group(4)), action=m.group(5)))
+    except FileNotFoundError:
+        pass
+    return out
+
+
 def session_key(sid):
     return sid.rsplit("-", 1)[-1]
 
@@ -78,6 +93,12 @@ def main():
     ap.add_argument("--trace", default=os.path.expanduser("~/.vericarry/logs/native_mlx_trace.log"))
     ap.add_argument("--model", default="ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit")
     ap.add_argument("--kill-restart", action="store_true")
+    ap.add_argument("--repeat-legs", type=int, default=0,
+                    help="extra tool-leg continuations after S3 and after S7; the tool "
+                         "result carries the next echo instruction (default 0)")
+    ap.add_argument("--force-tool-choice", action="store_true",
+                    help="force tool_choice=echo on continuation requests (may return 422 "
+                         "tool_choice_not_satisfied if the model does not emit the call)")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
 
@@ -98,6 +119,51 @@ def main():
         ls = mlx_lines(a.trace, keyname)
         return ls[-1] if ls else None
 
+    def last_render(sidname):
+        ls = render_lines(a.trace, sidname)
+        return ls[-1] if ls else None
+
+    def guide_text(echoed, next_nonce):
+        if not next_nonce:
+            return echoed
+        return (echoed + "\n请立即再次调用 echo 工具，参数 text 取 " + next_nonce +
+                "。只调用工具，不要输出任何文字。")
+
+    def next_tool_step(prefix_msgs, resp, name, sidname, keyname, next_nonce=None):
+        """Append the model's tool call + tool result and issue one more tool leg."""
+        msg = resp.get("choices", [{}])[0].get("message", {})
+        tc = (msg.get("tool_calls") or [None])[0]
+        if not tc:
+            return None, None, None, None
+        assistant = assistant_message(msg)
+        try:
+            tool_result = json.loads(tc["function"]["arguments"]).get("text", "")
+        except Exception:
+            tool_result = ""
+        msgs = prefix_msgs + [assistant, {"role": "tool", "tool_call_id": tc["id"],
+                                         "content": guide_text(tool_result, next_nonce)}]
+        req = {"model": "local", "session_id": sidname, "stream": False, "tools": TOOLS, "messages": msgs}
+        if a.force_tool_choice:
+            req["tool_choice"] = {"type": "function", "function": {"name": "echo"}}
+        n_before = len(mlx_lines(a.trace, keyname))
+        code, r = post(chat, req)
+        save(name, req, r)
+        new = mlx_lines(a.trace, keyname)[n_before:]
+        line = new[-1] if new else None
+        used = r.get("usage", {}).get("prompt_tokens_details", {}).get("cached_tokens", 0)
+        return code, r, msgs, (line, used, n_before, len(new))
+
+    def assistant_message(msg):
+        """Preserve the exact assistant content and tool_call when appending history."""
+        out = {"role": "assistant", "content": msg.get("content", "")}
+        tcs = msg.get("tool_calls") or []
+        if tcs:
+            out["tool_calls"] = [{"id": tc["id"], "type": "function",
+                                  "function": {"name": tc["function"]["name"],
+                                               "arguments": tc["function"]["arguments"]}}
+                                 for tc in tcs]
+        return out
+
     def check(label, ok, detail):
         results.append((label, bool(ok), detail))
         print(("PASS  " if ok else "FAIL  ") + label + " :: " + detail)
@@ -114,6 +180,8 @@ def main():
     nonce1 = "VC93-" + uuid.uuid4().hex[:4].upper()
     nonce2 = "VC93-" + uuid.uuid4().hex[:4].upper()
     nonce3 = "VC93-" + uuid.uuid4().hex[:4].upper()
+    extra_a = ["VC93-" + uuid.uuid4().hex[:4].upper() for _ in range(a.repeat_legs)]
+    extra_b = ["VC93-" + uuid.uuid4().hex[:4].upper() for _ in range(a.repeat_legs)]
     q1 = f"请只回复下面这个编号本身，不要解释、不要加标点或任何多余文字：{nonce1}"
     q2 = f"请调用 echo 工具，参数 text 取 {nonce2}。只调用工具，不要输出文字。"
     q3 = f"请调用 echo 工具，参数 text 取 {nonce3}。只调用工具，不要输出文字。"
@@ -121,39 +189,66 @@ def main():
     # S1: cold start, real generation
     r1req = {"model": "local", "session_id": sid, "stream": False,
              "messages": [{"role": "user", "content": q1}]}
+    n1_before = len(mlx_lines(a.trace, key))
     code, r1 = post(chat, r1req); save("s1", r1req, r1)
     a1 = r1.get("choices", [{}])[0].get("message", {}).get("content", "")
-    l1 = last(key)
+    new1 = mlx_lines(a.trace, key)[n1_before:]
+    l1 = new1[-1] if new1 else None
     check("S1 real generation (no answer_reuse, answer has nonce)",
-          code == 200 and nonce1 in (a1 or "") and "answer_reuse" not in json.dumps(r1.get("vericarry", {})),
+          code == 200 and len(new1) == 1 and nonce1 in (a1 or "")
+          and "answer_reuse" not in json.dumps(r1.get("vericarry", {})),
           f"http={code} answer={a1!r} line={l1}")
 
     # S2: digest transition (turn 1 -> [Earlier turn t1 digest]) + forced tool call
     m2 = [{"role": "user", "content": q1}, {"role": "assistant", "content": a1}, {"role": "user", "content": q2}]
     r2req = {"model": "local", "session_id": sid, "stream": False, "tools": TOOLS,
              "tool_choice": {"type": "function", "function": {"name": "echo"}}, "messages": m2}
+    n2_before = len(mlx_lines(a.trace, key))
     code, r2 = post(chat, r2req); save("s2", r2req, r2)
-    l2 = last(key)
+    new2 = mlx_lines(a.trace, key)[n2_before:]
+    l2 = new2[-1] if new2 else None
     tc = (r2.get("choices", [{}])[0].get("message", {}).get("tool_calls") or [None])[0]
     check("S2 digest transition = first inconsistency (reuse=false)",
-          code == 200 and tc is not None and l2 is not None and l2["reuse"] is False,
+          code == 200 and len(new2) == 1 and tc is not None and l2 is not None and l2["reuse"] is False,
           f"http={code} tool_call={tc and tc.get('id')} line={l2}")
     if not tc:
         print(json.dumps(r2, ensure_ascii=False)[:500]); sys.exit(1)
 
-    assistant = {"role": "assistant", "content": "", "tool_calls": [{
-        "id": tc["id"], "type": "function",
-        "function": {"name": tc["function"]["name"], "arguments": tc["function"]["arguments"]}}]}
-    m3 = m2 + [assistant, {"role": "tool", "tool_call_id": tc["id"], "content": nonce2}]
+    assistant = assistant_message(r2.get("choices", [{}])[0].get("message", {}))
+    m3 = m2 + [assistant, {"role": "tool", "tool_call_id": tc["id"],
+                           "content": guide_text(nonce2, extra_a[0] if extra_a else None)}]
 
     # S3: tool-leg continuation -> prefix reuse
     r3req = {"model": "local", "session_id": sid, "stream": False, "tools": TOOLS, "messages": m3}
+    if a.force_tool_choice:
+        r3req["tool_choice"] = {"type": "function", "function": {"name": "echo"}}
+    n3_before = len(mlx_lines(a.trace, key))
     code, r3 = post(chat, r3req); save("s3", r3req, r3)
-    l3 = last(key)
+    new3 = mlx_lines(a.trace, key)[n3_before:]
+    l3 = new3[-1] if new3 else None
     used3 = r3.get("usage", {}).get("prompt_tokens_details", {}).get("cached_tokens", 0)
+    rshape3 = last_render(sid)
     check("S3 tool-leg continuation reuses prefix (reuse=true, cacheHitTokens>0)",
-          code == 200 and l3 is not None and l3["reuse"] and l3["hit"] > 0 and used3 > 0,
-          f"http={code} line={l3} usage.cached_tokens={used3}")
+          code == 200 and len(new3) == 1 and l3 is not None and l3["reuse"] and l3["hit"] > 0 and used3 > 0
+          and rshape3 is not None and rshape3["action"] == "append",
+          f"http={code} line={l3} usage.cached_tokens={used3} render={rshape3}")
+
+    # Optional strengthening: more than one consistent continuation after the digest transition.
+    cur_msgs, cur_resp = m3, r3
+    for i in range(a.repeat_legs):
+        step = f"s3_{i + 2}"
+        next_nonce = extra_a[i + 1] if i + 1 < len(extra_a) else None
+        code, r, msgs, obs = next_tool_step(cur_msgs, cur_resp, step, sid, key, next_nonce)
+        line, used, n_before, n_new = obs if obs else (None, 0, 0, 0)
+        rshape = last_render(sid)
+        check(f"S3.{i + 2} repeated tool-leg continuation reuses prefix",
+              code == 200 and line is not None and n_new == 1 and line["reuse"]
+              and line["hit"] > 0 and line["mode"] == "prefix" and used > 0
+              and rshape is not None and rshape["action"] == "append",
+              f"http={code} line={line} usage.cached_tokens={used} render={rshape}")
+        if not msgs:
+            break
+        cur_msgs, cur_resp = msgs, r
 
     if a.kill_restart:
         pid = subprocess.run(["pgrep", "-x", "VeriCarry"], capture_output=True, text=True).stdout.split()
@@ -196,11 +291,13 @@ def main():
         qn = f"请只回复下面这个编号本身，不要解释、不要加标点或任何多余文字：{nonce3}"
         r5req = {"model": "local", "session_id": sidn, "stream": False,
                  "messages": [{"role": "user", "content": qn}]}
+        n5_before = len(mlx_lines(a.trace, keyn))
         code, r5 = post(chat, r5req); save("s5", r5req, r5)
         a5 = r5.get("choices", [{}])[0].get("message", {}).get("content", "")
-        l5 = last(keyn)
+        new5 = mlx_lines(a.trace, keyn)[n5_before:]
+        l5 = new5[-1] if new5 else None
         check("S5 negative control: no answer_reuse, real generation",
-              code == 200 and "answer_reuse" not in json.dumps(r5.get("vericarry", {}))
+              code == 200 and len(new5) == 1 and "answer_reuse" not in json.dumps(r5.get("vericarry", {}))
               and nonce3 in (a5 or "") and l5 is not None and l5["reuse"] is False,
               f"http={code} answer={a5!r} line={l5}")
 
@@ -209,24 +306,47 @@ def main():
         m6 = [{"role": "user", "content": qn}, {"role": "assistant", "content": a5}, {"role": "user", "content": q6}]
         r6req = {"model": "local", "session_id": sidn, "stream": False, "tools": TOOLS,
                  "tool_choice": {"type": "function", "function": {"name": "echo"}}, "messages": m6}
+        n6_before = len(mlx_lines(a.trace, keyn))
         code, r6 = post(chat, r6req); save("s6", r6req, r6)
         tc6 = (r6.get("choices", [{}])[0].get("message", {}).get("tool_calls") or [None])[0]
-        l6 = last(keyn)
+        new6 = mlx_lines(a.trace, keyn)[n6_before:]
+        l6 = new6[-1] if new6 else None
         check("S6 post-restart digest transition (reuse=false)",
-              code == 200 and tc6 is not None and l6 is not None and l6["reuse"] is False,
+              code == 200 and len(new6) == 1 and tc6 is not None and l6 is not None and l6["reuse"] is False,
               f"http={code} tool_call={tc6 and tc6.get('id')} line={l6}")
         if tc6:
-            asst6 = {"role": "assistant", "content": "", "tool_calls": [{
-                "id": tc6["id"], "type": "function",
-                "function": {"name": tc6["function"]["name"], "arguments": tc6["function"]["arguments"]}}]}
-            m7 = m6 + [asst6, {"role": "tool", "tool_call_id": tc6["id"], "content": nonce2}]
+            asst6 = assistant_message(r6.get("choices", [{}])[0].get("message", {}))
+            m7 = m6 + [asst6, {"role": "tool", "tool_call_id": tc6["id"],
+                               "content": guide_text(nonce2, extra_b[0] if extra_b else None)}]
             r7req = {"model": "local", "session_id": sidn, "stream": False, "tools": TOOLS, "messages": m7}
+            if a.force_tool_choice:
+                r7req["tool_choice"] = {"type": "function", "function": {"name": "echo"}}
+            n7_before = len(mlx_lines(a.trace, keyn))
             code, r7 = post(chat, r7req); save("s7", r7req, r7)
-            l7 = last(keyn)
+            new7 = mlx_lines(a.trace, keyn)[n7_before:]
+            l7 = new7[-1] if new7 else None
             used7 = r7.get("usage", {}).get("prompt_tokens_details", {}).get("cached_tokens", 0)
+            rshape7 = last_render(sidn)
             check("S7 post-restart tool-leg continuation reuses prefix",
-                  code == 200 and l7 is not None and l7["reuse"] and l7["hit"] > 0 and used7 > 0,
-                  f"http={code} line={l7} usage.cached_tokens={used7}")
+                  code == 200 and len(new7) == 1 and l7 is not None and l7["reuse"] and l7["hit"] > 0 and used7 > 0
+                  and rshape7 is not None and rshape7["action"] == "append",
+                  f"http={code} line={l7} usage.cached_tokens={used7} render={rshape7}")
+
+            cur_msgs, cur_resp = m7, r7
+            for i in range(a.repeat_legs):
+                step = f"s7_{i + 2}"
+                next_nonce = extra_b[i + 1] if i + 1 < len(extra_b) else None
+                code, r, msgs, obs = next_tool_step(cur_msgs, cur_resp, step, sidn, keyn, next_nonce)
+                line, used, n_before, n_new = obs if obs else (None, 0, 0, 0)
+                rshape = last_render(sidn)
+                check(f"S7.{i + 2} repeated tool-leg continuation reuses prefix",
+                      code == 200 and line is not None and n_new == 1 and line["reuse"]
+                      and line["hit"] > 0 and line["mode"] == "prefix" and used > 0
+                      and rshape is not None and rshape["action"] == "append",
+                      f"http={code} line={line} usage.cached_tokens={used} render={rshape}")
+                if not msgs:
+                    break
+                cur_msgs, cur_resp = msgs, r
 
     failed = [r for r in results if not r[1]]
     print("\n%d checks, %d failed" % (len(results), len(failed)))

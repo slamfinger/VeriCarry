@@ -82,7 +82,7 @@ python3 .../compose_probe/compose_probe.py --cli <contract-cli 二进制路径> 
 | KV 失效后新 ES 续接 | 有 GGUF 四臂真机实验（2026-11-10 `346beda`；2026-11-16 `014b6f9` 复跑 19/19）。**该续接走的是 2026-12-27 已撤除的 `previous_es_state_id` 合同，只对上述基线成立** |
 | 同进程 Digest 后的物理前缀增量复用 | 有真实 MLX 运行读数（build 47 `cacheHitTokens=11488`；build 49 trace） |
 | 两种载体对两种语义消费路径的普遍支持 | 尚未证明 |
-| 三个层次合并为一条可公开复现的完整实验链（P2 四阶段主链 Run） | 仍需独立验收；公开可复刻的主链 Run 尚未跑 |
+| 三个层次合并为一条可公开复现的完整实验链（P2 四阶段主链 Run） | 有 build 93 可复跑统一链（`tools/three_layer_probe.py`；Attempt 5/6 闭合，Attempt 10 重复续接 14/14 PASS）；需已构建 App + 自备权重 + 运行实例，**仍不是零构建 30 分钟演示**，也尚未经第三方独立复跑 |
 
 前两行是**第一阶段的真实模型运行级证据**（原始记录在 `ES-IS-research`，当前 private；摘要与边界见 [docs/acceptance/](acceptance/README.md)）；它们不等于层 2 的「零构建全链 30 分钟演示」，也不等于 P2 主链 Run。
 

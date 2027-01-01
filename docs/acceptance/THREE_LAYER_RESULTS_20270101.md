@@ -1,11 +1,13 @@
-# 三层统一实验 · 运行结果（2027-01-01，build 93，Attempt 2）
+# 三层统一实验 · 运行结果（2027-01-01，build 93）
 
-**预注册**：[THREE_LAYER_PREREG_20270101.md](THREE_LAYER_PREREG_20270101.md)（含 §8 跑前修订、§9 Attempt 1 作废）。
-**结论（按预注册 §5 判据）**：**链在 S2 / S6 失败——三层未闭合**。
-其中 **S4（SIGKILL 后同问句零模型调用取回同答案）通过**、负控 S5 通过；**物理增量前缀复用（S2 / S6）未出现**。
+**预注册**：[THREE_LAYER_PREREG_20270101.md](THREE_LAYER_PREREG_20270101.md)（含 §8 跑前修订、§9 Attempt 1 作废、§10–§12 追加复跑）。
 
-> **后补（同日 18:16，§7 Attempt 4）**：上面是「每请求一个 turn」装置的读数。该装置里每次请求都是一次 raw↔digest 转换（settle-time digest 写入 → 下一轮替换），前缀门必然 false —— **装置错，不是物理层不会复用**。改用同一 turn 内的工具腿续接后，build 93 上读到 `reuse=true cacheHitTokens=3289 / 5758 / 5882`（见 §7）；
-> 同日 18:21–18:22 的 **§8 Attempt 5** 在该装置下把三层接成一条链（L1 生成并结算 → L2 SIGKILL 后零调用 → L3 digest 转换后 `cacheHitTokens=3331`，重启后再一次）。
+**最终状态（2027-01-01 18:31，Attempt 10）**：**三层链闭合，且 digest 转换后的「首次不一致、之后每次可复用」在预注册复跑中成立**。
+- L1：真实本地模型生成并结算；
+- L2：SIGKILL 冷重启后同问句 `answer_reuse=true`、`model_calls=0`、答案相等、无新 `[MLX]` 行；
+- L3：digest 转换点先出现一次 cold，随后同一 turn 的连续三次 tool 腿续接全部 `reuse=true`、`mode=prefix`、`[RENDER_SHAPE] action=append`，`cacheHitTokens` 递增（`3328→3410→3493`；重启后 `3334→3418→3502`）。
+
+**历史（Attempt 2，原装置）**：下面 §1 记录的是「每请求一个 turn」装置，S2/S6 必然 raw↔digest 改写而 cold，**装置错，不是物理层不会复用**；§7–§9 改用同 turn tool 腿续接后闭合，§13 为重复续接的最终预注册复跑。
 
 ## 0. 运行身份
 
@@ -163,3 +165,61 @@ live 实例（`~/.vericarry`，`:8000`）；模型 `local` = `ornith-ai/Ornith-1
 
 这是 §8 的第二次独立会话复跑（n=2）：同形读数（3331 / 3328 的差来自随机 nonce 的分词长度）。
 证据：`three_layer_20270101/attempt6/`（14 个请求/响应 JSON、`summary.json`、135 行 trace 摘录）。
+
+## 10. Attempt 7（工作 attempt9，作废：探针装置缺陷）
+
+时间 18:26，会话 `vc3l-k1`，`--repeat-legs 2`（无引导文本、无强制 `tool_choice`）。
+**作废原因（不记作产品失败）**：
+
+1. S3 的模型响应只返回文本 `VC93-258A`、没有 `tool_calls`，追加腿无法挂接，S3.2 未发出请求（`http=None`）；
+2. S6 的 assistant 输出为 `content="echo\n\n"` + tool_call，但旧脚本硬编码 `content=""` 组装 S7，导致 S7 前缀在 assistant 处不匹配，`[MLX]` 读成 cold `promptTokens=3355`、`cacheHitTokens=0`。
+
+原样保留在 `work` 工作区（不入仓主证据）；后续脚本已改为保留模型返回的原始 `content`。
+
+## 11. Attempt 8（工作 attempt10，无效：tool_choice 合同拒绝）
+
+时间 18:27–18:28，会话 `vc3l-m1`，尝试用 `tool_choice=function:echo` 强制下一腿。
+产品按 tool-choice 合同在模型未调用 echo 时返回 422 `tool_choice_not_satisfied`（S3、S7.2），trace 有
+`[MLX] toolChoiceNotSatisfied choice=function:echo toolCalls=0`。**这是产品合同行为，不是物理复用失败**；
+该轮同样不作主证据。其中 S7（未强制、保留 content 后）已读到 `reuse=true cacheHitTokens=3333`。
+
+## 12. Attempt 9（工作 attempt11，探索性，未预注册）
+
+时间 18:29–18:30，会话 `vc3l-n1`。在 tool 结果末尾附下一腿 echo 指令（请求尾部文本，不改缓存前缀），
+`--repeat-legs 2`、不带 `tool_choice`。14/14 PASS：
+`S2 cold 3304 → S3 3336 → S3.2 3423 → S3.3 3508`；重启后 `S6 cold 3304 → S7 3336 → S7.2 3423 → S7.3 3506`。
+S4 `answer_reuse=true`、`model_calls=0`、settlement `AC103E7D-649C-46E8-AC76-02350AD747AE`。
+因未先写入预注册，只作装置可行性读数；正式复跑见 §13。
+
+## 13. Attempt 10（预注册复跑，正式证据；证据目录 `attempt7/`）
+
+时间 18:30:37–18:31:37，会话 `vc3l-p1`（负控 `vc3l-p1n`），build 93，二进制 sha256
+`303d436d63cb79ab273558726a48e666ce5b460e0cd53ac4f9d4adf51cf86034`；
+`python3 tools/three_layer_probe.py --session vc3l-p1 --kill-restart --repeat-legs 2 --out <dir>`，
+不含 `--force-tool-choice`。**14 条判据全部 PASS，退出码 0。**
+
+| 步 | 进程 | 读数 | 判定 |
+|---|---|---|---|
+| S0 | P1 | `/v1/models` 200，`local.state=loaded` | PASS |
+| S1 | P1 | 答 `VC93-DCBD`；`reuse=false cold promptTokens=2814` | PASS |
+| S2 | P1 | digest 转换，tool_call `call_df34b5…`；`reuse=false cold promptTokens=3297` | PASS |
+| S3 | P1 | `reuse=true cacheHitTokens=3328 mode=prefix`；`RENDER_SHAPE 3→5 lcp=3 append` | PASS |
+| S3.2 | P1 | `reuse=true cacheHitTokens=3410 mode=prefix`；`RENDER_SHAPE 5→7 lcp=5 append` | PASS |
+| S3.3 | P1 | `reuse=true cacheHitTokens=3493 mode=prefix`；`RENDER_SHAPE 7→9 lcp=7 append` | PASS |
+| S3b/c | P2 | SIGKILL → 重开 → `models/load` → `state=loaded` | PASS |
+| S4 | P2 | 重发 S1：`answer_reuse=true`、`model_calls=0`、答案同 S1、`mlx_lines 5→5`；settlement `07BF1723-0E57-4ABD-8A27-A5E7E8334E1F` | PASS |
+| S5 | P2 | 负控答 `VC93-8D5F`；无 `answer_reuse`；`reuse=false cold promptTokens=2826` | PASS |
+| S6 | P2 | 重启后 digest 转换：`reuse=false cold promptTokens=3303` | PASS |
+| S7 | P2 | `reuse=true cacheHitTokens=3334 mode=prefix`；`RENDER_SHAPE 3→5 lcp=3 append` | PASS |
+| S7.2 | P2 | `reuse=true cacheHitTokens=3418 mode=prefix`；`RENDER_SHAPE 5→7 lcp=5 append` | PASS |
+| S7.3 | P2 | `reuse=true cacheHitTokens=3502 mode=prefix`；`RENDER_SHAPE 7→9 lcp=7 append` | PASS |
+
+**判读**：digest 转换（S2/S6）各产生一次 cold 是预期的「首次不一致」；转换完成后，同一 turn 内的
+每一次 tool 腿续接都命中已缓存前缀（`action=append`，`cacheEff=0.98–0.99`），并且在 SIGKILL 冷重启
+之后重新成立。三层（真实生成与结算 → 跨进程零调用语义取回 → 物理前缀增量复用）在同一条预注册链上闭合。
+
+**边界**：仍为本机 MLX、单 build 93、单二进制、单模型；n=1 预注册链（§12 为未预注册的同类复跑）；
+追加腿的 tool 结果为探针写入的引导文本；不宣称跨进程 KV 持久化（重启后由重新 prefill 建立新前缀，
+之后在同一进程内复用）；不宣称统计显著。
+
+**证据**：`three_layer_20270101/attempt7/`（s1…s7_3 请求/响应 JSON、`summary.json`、169 行 trace 摘录、exe sha）。

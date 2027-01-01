@@ -1,6 +1,6 @@
 # 三层统一实验预注册（当前基线 · build 93）
 
-**状态**：2027-01-01 预注册；同日**跑前修订**（见 §8）并运行 Attempt 1（作废，§9）、Attempt 2。**结果见 [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md)**（链在 S2/S6 失败；S4/S5 通过）。
+**状态**：2027-01-01 预注册；同日**跑前修订**（见 §8）、Attempt 1 作废（§9）、原装置 Attempt 2（§1–§6 的初版判据未通过，装置缺陷见结果文档 §7）；改用同 turn tool 腿续接后，Attempt 5／6 闭合；**预注册重复续接复跑 Attempt 10（§12）14/14 PASS**。完整结果见 [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md)。
 
 ## 1. 问题
 
@@ -84,3 +84,56 @@ S2 `[MLX] session=41a1ea/main … reuse=false cacheHitTokens=0 mode=cold promptT
 （`RequestIdentityRules.resolveExplicitSession` 读 `session_id`；S2／S6 的第二轮与第一轮共用同一
 `session_id`）。重跑完整链 S0–S6，记作 Attempt 2；Attempt 2 换用新 nonce `VC93-4M8P`
 （负控 `VC93-6B2D`），避免命中 Attempt 1 已结算的问句。
+
+## 10. 追加复跑（Attempt 7，跑前）：重复续接臂
+
+**目的**：在已经闭合的 Attempt 5／6 装置上，补验「Digest 转换后首次不一致、之后**每次都**一致可复用」，
+避免一次命中被误读为单次偶然。原 S0–S7 判据不变；只增加同 turn 内的 tool 腿续接次数。
+
+**装置**：与 §8／Attempt 6 相同（build 93 live 实例、本机 MLX、`--kill-restart`）。
+脚本加 `--repeat-legs 2`：S3 之后在同一 turn 追加两次 tool 腿（S3.2／S3.3），
+S7 之后在同一 turn 追加两次 tool 腿（S7.2／S7.3）。每个追加请求都追加「模型刚返回的
+assistant tool_call + 对应 tool 结果」，不开启新 turn、不结算、不写新 digest。
+
+**追加判据（每次续接都必须全中）**：
+
+1. 请求 HTTP 200，且 trace 出现且仅出现一条新的 `[MLX]` 行；
+2. `reuse=true`、`cacheHitTokens>0`、`mode=prefix`；
+3. 响应 `usage.prompt_tokens_details.cached_tokens>0`；
+4. 该步对应的 `[RENDER_SHAPE]` 为 `action=append`（`lcp=prev`）。
+
+**边界**：仍为 n=1 链（Attempt 7 单独记 n=1，不以次数冒充统计显著）；仍是同进程内的
+tool 腿续接；不改变「重启后首个 digest 转换是一次 miss」的结论，也不宣称跨进程 KV 持久化。
+
+## 11. 追加复跑（Attempt 8，跑前）：修正装置 + 强制 tool_choice
+
+**前一轮（工作目录 attempt9）作废**：该次 S3 后模型返回纯文本而非 tool_call，追加臂无法挂接；
+S6 的 assistant 输出含 `echo\n\n`，原脚本在组装 S7 历史时硬编码了 `content=""`，导致 S7 的前缀
+在 assistant 处与缓存不符而冷 prefill。两处都是**探针装置缺陷**，不记作产品失败。
+
+**修正**：
+
+1. 历史拼接保留模型返回的原始 assistant `content` 与 `tool_calls`（不再硬编码空串）；
+2. `--force-tool-choice` 对 S3／S7 及追加续接请求施加 `tool_choice=echo`，确保每次续接都有
+   tool_call 供下一腿挂接；`tool_choice` 是解码约束，不进入消息正文。
+
+**判据**：与 §10 相同；另要求 S3／S7／追加续接的响应带 tool_call（否则无法构成 tool 腿）。
+其余身份、边界与 §10 相同。
+
+## 12. 追加复跑（Attempt 10，跑前）：用 tool 结果引导下一腿
+
+**Attempt 9（工作目录 attempt11，探索性，未按本节预注册）** 先试了「在 tool 结果末尾附下一腿
+echo 指令」，14/14 PASS（S3／S3.2／S3.3 与 S7／S7.2／S7.3 均 reuse=true，命中 3336→3423→3508
+与 3336→3423→3506）。因未预先写入本节，只作为装置可行性的探索读数，不替代预注册复跑。
+
+**本轮（Attempt 10）预注册**：
+
+- 装置：build 93 live 实例、本机 MLX、`--kill-restart --repeat-legs 2`；**不使用**
+  `--force-tool-choice`（上轮 `function:echo` 被模型违反时产品按合同返回 422，见 §11）。
+- 引导：在 S2 的 tool 结果、S3 的 tool 结果、S6 的 tool 结果、S7 的 tool 结果末尾附
+  「请立即再次调用 echo，参数 text 取下一 nonce」；这是请求尾部新增的 tool 结果文本，
+  不改写已缓存前缀，也不新增 user turn / 结算 / digest。
+- 判据：§10 四条（每次续接 HTTP 200、且仅一条新 `[MLX]`、`reuse=true`、`cacheHitTokens>0`、
+  `mode=prefix`、`usage.cached_tokens>0`、`[RENDER_SHAPE] action=append`）。
+- 预期：S2／S6 仍为 digest 转换后的首次 cold；S3／S3.2／S3.3 与 S7／S7.2／S7.3 为逐次 append 命中。
+- 边界：n=1 预注册链；tool 结果为探针装置文本，不宣称真实工具语义；不宣称跨进程 KV。

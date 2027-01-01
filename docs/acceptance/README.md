@@ -17,7 +17,7 @@
 | [DIGEST_EVIDENCE_BOUNDARIES.md](DIGEST_EVIDENCE_BOUNDARIES.md) | 字符压缩、Token、召回、语义充分性各自证明了什么、没证明什么 | 2026-12-14 读数窗口；2026-12-12 100 轮实验（安装版 build 28） |
 | [EXTERNAL_REPRODUCTION.md](EXTERNAL_REPRODUCTION.md) | 第三方用公开仓库能跑到哪一层、需要什么前置、哪些跑不了 | 2027-01-01 现状 |
 | [THREE_LAYER_PREREG_20270101.md](THREE_LAYER_PREREG_20270101.md) | 当前基线（build 93）三层统一实验的预注册：步骤、判据、负控、证伪条件 | build 93（`3f3d7597`，二进制 `303d436d…`） |
-| [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md) | 三层统一实验 Attempt 2 结果：S4 跨进程零调用语义复用通过，S2/S6 物理前缀复用未出现，链未闭合（附 trace 摘录与响应） | build 93（`3f3d7597`，二进制 `303d436d…`） |
+| [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md) | 三层统一实验：同 turn tool 腿续接装置下 Attempt 5/6 闭合；预注册复跑 Attempt 10 验证 digest 转换后连续三次续接均物理复用（14/14 PASS） | build 93（`3f3d7597`，二进制 `303d436d…`） |
 | [CLOUD_EVALUATION_20270101.md](CLOUD_EVALUATION_20270101.md) | 2027-01-01 云端综合评价的逐条核对与采纳 / 驳回记录 | — |
 
 ## 统一口径（每份报告都记录）
@@ -39,7 +39,8 @@
 ## 当前状态（2027-01-01）
 
 - 当前发布：`v2.2.8-91`（tag `v2.2.8-91`，DMG `VeriCarry-v2.2.8-91-48411f86.dmg`，SHA-256 `7628e0b7…ba3c`）。见 [RELEASE.md](../../RELEASE.md) 与 [PACK 91](../releases/PACK_v2.2.8-build91_20270101.md)。release 事件 CI run [`53090879411`](https://github.com/slamfinger/VeriCarry/actions/runs/53090879411)（head `d3681379`）13 个 job 全 success，日志里可读到 `Executed 836 tests` / `Executed 227 tests` / `Executed 75 tests` 等行。**build 91 的装机件未发真模型请求**（PACK 91「未证 / 边界」）。
-- `main` 在发布后多 1 个提交：`403d798a`（IS 消费协议 v20，build 92），未发 Release。
+- `main` 已推进到 build 93（`3f3d7597`；其后为验收文档与 `tools/three_layer_probe.py` 提交），未发 Release。build 93 的打包记录见 [PACK 93](../releases/PACK_v2.2.8-build93_20270101.md)。
+- build 93 的三层统一实验已在 live 实例闭合（Attempt 5/6；预注册重复续接 Attempt 10 14/14 PASS，见 [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md)）。这是**已有安装版 + 模型权重 + 运行实例**前提下的复跑，不是零构建 30 分钟演示，也尚未经第三方独立复跑。
 - 2026-12-27 起（`f41d0c00`），`/v1/responses` 上的续接／消费扩展字段（`previous_es_state_id`、`continuation_settle`、`result_contract`、`settlement_consumption`、`recompute_policy` 等）与对应 422／501 拒绝入口已整批撤除（owner 裁定）；当前产品保留 IS 路由（`/v1/vericarry/es/settle`、`/v1/vericarry/es/consume`）、IS 自动答案复用与 RuntimeContract 里的结算消费域代码。2026-11-10／11-16 的 GGUF D6 续接实验跑在被撤除的 `previous_es_state_id` 路径上，见 [ES_IS_PHYSICAL_CONTINUITY.md](ES_IS_PHYSICAL_CONTINUITY.md) §6。
 
 ## 证据状态区分表
@@ -50,7 +51,7 @@
 | KV 失效后新 ES 续接 | 有 GGUF 四臂真机实验（2026-11-10 `346beda`；2026-11-16 `014b6f9` 复跑 19/19） |
 | 同进程 Digest 后的物理前缀增量复用 | 有真实 MLX 运行读数（build 47 `cacheHitTokens`、build 49 trace） |
 | 两种载体对两种语义消费路径的普遍支持 | 尚未证明 |
-| 三个层次合并为一条可公开复现的完整实验链 | 仍需独立验收 |
+| 三个层次合并为一条可公开复现的完整实验链 | 有 build 93 可复跑统一链（`tools/three_layer_probe.py`；Attempt 5/6 闭合，Attempt 10 重复续接 14/14 PASS） |
 
 同一张表也写进了 [30 分钟外部入口](../REVIEW_ENTRY_30MIN.md) §2 与 [英文稿](../REVIEW_ENTRY_30MIN_EN.md)。
 

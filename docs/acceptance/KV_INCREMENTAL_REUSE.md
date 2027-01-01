@@ -4,7 +4,7 @@
 
 **它回答**：真实本地推理后端有没有报告物理前缀复用（`cacheHitTokens` / `reuse=true`）；Digest 替换、工具腿折叠与消息前缀追加在同一条真实链路上是否同时成立。
 
-**它不回答**：token 节省比例、推理速度或成本；跨引擎（MLX ↔ llama.cpp）的可移植 KV；当前发布版本（build 91/92）上的真机读数。
+**它不回答**：token 节省比例、推理速度或成本；跨引擎（MLX ↔ llama.cpp）的可移植 KV；build 91/92 上的真机读数（build 93 的读数见 §5）。
 
 ## 1. 证据总表
 
@@ -62,11 +62,12 @@
 - 相关 ADR：[ADR_TOKEN_PREFIX_REUSE_20261122.md](../decisions/ADR_TOKEN_PREFIX_REUSE_20261122.md)、[ADR_IS_RENDERING_KV_DECOUPLING_20261121.md](../decisions/ADR_IS_RENDERING_KV_DECOUPLING_20261121.md)、[ADR_DIGEST_METRICS_20261214.md](../decisions/ADR_DIGEST_METRICS_20261214.md)。
 - 2026-12-14 的 −49.4% / −64.3% 是**渲染层字符口径**，与 KV 命中、TTFT、速度无关；口径见 [DIGEST_EVIDENCE_BOUNDARIES.md](DIGEST_EVIDENCE_BOUNDARIES.md)。
 
-## 5. 当前版本（build 91 / 92）的读数状态
+## 5. 当前版本（build 91–93）的读数状态
 
 - build 51（2026-12-21）的 6 次真实 `/v1/responses` 请求全部 `[ELEMENT_PREFIX] rule=v4`、`legs_replaced` 4–5、`[RENDER_SHAPE] action=append`（[PACK 51](../releases/PACK_v2.2.8-build51_20261221.md)）；build 52 有形状门的实机对照。两者早于 build 91，同样不自动升级。
 - **build 93（2027-01-01）**：`three_layer_20270101/attempt4|5|6`（[THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md) §7–§9）——本机 MLX，digest 转换（`DIGEST_SPAN folded>0`）之后同一 turn 的 tool 腿续接 `reuse=true`，`cacheHitTokens=3289 / 3331 / 5758 / 5882`，`cacheEff=0.99–1.00`，`mode=prefix`，`promptTokens=18–24`；每个转换点（`reuseMiss prefix=false`，raw↔digest 改写）各一次。**不跨进程**（重启后重新 prefill）。
-- **build 91 装机件未发真模型请求**（[PACK 91](../releases/PACK_v2.2.8-build91_20270101.md)「未证 / 边界」）；build 92（`main` `403d798a`）只有构建/打包记录，未做真机模型请求。当前 `main` 上**没有**与 KV-1／KV-2 同口径的新读数。
+- **build 93 重复续接（2027-01-01，Attempt 10，§13）**：`three_layer_20270101/attempt7/`——digest 转换的首次请求 cold 之后，同一 turn 连续三次 tool 腿续接全部 `reuse=true`、`RENDER_SHAPE action=append`：`3328→3410→3493`；SIGKILL 重启后 `3334→3418→3502`。仍是**同进程内**复用，不宣称 KV 跨进程持久化。
+- **build 91 装机件未发真模型请求**（[PACK 91](../releases/PACK_v2.2.8-build91_20270101.md)「未证 / 边界」）；build 92（`403d798a`）只有构建/打包记录，未做真机模型请求。
 - trace 原件在运行机 `~/.vericarry/logs/native_mlx_trace.log*`，不入仓；窗口随日志轮转滚动。
 
 ## 6. 已证 / 未证
@@ -80,6 +81,7 @@
 | Token 节省比例、时延收益、成本下降 | 未证 | 本文不主张 |
 | 跨引擎 KV 表示可移植 | 未证（跨引擎只有值能过） | 30 分钟入口「诚实范围」 |
 | build 91/92 上的物理前缀复用 | 未测 | §5 |
+| build 93 上 digest 转换后连续三次 tool 腿续接均物理复用 | 已证（Attempt 10，n=1 预注册链；重启后另两次） | §5、`three_layer_20270101/attempt7/` |
 
 ## 7. 原始记录
 

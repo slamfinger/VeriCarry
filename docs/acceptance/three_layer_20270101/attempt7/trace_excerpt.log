@@ -1,0 +1,169 @@
+[2027-01-01 18:30:34.857] [PROMPT_SHAPE] session=vc3l-p1 messages=1 live_elements=0
+[2027-01-01 18:30:34.857] [DIGEST_PREFIX] session=vc3l-p1 mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 18:30:34.857] [ELEMENT_PREFIX] session=vc3l-p1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=8559 total_out=8559 unit=bytes rule=v4
+[2027-01-01 18:30:34.857] [DIGEST_PREFIX] session=vc3l-p1 substituted=1 messages=1
+[2027-01-01 18:30:34.857] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-p1
+[2027-01-01 18:30:34.881] [PROMPT_SHAPE] session=vc3l-p1 messages=1 live_elements=0
+[2027-01-01 18:30:34.882] [DIGEST_PREFIX] session=vc3l-p1 mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 18:30:34.882] [ELEMENT_PREFIX] session=vc3l-p1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=8559 total_out=8559 unit=bytes rule=v4
+[2027-01-01 18:30:34.882] [DIGEST_REFRESH] session=vc3l-p1 messages=1->1
+[2027-01-01 18:30:34.882] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-p1
+[2027-01-01 18:30:37.264] [MLX] session=p1/main messages=1 exec=35b412 history=2 delta=1 reuse=false ttft=2264ms cacheHitTokens=0 cacheEff=0.00 mode=cold promptTokens=2814 promptTime=2.2s tps=54.2 toolChoice=auto toolSchemas=0 toolCalls=0 rawEv=6 rawB=9 emitB=9 stop=complete genTokens=6 maxTokens=4096
+[2027-01-01 18:30:37.267] [DIGEST_PREFIX] session=vc3l-p1 scheduled_turn=1
+[2027-01-01 18:30:37.271] [DIGEST_WARM] session=vc3l-p1 turn=1 mode=mechanical wrote=1 elapsed_ms=2
+[2027-01-01 18:30:37.301] [PROMPT_SHAPE] session=vc3l-p1 messages=3 live_elements=1
+[2027-01-01 18:30:37.301] [DIGEST_PREFIX] session=vc3l-p1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:30:37.302] [DIGEST_COMPACTION] session=vc3l-p1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:30:37.302] [DIGEST_SPAN] session=vc3l-p1 span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5376 decision_out=5451 prefix_sha=e3b0c44298fc1c14 out_sha=4855b858a6f6d044
+[2027-01-01 18:30:37.302] [ELEMENT_PREFIX] session=vc3l-p1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9499 total_out=9499 unit=bytes rule=v4
+[2027-01-01 18:30:37.302] [SHAPE] session=vc3l-p1 wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=0
+[2027-01-01 18:30:37.302] [DIGEST_PREFIX] session=vc3l-p1 substituted=1 messages=3
+[2027-01-01 18:30:37.302] [RENDER_SHAPE] session=vc3l-p1 prev=0 cur=3 lcp=0 head=8dd571e5b341ef16 action=first
+[2027-01-01 18:30:37.319] [PROMPT_SHAPE] session=vc3l-p1 messages=3 live_elements=1
+[2027-01-01 18:30:37.319] [DIGEST_PREFIX] session=vc3l-p1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:30:37.319] [DIGEST_COMPACTION] session=vc3l-p1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:30:37.319] [DIGEST_SPAN] session=vc3l-p1 span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5376 decision_out=5451 prefix_sha=e3b0c44298fc1c14 out_sha=4855b858a6f6d044
+[2027-01-01 18:30:37.319] [ELEMENT_PREFIX] session=vc3l-p1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9499 total_out=9499 unit=bytes rule=v4
+[2027-01-01 18:30:37.319] [DIGEST_REFRESH] session=vc3l-p1 messages=3->3
+[2027-01-01 18:30:40.565] [MLX] session=p1/main messages=3 exec=f42a7e history=4 delta=1 reuse=false ttft=3219ms cacheHitTokens=0 cacheEff=0.00 mode=cold promptTokens=3297 promptTime=2.7s tps=52.5 toolChoice=function:echo toolSchemas=1 toolCalls=1 rawEv=1 rawB=0 emitB=0 stop=complete genTokens=30 maxTokens=4096
+[2027-01-01 18:30:40.566] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vc3l-p1 settlement_written=0 turn_index=0
+[2027-01-01 18:30:40.595] [ROUND_ADOPT] session=vc3l-p1 user_row=167 action=same_pair
+[2027-01-01 18:30:40.595] [PROMPT_SHAPE] session=vc3l-p1 messages=5 live_elements=2
+[2027-01-01 18:30:40.596] [DIGEST_PREFIX] session=vc3l-p1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:30:40.596] [DIGEST_COMPACTION] session=vc3l-p1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:30:40.596] [DIGEST_SPAN] session=vc3l-p1 span=in_place folded=1 kept=5 need=2 prefix_messages=0 prefix_chars=0 decision_in=5437 decision_out=5512 prefix_sha=e3b0c44298fc1c14 out_sha=4855b858a6f6d044
+[2027-01-01 18:30:40.596] [ELEMENT_PREFIX] session=vc3l-p1 elements=1 replaced=0 legs=1 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9618 total_out=9618 unit=bytes rule=v4
+[2027-01-01 18:30:40.596] [SHAPE] session=vc3l-p1 wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=1
+[2027-01-01 18:30:40.596] [DIGEST_PREFIX] session=vc3l-p1 substituted=1 messages=5
+[2027-01-01 18:30:40.596] [RENDER_SHAPE] session=vc3l-p1 prev=3 cur=5 lcp=3 head=625e9199be6d3fa8 action=append
+[2027-01-01 18:30:40.627] [PROMPT_SHAPE] session=vc3l-p1 messages=5 live_elements=2
+[2027-01-01 18:30:40.627] [DIGEST_PREFIX] session=vc3l-p1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:30:40.627] [DIGEST_COMPACTION] session=vc3l-p1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:30:40.627] [DIGEST_SPAN] session=vc3l-p1 span=in_place folded=1 kept=5 need=2 prefix_messages=0 prefix_chars=0 decision_in=5437 decision_out=5512 prefix_sha=e3b0c44298fc1c14 out_sha=4855b858a6f6d044
+[2027-01-01 18:30:40.627] [ELEMENT_PREFIX] session=vc3l-p1 elements=1 replaced=0 legs=1 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9618 total_out=9618 unit=bytes rule=v4
+[2027-01-01 18:30:40.627] [DIGEST_REFRESH] session=vc3l-p1 messages=5->5
+[2027-01-01 18:30:41.425] [MLX] session=p1/main messages=5 exec=66ec1b history=6 delta=1 reuse=true ttft=771ms cacheTokens=3328 cacheHitTokens=3328 cacheEff=0.98 mode=prefix promptTokens=52 promptTime=0.2s tps=52.4 toolChoice=auto toolSchemas=1 toolCalls=1 rawEv=1 rawB=0 emitB=0 stop=complete genTokens=29 maxTokens=4096
+[2027-01-01 18:30:41.427] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vc3l-p1 settlement_written=0 turn_index=0
+[2027-01-01 18:30:41.462] [ROUND_ADOPT] session=vc3l-p1 user_row=167 action=same_pair
+[2027-01-01 18:30:41.463] [PROMPT_SHAPE] session=vc3l-p1 messages=7 live_elements=3
+[2027-01-01 18:30:41.463] [DIGEST_PREFIX] session=vc3l-p1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:30:41.463] [DIGEST_COMPACTION] session=vc3l-p1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:30:41.464] [DIGEST_SPAN] session=vc3l-p1 span=in_place folded=1 kept=7 need=2 prefix_messages=0 prefix_chars=0 decision_in=5498 decision_out=5573 prefix_sha=e3b0c44298fc1c14 out_sha=4855b858a6f6d044
+[2027-01-01 18:30:41.464] [ELEMENT_PREFIX] session=vc3l-p1 elements=2 replaced=0 legs=2 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9737 total_out=9737 unit=bytes rule=v4
+[2027-01-01 18:30:41.464] [SHAPE] session=vc3l-p1 wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=2
+[2027-01-01 18:30:41.464] [DIGEST_PREFIX] session=vc3l-p1 substituted=1 messages=7
+[2027-01-01 18:30:41.464] [RENDER_SHAPE] session=vc3l-p1 prev=5 cur=7 lcp=5 head=25aa629a93971781 action=append
+[2027-01-01 18:30:41.503] [PROMPT_SHAPE] session=vc3l-p1 messages=7 live_elements=3
+[2027-01-01 18:30:41.503] [DIGEST_PREFIX] session=vc3l-p1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:30:41.503] [DIGEST_COMPACTION] session=vc3l-p1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:30:41.503] [DIGEST_SPAN] session=vc3l-p1 span=in_place folded=1 kept=7 need=2 prefix_messages=0 prefix_chars=0 decision_in=5498 decision_out=5573 prefix_sha=e3b0c44298fc1c14 out_sha=4855b858a6f6d044
+[2027-01-01 18:30:41.504] [ELEMENT_PREFIX] session=vc3l-p1 elements=2 replaced=0 legs=2 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9737 total_out=9737 unit=bytes rule=v4
+[2027-01-01 18:30:41.504] [DIGEST_REFRESH] session=vc3l-p1 messages=7->7
+[2027-01-01 18:30:41.506] [TOPIC_SEMANTICS] session=vc3l-p1 turn=1 status=non-topic basis=route_not_served route=ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit
+[2027-01-01 18:30:42.324] [MLX] session=p1/main messages=7 exec=4ac4ac history=8 delta=1 reuse=true ttft=794ms cacheTokens=3410 cacheHitTokens=3410 cacheEff=0.98 mode=prefix promptTokens=52 promptTime=0.2s tps=52.6 toolChoice=auto toolSchemas=1 toolCalls=1 rawEv=1 rawB=0 emitB=0 stop=complete genTokens=30 maxTokens=4096
+[2027-01-01 18:30:42.325] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vc3l-p1 settlement_written=0 turn_index=0
+[2027-01-01 18:30:42.360] [ROUND_ADOPT] session=vc3l-p1 user_row=167 action=same_pair
+[2027-01-01 18:30:42.361] [PROMPT_SHAPE] session=vc3l-p1 messages=9 live_elements=4
+[2027-01-01 18:30:42.361] [DIGEST_PREFIX] session=vc3l-p1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:30:42.361] [DIGEST_COMPACTION] session=vc3l-p1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:30:42.361] [DIGEST_SPAN] session=vc3l-p1 span=in_place folded=1 kept=9 need=2 prefix_messages=0 prefix_chars=0 decision_in=5507 decision_out=5582 prefix_sha=e3b0c44298fc1c14 out_sha=4855b858a6f6d044
+[2027-01-01 18:30:42.362] [ELEMENT_PREFIX] session=vc3l-p1 elements=3 replaced=0 legs=3 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9746 total_out=9746 unit=bytes rule=v4
+[2027-01-01 18:30:42.362] [SHAPE] session=vc3l-p1 wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=3
+[2027-01-01 18:30:42.362] [DIGEST_PREFIX] session=vc3l-p1 substituted=1 messages=9
+[2027-01-01 18:30:42.362] [RENDER_SHAPE] session=vc3l-p1 prev=7 cur=9 lcp=7 head=3c800da0e58778c0 action=append
+[2027-01-01 18:30:42.396] [PROMPT_SHAPE] session=vc3l-p1 messages=9 live_elements=4
+[2027-01-01 18:30:42.396] [DIGEST_PREFIX] session=vc3l-p1 gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:30:42.396] [DIGEST_COMPACTION] session=vc3l-p1 policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:30:42.396] [DIGEST_SPAN] session=vc3l-p1 span=in_place folded=1 kept=9 need=2 prefix_messages=0 prefix_chars=0 decision_in=5507 decision_out=5582 prefix_sha=e3b0c44298fc1c14 out_sha=4855b858a6f6d044
+[2027-01-01 18:30:42.396] [ELEMENT_PREFIX] session=vc3l-p1 elements=3 replaced=0 legs=3 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9746 total_out=9746 unit=bytes rule=v4
+[2027-01-01 18:30:42.396] [DIGEST_REFRESH] session=vc3l-p1 messages=9->9
+[2027-01-01 18:30:56.062] [MLX] session=p1/main messages=9 exec=0a89e9 history=10 delta=1 reuse=true ttft=170ms cacheTokens=3493 cacheHitTokens=3493 cacheEff=0.99 mode=prefix promptTokens=24 promptTime=0.1s tps=52.0 toolChoice=auto toolSchemas=1 toolCalls=0 rawEv=700 rawB=2244 emitB=2244 stop=complete genTokens=702 maxTokens=4096
+[2027-01-01 18:30:56.069] [DIGEST_PREFIX] session=vc3l-p1 scheduled_turn=2
+[2027-01-01 18:30:56.075] [DIGEST_WARM] session=vc3l-p1 turn=2 mode=mechanical wrote=1 elapsed_ms=5
+[2027-01-01 18:31:10.286] [PROMPT_SHAPE] session=vc3l-p1 messages=1 live_elements=0
+[2027-01-01 18:31:10.287] [DIGEST_PREFIX] session=vc3l-p1 mode=is_only reason=no_anchorable_client_history ledger=2 covered=2 brief=0 dense=2 history_folded=0
+[2027-01-01 18:31:10.287] [ELEMENT_PREFIX] session=vc3l-p1 elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9186 total_out=9186 unit=bytes rule=v4
+[2027-01-01 18:31:10.287] [DIGEST_PREFIX] session=vc3l-p1 substituted=1 messages=1
+[2027-01-01 18:31:10.289] [TURN_FOLDED] session=vc3l-p1 request=live-999d984 disposition=fingerprint basis=same_question_answer canonical=none
+[2027-01-01 18:31:10.328] [PROMPT_SHAPE] session=vc3l-p1n messages=1 live_elements=0
+[2027-01-01 18:31:10.328] [DIGEST_PREFIX] session=vc3l-p1n mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 18:31:10.329] [ELEMENT_PREFIX] session=vc3l-p1n elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=8597 total_out=8597 unit=bytes rule=v4
+[2027-01-01 18:31:10.329] [DIGEST_PREFIX] session=vc3l-p1n substituted=1 messages=1
+[2027-01-01 18:31:10.329] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-p1n
+[2027-01-01 18:31:10.362] [PROMPT_SHAPE] session=vc3l-p1n messages=1 live_elements=0
+[2027-01-01 18:31:10.362] [DIGEST_PREFIX] session=vc3l-p1n mode=is_only reason=no_anchorable_client_history ledger=0 covered=0 history_kept=1
+[2027-01-01 18:31:10.362] [ELEMENT_PREFIX] session=vc3l-p1n elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=8597 total_out=8597 unit=bytes rule=v4
+[2027-01-01 18:31:10.363] [DIGEST_REFRESH] session=vc3l-p1n messages=1->1
+[2027-01-01 18:31:10.363] [IS_REUSE_NONE] reason=no_answered_demand roots=0 session=vc3l-p1n
+[2027-01-01 18:31:18.243] [MLX] session=p1n/main messages=1 exec=55584a history=2 delta=1 reuse=false ttft=7706ms cacheHitTokens=0 cacheEff=0.00 mode=cold promptTokens=2826 promptTime=7.7s tps=48.0 toolChoice=auto toolSchemas=0 toolCalls=0 rawEv=8 rawB=9 emitB=9 stop=complete genTokens=8 maxTokens=4096
+[2027-01-01 18:31:18.247] [DIGEST_PREFIX] session=vc3l-p1n scheduled_turn=1
+[2027-01-01 18:31:18.253] [DIGEST_WARM] session=vc3l-p1n turn=1 mode=mechanical wrote=1 elapsed_ms=5
+[2027-01-01 18:31:18.288] [PROMPT_SHAPE] session=vc3l-p1n messages=3 live_elements=1
+[2027-01-01 18:31:18.288] [DIGEST_PREFIX] session=vc3l-p1n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:31:18.288] [DIGEST_COMPACTION] session=vc3l-p1n policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:31:18.288] [DIGEST_SPAN] session=vc3l-p1n span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5376 decision_out=5451 prefix_sha=e3b0c44298fc1c14 out_sha=1877a6e0e31687f9
+[2027-01-01 18:31:18.288] [ELEMENT_PREFIX] session=vc3l-p1n elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9499 total_out=9499 unit=bytes rule=v4
+[2027-01-01 18:31:18.288] [SHAPE] session=vc3l-p1n wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=0
+[2027-01-01 18:31:18.288] [DIGEST_PREFIX] session=vc3l-p1n substituted=1 messages=3
+[2027-01-01 18:31:18.288] [RENDER_SHAPE] session=vc3l-p1n prev=0 cur=3 lcp=0 head=af8cf7f3d15c4503 action=first
+[2027-01-01 18:31:18.307] [PROMPT_SHAPE] session=vc3l-p1n messages=3 live_elements=1
+[2027-01-01 18:31:18.307] [DIGEST_PREFIX] session=vc3l-p1n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:31:18.308] [DIGEST_COMPACTION] session=vc3l-p1n policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:31:18.308] [DIGEST_SPAN] session=vc3l-p1n span=in_place folded=1 kept=3 need=2 prefix_messages=0 prefix_chars=0 decision_in=5376 decision_out=5451 prefix_sha=e3b0c44298fc1c14 out_sha=1877a6e0e31687f9
+[2027-01-01 18:31:18.308] [ELEMENT_PREFIX] session=vc3l-p1n elements=0 replaced=0 legs=0 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9499 total_out=9499 unit=bytes rule=v4
+[2027-01-01 18:31:18.308] [DIGEST_REFRESH] session=vc3l-p1n messages=3->3
+[2027-01-01 18:31:21.610] [MLX] session=p1n/main messages=3 exec=560704 history=4 delta=1 reuse=false ttft=3273ms cacheHitTokens=0 cacheEff=0.00 mode=cold promptTokens=3303 promptTime=2.7s tps=49.8 toolChoice=function:echo toolSchemas=1 toolCalls=1 rawEv=1 rawB=0 emitB=0 stop=complete genTokens=30 maxTokens=4096
+[2027-01-01 18:31:21.611] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vc3l-p1n settlement_written=0 turn_index=0
+[2027-01-01 18:31:21.630] [ROUND_ADOPT] session=vc3l-p1n user_row=173 action=same_pair
+[2027-01-01 18:31:21.631] [PROMPT_SHAPE] session=vc3l-p1n messages=5 live_elements=2
+[2027-01-01 18:31:21.631] [DIGEST_PREFIX] session=vc3l-p1n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:31:21.631] [DIGEST_COMPACTION] session=vc3l-p1n policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:31:21.631] [DIGEST_SPAN] session=vc3l-p1n span=in_place folded=1 kept=5 need=2 prefix_messages=0 prefix_chars=0 decision_in=5437 decision_out=5512 prefix_sha=e3b0c44298fc1c14 out_sha=1877a6e0e31687f9
+[2027-01-01 18:31:21.631] [ELEMENT_PREFIX] session=vc3l-p1n elements=1 replaced=0 legs=1 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9618 total_out=9618 unit=bytes rule=v4
+[2027-01-01 18:31:21.631] [SHAPE] session=vc3l-p1n wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=1
+[2027-01-01 18:31:21.632] [DIGEST_PREFIX] session=vc3l-p1n substituted=1 messages=5
+[2027-01-01 18:31:21.632] [RENDER_SHAPE] session=vc3l-p1n prev=3 cur=5 lcp=3 head=701d50366308f013 action=append
+[2027-01-01 18:31:21.671] [PROMPT_SHAPE] session=vc3l-p1n messages=5 live_elements=2
+[2027-01-01 18:31:21.671] [DIGEST_PREFIX] session=vc3l-p1n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:31:21.671] [DIGEST_COMPACTION] session=vc3l-p1n policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:31:21.671] [DIGEST_SPAN] session=vc3l-p1n span=in_place folded=1 kept=5 need=2 prefix_messages=0 prefix_chars=0 decision_in=5437 decision_out=5512 prefix_sha=e3b0c44298fc1c14 out_sha=1877a6e0e31687f9
+[2027-01-01 18:31:21.672] [ELEMENT_PREFIX] session=vc3l-p1n elements=1 replaced=0 legs=1 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9618 total_out=9618 unit=bytes rule=v4
+[2027-01-01 18:31:21.672] [DIGEST_REFRESH] session=vc3l-p1n messages=5->5
+[2027-01-01 18:31:22.510] [MLX] session=p1n/main messages=5 exec=d05432 history=6 delta=1 reuse=true ttft=813ms cacheTokens=3334 cacheHitTokens=3334 cacheEff=0.98 mode=prefix promptTokens=53 promptTime=0.2s tps=52.8 toolChoice=auto toolSchemas=1 toolCalls=1 rawEv=1 rawB=0 emitB=0 stop=complete genTokens=30 maxTokens=4096
+[2027-01-01 18:31:22.512] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vc3l-p1n settlement_written=0 turn_index=0
+[2027-01-01 18:31:22.548] [ROUND_ADOPT] session=vc3l-p1n user_row=173 action=same_pair
+[2027-01-01 18:31:22.549] [PROMPT_SHAPE] session=vc3l-p1n messages=7 live_elements=3
+[2027-01-01 18:31:22.549] [DIGEST_PREFIX] session=vc3l-p1n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:31:22.549] [DIGEST_COMPACTION] session=vc3l-p1n policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:31:22.549] [DIGEST_SPAN] session=vc3l-p1n span=in_place folded=1 kept=7 need=2 prefix_messages=0 prefix_chars=0 decision_in=5498 decision_out=5573 prefix_sha=e3b0c44298fc1c14 out_sha=1877a6e0e31687f9
+[2027-01-01 18:31:22.549] [ELEMENT_PREFIX] session=vc3l-p1n elements=2 replaced=0 legs=2 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9737 total_out=9737 unit=bytes rule=v4
+[2027-01-01 18:31:22.550] [SHAPE] session=vc3l-p1n wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=2
+[2027-01-01 18:31:22.550] [DIGEST_PREFIX] session=vc3l-p1n substituted=1 messages=7
+[2027-01-01 18:31:22.550] [RENDER_SHAPE] session=vc3l-p1n prev=5 cur=7 lcp=5 head=365cd9c82f49e29d action=append
+[2027-01-01 18:31:22.587] [PROMPT_SHAPE] session=vc3l-p1n messages=7 live_elements=3
+[2027-01-01 18:31:22.587] [DIGEST_PREFIX] session=vc3l-p1n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:31:22.587] [DIGEST_COMPACTION] session=vc3l-p1n policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:31:22.587] [DIGEST_SPAN] session=vc3l-p1n span=in_place folded=1 kept=7 need=2 prefix_messages=0 prefix_chars=0 decision_in=5498 decision_out=5573 prefix_sha=e3b0c44298fc1c14 out_sha=1877a6e0e31687f9
+[2027-01-01 18:31:22.587] [ELEMENT_PREFIX] session=vc3l-p1n elements=2 replaced=0 legs=2 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9737 total_out=9737 unit=bytes rule=v4
+[2027-01-01 18:31:22.587] [DIGEST_REFRESH] session=vc3l-p1n messages=7->7
+[2027-01-01 18:31:23.407] [MLX] session=p1n/main messages=7 exec=916339 history=8 delta=1 reuse=true ttft=794ms cacheTokens=3418 cacheHitTokens=3418 cacheEff=0.98 mode=prefix promptTokens=53 promptTime=0.2s tps=52.7 toolChoice=auto toolSchemas=1 toolCalls=1 rawEv=1 rawB=0 emitB=0 stop=complete genTokens=30 maxTokens=4096
+[2027-01-01 18:31:23.409] [SETTLE_SKIP] wire=chat reason=tool_leg echo=0 session=vc3l-p1n settlement_written=0 turn_index=0
+[2027-01-01 18:31:23.442] [ROUND_ADOPT] session=vc3l-p1n user_row=173 action=same_pair
+[2027-01-01 18:31:23.443] [PROMPT_SHAPE] session=vc3l-p1n messages=9 live_elements=4
+[2027-01-01 18:31:23.443] [DIGEST_PREFIX] session=vc3l-p1n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:31:23.443] [DIGEST_COMPACTION] session=vc3l-p1n policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:31:23.443] [DIGEST_SPAN] session=vc3l-p1n span=in_place folded=1 kept=9 need=2 prefix_messages=0 prefix_chars=0 decision_in=5507 decision_out=5582 prefix_sha=e3b0c44298fc1c14 out_sha=1877a6e0e31687f9
+[2027-01-01 18:31:23.444] [ELEMENT_PREFIX] session=vc3l-p1n elements=3 replaced=0 legs=3 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9746 total_out=9746 unit=bytes rule=v4
+[2027-01-01 18:31:23.444] [SHAPE] session=vc3l-p1n wire=chat users=2 carriers=0 demoted=0 reminders=0 question=2 inject=2+6898B folded=0 legs=3
+[2027-01-01 18:31:23.444] [DIGEST_PREFIX] session=vc3l-p1n substituted=1 messages=9
+[2027-01-01 18:31:23.444] [RENDER_SHAPE] session=vc3l-p1n prev=7 cur=9 lcp=7 head=92fc88cd4e72aab2 action=append
+[2027-01-01 18:31:23.483] [PROMPT_SHAPE] session=vc3l-p1n messages=9 live_elements=4
+[2027-01-01 18:31:23.483] [DIGEST_PREFIX] session=vc3l-p1n gate=1 anchored=1 covered=1 ledger=1
+[2027-01-01 18:31:23.483] [DIGEST_COMPACTION] session=vc3l-p1n policy=legacy trigger_chars=200000 trigger_turns=0 eligible=0 rendered_chars=0
+[2027-01-01 18:31:23.483] [DIGEST_SPAN] session=vc3l-p1n span=in_place folded=1 kept=9 need=2 prefix_messages=0 prefix_chars=0 decision_in=5507 decision_out=5582 prefix_sha=e3b0c44298fc1c14 out_sha=1877a6e0e31687f9
+[2027-01-01 18:31:23.483] [ELEMENT_PREFIX] session=vc3l-p1n elements=3 replaced=0 legs=3 legs_replaced=0 bytes_in=0 bytes_out=0 total_in=9746 total_out=9746 unit=bytes rule=v4
+[2027-01-01 18:31:23.483] [DIGEST_REFRESH] session=vc3l-p1n messages=9->9
+[2027-01-01 18:31:37.995] [MLX] session=p1n/main messages=9 exec=c971c9 history=10 delta=1 reuse=true ttft=181ms cacheTokens=3502 cacheHitTokens=3502 cacheEff=0.99 mode=prefix promptTokens=24 promptTime=0.1s tps=50.1 toolChoice=auto toolSchemas=1 toolCalls=0 rawEv=718 rawB=2289 emitB=2289 stop=complete genTokens=718 maxTokens=4096
+[2027-01-01 18:31:37.999] [DIGEST_PREFIX] session=vc3l-p1n scheduled_turn=2
+[2027-01-01 18:31:38.006] [DIGEST_WARM] session=vc3l-p1n turn=2 mode=mechanical wrote=1 elapsed_ms=5
+[2027-01-01 18:31:38.799] [TOPIC_SEMANTICS] session=vc3l-p1n turn=1 status=non-topic basis=route_not_served route=ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit

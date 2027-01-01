@@ -65,12 +65,18 @@ trace 原件在运行机 `~/.vericarry/logs/native_mlx_trace.log*`，**不入仓
 
 ```bash
 python3 tools/three_layer_probe.py --session vc3l-h1 --kill-restart --out <dir>
+# 重复续接臂（digest 转换后连续三次 tool 腿都命中）：
+python3 tools/three_layer_probe.py --session vc3l-h1 --kill-restart --repeat-legs 2 --out <dir>
 ```
 
 需要：运行中的 VeriCarry（build 93，`:8000`）且 `local` 已 loaded（重启后脚本用 `POST /v1/vericarry/models/load`
 载入 `ornith-ai/Ornith-1.5-35B-A3B-MLX-4bit`）；`--app` 指向安装的 app；trace 默认 `~/.vericarry/logs/native_mlx_trace.log`。
 脚本按 §8 的步序发请求并逐条打印 PASS/FAIL（S0 模型就绪 / S1 真实生成 / S2 digest 转换 miss / S3 tool 续接 `reuse=true` /
 S4 SIGKILL 后同问句 `answer_reuse=true model_calls=0` / S5 负控 / S6–S7 重启后的转换与复用）。
+`--repeat-legs 2` 会在 S3/S7 之后继续追加两次 tool 腿（S3.2/S3.3、S7.2/S7.3），并在 tool 结果末尾
+写下一腿 echo 指令以驱动模型继续调用；判据仍是每次 HTTP 200、新 `[MLX]` 一行、`reuse=true`、
+`cacheHitTokens>0`、`usage.cached_tokens>0`、`[RENDER_SHAPE] action=append`。build 93 的预注册复跑
+（Attempt 10）14/14 PASS，见 [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md) §13。
 `--kill-restart` 会 `kill -9` 并重新打开 app（中断正在使用该网关的其他会话）；不要它则只跑到 S3。
 
 **坑（装置，不是产品）**：**一个请求走完一个 turn** 的装置读不到 `reuse=true` —— settle 即写 digest，

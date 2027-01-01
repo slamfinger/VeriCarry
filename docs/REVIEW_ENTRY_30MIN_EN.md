@@ -82,7 +82,7 @@ python3 .../compose_probe/compose_probe.py --cli <path-to-contract-cli-binary> [
 | New-ES continuation after KV invalidation | real-machine GGUF four-arm experiment (2026-11-10 `346beda`; re-run 19/19 on 2026-11-16 `014b6f9`). **That continuation used the `previous_es_state_id` contract removed on 2026-12-27, so it holds only for those baselines** |
 | Physical incremental prefix reuse after in-process Digest | real MLX runtime readings (build 47 `cacheHitTokens=11488`; build 49 trace) |
 | Universal support for two carriers × two semantic consumption paths | not proven |
-| All three layers joined into one publicly reproducible chain (the P2 four-stage main-chain Run) | still needs independent acceptance; the public reproducible main-chain Run has not been run |
+| All three layers joined into one publicly reproducible chain (the P2 four-stage main-chain Run) | a replayable build-93 chain exists (`tools/three_layer_probe.py`; Attempts 5/6 closed, preregistered repeat-leg Attempt 10 passed 14/14); it needs a built App + user-supplied weights + a running instance — **still not a zero-build 30-minute demo**, and no third-party independent replay yet |
 
 The first two rows are **real-model run-level evidence for stage 1** (raw records in `ES-IS-research`, currently private; summary and boundaries in [docs/acceptance/](acceptance/README.md)). They are neither the Tier-2 "zero-build 30-minute full-chain demo" nor the P2 main-chain Run.
 
