@@ -106,6 +106,10 @@ final class SpaceAssignmentRetryTests: XCTestCase {
         defer { db.close(); cleanup(url) }
         try seedTurn(db, session: "s1", turn: 1)
         try seedTurn(db, session: "s1", turn: 2)
+        // The v70 refinement layer now defines space_turns itself (its inbox
+        // view reads it), so a fresh store has the table; an older store whose
+        // room assignment never ran has none. Drop it to stand in for that store.
+        try db.rawExec("DROP TABLE space_turns;")
         XCTAssertFalse(tableExists(url, "space_turns"), "这条用例的前提就是房间表还没建")
 
         let gaps = try db.turnGapCounts()

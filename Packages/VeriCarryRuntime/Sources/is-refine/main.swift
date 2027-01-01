@@ -2,8 +2,24 @@ import Foundation
 import VeriCarryRuntimeContract
 #if canImport(Darwin)
 import Darwin
-#else
+#elseif canImport(Glibc)
 import Glibc
+#elseif canImport(WinSDK)
+import WinSDK
+#endif
+
+#if canImport(WinSDK)
+// Windows: `stderr` is a ucrt macro and `exit` lives in the process API, so
+// the same call sites are served from here. Output goes to the standard error
+// handle; the exit code is passed through unchanged.
+let stderr: Int32 = 2
+func fputs(_ message: String, _ stream: Int32) -> Int32 {
+    FileHandle.standardError.write(Data(message.utf8))
+    return 0
+}
+func exit(_ code: Int32) -> Never {
+    WinSDK.ExitProcess(UInt32(bitPattern: code))
+}
 #endif
 
 // isrefine — the dedicated command that triggers IS knowledge reconstruction
@@ -96,7 +112,7 @@ func executablePath(of pid: pid_t) -> String? {
     guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
     return String(cString: path)
 }
-#else
+#elseif canImport(Glibc)
 func parentPID(of pid: pid_t) -> pid_t {
     guard let stat = try? String(contentsOfFile: "/proc/\(pid)/stat", encoding: .utf8),
           let close = stat.lastIndex(of: ")")
@@ -111,6 +127,7 @@ func executablePath(of pid: pid_t) -> String? {
 #endif
 
 func pythonDriverInAncestry() -> String? {
+    #if canImport(Darwin) || canImport(Glibc)
     var pid = getppid()
     for _ in 0..<8 {
         if pid <= 1 { break }
@@ -120,6 +137,7 @@ func pythonDriverInAncestry() -> String? {
         }
         pid = parentPID(of: pid)
     }
+    #endif
     return nil
 }
 
