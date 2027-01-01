@@ -173,6 +173,20 @@ public enum ModelInstaller {
         return handle.readData(ofLength: 4) == Data("GGUF".utf8)
     }
 
+    /// Directories the installer probes before PATH on platforms whose launcher
+    /// environment is caller-controlled: the system's own copy is the one that
+    /// is trusted for `curl` / `tar`.
+    private static func systemToolDirectories() -> [String] {
+        #if os(Windows)
+        let root = ProcessInfo.processInfo.environment["SystemRoot"] ?? #"C:\Windows"#
+        return [root + #"\System32"#]
+        #elseif os(Linux)
+        return ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+        #else
+        return []
+        #endif
+    }
+
     private static func tool(_ name: String) throws -> URL {
         let environment = ProcessInfo.processInfo.environment
         let key = environment.keys.first {
@@ -185,8 +199,20 @@ public enum ModelInstaller {
         let file = name
         let separator: Character = ":"
         #endif
-        for directory in (environment[key] ?? "").split(separator: separator) {
-            let candidate = URL(fileURLWithPath: String(directory))
+        // Only absolute PATH entries are probed: an empty or relative entry
+        // would resolve against the current directory.
+        let pathDirectories = (environment[key] ?? "")
+            .split(separator: separator)
+            .map(String.init)
+            .filter { directory in
+                #if os(Windows)
+                return directory.contains(":") || directory.hasPrefix("\\")
+                #else
+                return directory.hasPrefix("/")
+                #endif
+            }
+        for directory in systemToolDirectories() + pathDirectories {
+            let candidate = URL(fileURLWithPath: directory)
                 .appendingPathComponent(file)
             if isRunnable(candidate) {
                 return candidate

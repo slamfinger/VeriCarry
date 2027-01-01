@@ -45,7 +45,7 @@ extension EnvManager {
                         return buildHfDownload(repoId: repoId, subpath: subpath, extraFlags: repoTypeFlag)
                     }
 
-                    return "hf download \(repoId)\(repoTypeFlag)"
+                    return "hf download \(shellArgument(repoId))\(repoTypeFlag)"
                 }
             }
         }
@@ -69,7 +69,8 @@ extension EnvManager {
             let subpath = components.dropFirst(2).joined(separator: "/")
             return buildHfDownload(repoId: repoId, subpath: subpath, extraFlags: repoTypeFlag)
         } else if components.count == 2 {
-            return "hf download \(components[0])/\(components[1])\(repoTypeFlag)"
+            let repoId = "\(components[0])/\(components[1])"
+            return "hf download \(shellArgument(repoId))\(repoTypeFlag)"
         } else if !raw.isEmpty {
             return "hf download \(raw)\(repoTypeFlag)"
         }
@@ -81,11 +82,11 @@ extension EnvManager {
         let cleanSubpath = subpath.trimmingCharacters(in: CharacterSet(charactersIn: "/ "))
 
         guard !cleanSubpath.isEmpty else {
-            return "hf download \(repoId)\(extraFlags)"
+            return "hf download \(shellArgument(repoId))\(extraFlags)"
         }
 
         if cleanSubpath.contains("*") || cleanSubpath.contains("?") {
-            return "hf download \(repoId) --include \"\(cleanSubpath)\"\(extraFlags)"
+            return "hf download \(shellArgument(repoId)) --include \(shellArgument(cleanSubpath))\(extraFlags)"
         }
 
         let knownFileExtensions = ["safetensors", "bin", "gguf", "json", "txt", "md", "pt", "pth", "model", "yaml", "yml", "py", "jinja", "onnx", "msgpack", "h5", "tflite", "csv", "parquet"]
@@ -95,10 +96,17 @@ extension EnvManager {
         let isFile = lastComponent.contains(".") && knownFileExtensions.contains(ext)
 
         if isFile {
-            return "hf download \(repoId) --include \"\(cleanSubpath)\"\(extraFlags)"
+            return "hf download \(shellArgument(repoId)) --include \(shellArgument(cleanSubpath))\(extraFlags)"
         } else {
-            return "hf download \(repoId) --include \"\(cleanSubpath)/*\"\(extraFlags)"
+            return "hf download \(shellArgument(repoId)) --include \(shellArgument(cleanSubpath + "/*"))\(extraFlags)"
         }
+    }
+
+    /// Quote one argument for the shell command string this type builds.
+    /// Inside single quotes nothing is special except the quote itself, which
+    /// is closed, escaped and reopened (`'\''`).
+    private static func shellArgument(_ argument: String) -> String {
+        "'" + argument.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
     // MARK: - Hugging Face Download

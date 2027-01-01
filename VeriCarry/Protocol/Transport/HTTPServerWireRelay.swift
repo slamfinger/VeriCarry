@@ -37,9 +37,14 @@ extension HTTPServer {
                 let body: [String: Any] = [
                     "error": ["message": message, "type": "server_error"],
                 ]
-                guard let data = try? JSONSerialization.data(withJSONObject: body)
-                else { return Data() }
-                return Data("data: ".utf8) + data + Data("\n\n".utf8)
+                do {
+                    let data = try JSONSerialization.data(withJSONObject: body)
+                    return Data("data: ".utf8) + data + Data("\n\n".utf8)
+                } catch {
+                    RuntimeTraceLogger.shared.trace(
+                        "[STREAM_ERROR_ENCODE_FAILED] \(error)")
+                    return Data()
+                }
             }
         }
     }

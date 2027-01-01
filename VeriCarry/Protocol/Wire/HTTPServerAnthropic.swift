@@ -180,7 +180,12 @@ extension HTTPServer {
             promptTokens: nil,
             outputTokens: nil)
         body["vericarry"] = reuseVericarryBlock(reuse)
-        guard let data = try? JSONSerialization.data(withJSONObject: body) else {
+        let data: Data
+        do {
+            data = try JSONSerialization.data(withJSONObject: body)
+        } catch {
+            RuntimeTraceLogger.shared.trace(
+                "[IS_REUSE_SERVE] json encode failed: \(error)")
             return false
         }
         var responseHeaders = corsHeaders()
@@ -245,9 +250,15 @@ extension HTTPServer {
             stopReason: "end_turn",
             promptTokens: nil,
             outputTokens: nil)
-        guard !context.closed,
-              let data = try? JSONSerialization.data(withJSONObject: body)
-        else { return .failed("client_gone") }
+        guard !context.closed else { return .failed("client_gone") }
+        let data: Data
+        do {
+            data = try JSONSerialization.data(withJSONObject: body)
+        } catch {
+            RuntimeTraceLogger.shared.trace(
+                "[COMPACT_ANSWER] json encode failed: \(error)")
+            return .failed("client_gone")
+        }
         var responseHeaders = corsHeaders()
         responseHeaders["Content-Type"] = "application/json; charset=utf-8"
         responseHeaders["X-Request-Id"] = context.requestId
@@ -381,9 +392,15 @@ extension HTTPServer {
                 stopReason: stopReason,
                 promptTokens: result.usage?.promptTokens,
                 outputTokens: result.usage?.generationTokens)
-            guard !context.closed,
-                  let data = try? JSONSerialization.data(withJSONObject: body)
-            else { return .failed("client_gone") }
+            guard !context.closed else { return .failed("client_gone") }
+            let data: Data
+            do {
+                data = try JSONSerialization.data(withJSONObject: body)
+            } catch {
+                RuntimeTraceLogger.shared.trace(
+                    "[ANTHROPIC_BODY_ENCODE_FAILED] json encode failed: \(error)")
+                return .failed("client_gone")
+            }
             var responseHeaders = corsHeaders()
             responseHeaders["Content-Type"] = "application/json; charset=utf-8"
             responseHeaders["X-Request-Id"] = context.requestId
@@ -544,7 +561,14 @@ extension HTTPServer {
             "type": "error",
             "error": ["type": type, "message": message],
         ]
-        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return }
+        let data: Data
+        do {
+            data = try JSONSerialization.data(withJSONObject: body)
+        } catch {
+            RuntimeTraceLogger.shared.trace(
+                "[ANTHROPIC_ERROR_ENCODE_FAILED] \(error)")
+            return
+        }
         var headers = corsHeaders()
         headers["Content-Type"] = "application/json; charset=utf-8"
         _ = sendResponse(

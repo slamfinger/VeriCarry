@@ -253,9 +253,32 @@ extension HTTPServer {
         var items: [String] = []
     }
 
+    /// Stores this process already brought to the head schema, keyed by path
+    /// and pinned to the file they migrated (inode number). Every tool request
+    /// calls `openESISDatabase`, and the migration pass takes a process-wide
+    /// lock plus a freelist check; a store whose file is still the one already
+    /// migrated needs neither.
+    private static let migratedStores = Locked<[String: UInt64]>([:])
+
+    private static func databaseFileNumber(_ url: URL) -> UInt64? {
+        guard let attributes = try? FileManager.default.attributesOfItem(
+            atPath: url.path),
+            let number = attributes[.systemFileNumber] as? NSNumber
+        else { return nil }
+        return number.uint64Value
+    }
+
     static func openESISDatabase(_ url: URL) throws -> ESISDatabase {
         let db = try ESISDatabase(url: url, createIfNeeded: true)
+        let key = url.standardizedFileURL.path
+        let fileNumber = databaseFileNumber(url)
+        if let fileNumber, migratedStores.value[key] == fileNumber {
+            return db
+        }
         try db.runMigrations()
+        if let fileNumber = databaseFileNumber(url) {
+            migratedStores.mutate { $0[key] = fileNumber }
+        }
         return db
     }
 }

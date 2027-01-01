@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(Dispatch)
+import Dispatch
+#endif
 
 /// Render-side memory of the Information-Space context this server has already
 /// committed to an execution scope.
@@ -83,6 +86,9 @@ nonisolated public final class ISContextLedger: @unchecked Sendable {
     }
 
     private let lock = NSLock()
+    /// Serialises snapshot writes off the state lock; the enqueue order is the
+    /// lock order, so the last state handed out is the last state on disk.
+    private let persistQueue = DispatchQueue(label: "vericarry.is-refine-modes.persist")
     /// Insertion order, oldest first, keyed by occurrence.
     private var order: [SlotKey] = []
     private var frozen: [SlotKey: Frozen] = [:]
@@ -178,12 +184,12 @@ nonisolated public final class ISContextLedger: @unchecked Sendable {
         }
     }
 
-    /// Caller holds `lock`.
-    private func persistRefineModes() {
+    /// Writes one captured snapshot. Runs on `persistQueue`, never under `lock`.
+    private func persistRefineModes(order: [String], modes: [String: String]) {
         let url = Self.refineStoreURL
         try? FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let payload: [String: Any] = ["order": refineOrder, "modes": refineModes]
+        let payload: [String: Any] = ["order": order, "modes": modes]
         if let data = try? JSONSerialization.data(withJSONObject: payload) {
             try? data.write(to: url, options: .atomic)
         }
@@ -199,7 +205,6 @@ nonisolated public final class ISContextLedger: @unchecked Sendable {
     /// session replaces it (e.g. incremental → full).
     public func rememberRefine(scope: String, mode: String) {
         lock.lock()
-        defer { lock.unlock() }
         if refineModes[scope] == nil {
             if refineOrder.count >= Self.refineCapacity, let oldest = refineOrder.first {
                 refineModes.removeValue(forKey: oldest)
@@ -208,7 +213,12 @@ nonisolated public final class ISContextLedger: @unchecked Sendable {
             refineOrder.append(scope)
         }
         refineModes[scope] = mode
-        persistRefineModes()
+        let order = refineOrder
+        let modes = refineModes
+        lock.unlock()
+        persistQueue.async { [weak self] in
+            self?.persistRefineModes(order: order, modes: modes)
+        }
     }
 
     /// End a session's refinement mode (`/is-refine off`, or a finish that the
@@ -216,10 +226,17 @@ nonisolated public final class ISContextLedger: @unchecked Sendable {
     /// would read the session back as a refinement session.
     public func forgetRefine(scope: String) {
         lock.lock()
-        defer { lock.unlock() }
-        guard refineModes.removeValue(forKey: scope) != nil else { return }
+        guard refineModes.removeValue(forKey: scope) != nil else {
+            lock.unlock()
+            return
+        }
         refineOrder.removeAll { $0 == scope }
-        persistRefineModes()
+        let order = refineOrder
+        let modes = refineModes
+        lock.unlock()
+        persistQueue.async { [weak self] in
+            self?.persistRefineModes(order: order, modes: modes)
+        }
     }
 
     // MARK: - Digest index frozen on the question occurrence

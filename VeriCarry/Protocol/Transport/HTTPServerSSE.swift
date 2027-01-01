@@ -1,4 +1,7 @@
 import Foundation
+#if VERICARRY_CORE_PACKAGE
+import VeriCarryInferenceHost
+#endif
 #if canImport(Dispatch)
 import Dispatch
 #endif
@@ -198,13 +201,13 @@ extension HTTPServer {
         _ object: [String: Any],
         context: ConnectionContext
     ) -> Bool {
-        guard
-            !context.closed,
-            let data =
-                try? JSONSerialization.data(
-                    withJSONObject: object
-                )
-        else {
+        guard !context.closed else { return false }
+        let data: Data
+        do {
+            data = try JSONSerialization.data(withJSONObject: object)
+        } catch {
+            RuntimeTraceLogger.shared.trace(
+                "[SSE_ENCODE_FAILED] request_id=\(context.requestId) \(error)")
             return false
         }
 
