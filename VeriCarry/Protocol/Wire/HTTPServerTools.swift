@@ -256,11 +256,12 @@ extension HTTPServer {
     /// Stores this process already brought to the head schema, keyed by path
     /// and pinned to the file they migrated (inode number) and the schema
     /// version they were confirmed at. Every tool request calls
-    /// `openESISDatabase`, and the migration pass takes a process-wide lock
-    /// plus a freelist check; a store whose file is still the one already
-    /// migrated, and still reports the confirmed version, needs neither. A
-    /// file replaced in place (new inode) or upgraded behind our back (new
-    /// version) goes through `runMigrations` again.
+    /// `openESISDatabase`, and the migration pass takes a process-wide lock;
+    /// a store whose file is still the one already migrated, still reports
+    /// the confirmed version, and whose freelist is under the vacuum
+    /// threshold needs neither the lock nor the pass. A file replaced in
+    /// place (new inode), upgraded behind our back (new version) or grown
+    /// past the freelist threshold goes through `runMigrations` again.
     private struct MigratedStore: Equatable {
         let fileNumber: UInt64
         let headVersion: Int
@@ -283,7 +284,13 @@ extension HTTPServer {
         if let fileNumber, let cached = migratedStores.value[key],
            cached.fileNumber == fileNumber,
            (try? db.schemaVersion()) == cached.headVersion {
-            return db
+            // The freelist still gets its cheap look: a VACUUM that failed on
+            // the migrating open (another connection held the file) is retried
+            // here, and a store that freed pages later is still reclaimed.
+            let freedPages = (try? db.freelistCount()) ?? 0
+            if freedPages <= ESISDatabase.vacuumFreelistThreshold {
+                return db
+            }
         }
         try db.runMigrations()
         if let fileNumber = databaseFileNumber(url),

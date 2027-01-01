@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import VeriCarryRuntimeContract
 import VeriCarryInferenceHost
 @testable import VeriCarryHTTPServer
 
@@ -126,6 +127,48 @@ final class RequestInputHardeningTests: XCTestCase {
 
         let absent = server.extractConfig(from: [:])
         XCTAssertNil(absent.requestedMaxTokens)
+    }
+
+    // `openESISDatabase` remembers a migrated store by path + inode: the same
+    // file is trusted, a file replaced at the same path is migrated again.
+    func testOpenESISDatabaseRerunsMigrationsWhenTheFileIsReplaced() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vericarry-tools-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("is.sqlite3")
+
+        let first = try HTTPServer.openESISDatabase(url)
+        XCTAssertEqual(try first.schemaVersion(), ESISDatabase.currentSchemaVersion)
+        first.close()
+
+        let second = try HTTPServer.openESISDatabase(url)
+        XCTAssertEqual(try second.schemaVersion(), ESISDatabase.currentSchemaVersion)
+        second.close()
+
+        for suffix in ["", "-wal", "-shm"] {
+            try? FileManager.default.removeItem(atPath: url.path + suffix)
+        }
+        let third = try HTTPServer.openESISDatabase(url)
+        XCTAssertEqual(try third.schemaVersion(), ESISDatabase.currentSchemaVersion)
+        third.close()
+    }
+
+    // The Anthropic stream's error frame is the one frame a client must see
+    // even when a normal frame could not be encoded; normal frames never set
+    // the encoder's failure flag.
+    func testAnthropicStreamEncoderErrorFrameAndFailureFlag() {
+        let error = AnthropicStreamEncoder.errorEvent("api_error", "boom")
+        let text = String(decoding: error, as: UTF8.self)
+        XCTAssertTrue(text.hasPrefix("event: error\ndata: "))
+        XCTAssertTrue(text.hasSuffix("\n\n"))
+        XCTAssertTrue(text.contains("\"type\":\"error\""))
+
+        var encoder = AnthropicStreamEncoder(modelID: "m", messageID: "msg_test")
+        _ = encoder.start()
+        _ = encoder.text("hello")
+        _ = encoder.finish(stopReason: "end_turn", outputTokens: 1)
+        XCTAssertFalse(encoder.encodeFailed)
     }
 
     // MARK: - admission scheduler: cancel racing a grant

@@ -42,6 +42,12 @@ final class GGUFEngineClient: @unchecked Sendable {
     private let endpoint: Endpoint
     private let session: URLSession
     private let tasks = Mutex<[String: Task<GenerationResult, Error>]>([:])
+    /// Same governance sink the MLX path records into: a tool call the named
+    /// choice does not permit is rejected (and traced) instead of reaching the
+    /// client.
+    private let toolGovernance = ToolGovernance { line in
+        RuntimeTraceLogger.shared.trace(line)
+    }
 
     /// Requests currently streaming from the engine. The protocol layer's
     /// `isGenerating` signal — the health loop uses it to avoid probing a busy
@@ -72,7 +78,7 @@ final class GGUFEngineClient: @unchecked Sendable {
     ) async throws -> GenerationResult {
         let task = Task<GenerationResult, Error> {
             try await self.stream(
-                messages: messages, tools: tools, config: config,
+                requestId: requestId, messages: messages, tools: tools, config: config,
                 onChunk: onChunk, onToolCall: onToolCall, onReasoning: onReasoning)
         }
         tasks.withLock { $0[requestId] = task }
@@ -106,6 +112,7 @@ final class GGUFEngineClient: @unchecked Sendable {
     }
 
     private func stream(
+        requestId: String,
         messages: [JSONValue],
         tools: [JSONValue]?,
         config: ModelConfig,
@@ -237,8 +244,24 @@ final class GGUFEngineClient: @unchecked Sendable {
         }
 
         for (_, draft) in ordered where !draft.name.isEmpty {
+            let callId = draft.id.isEmpty ? UUID().uuidString : draft.id
+            toolGovernance.requested(
+                requestId: requestId, generationId: requestId, toolCallId: callId,
+                tool: draft.name, argumentsRaw: draft.arguments)
+            guard toolChoice.deliversToolCall(named: draft.name) else {
+                // `isSatisfied` above already refuses a call set outside the
+                // choice; this applies the same delivery rule as the MLX path
+                // and leaves a governance record.
+                toolGovernance.rejected(
+                    requestId: requestId, generationId: requestId, toolCallId: callId,
+                    code: .policyDenied,
+                    message: "tool_choice=\(toolChoice.wireName) does not permit this tool call")
+                continue
+            }
+            toolGovernance.validated(
+                requestId: requestId, generationId: requestId, toolCallId: callId)
             onToolCall(ParsedToolCall(
-                id: draft.id.isEmpty ? UUID().uuidString : draft.id,
+                id: callId,
                 name: draft.name,
                 arguments: Self.arguments(from: draft.arguments)))
         }

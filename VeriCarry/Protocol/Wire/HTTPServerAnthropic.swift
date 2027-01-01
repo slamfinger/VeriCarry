@@ -165,6 +165,13 @@ extension HTTPServer {
                 messageExtra: ["vericarry": reuseVericarryBlock(reuse)])
             out.append(encoder.text(reuse.text))
             out.append(encoder.finish(stopReason: "end_turn", outputTokens: 0))
+            guard !encoder.encodeFailed else {
+                // The stream head is already on the wire; the error event the
+                // encoder emitted is all that is left to say.
+                sendRaw(out, context: context, close: false)
+                closeStream(context)
+                return true
+            }
             sendRaw(out, context: context, close: false)
             closeStream(context)
             RuntimeTraceLogger.shared.trace(
@@ -235,6 +242,11 @@ extension HTTPServer {
             var out = encoder.start()
             out.append(encoder.text(block))
             out.append(encoder.finish(stopReason: "end_turn", outputTokens: 0))
+            guard !encoder.encodeFailed else {
+                sendRaw(out, context: context, close: false)
+                closeStream(context)
+                return .failed("anthropic_frame_encode_failed")
+            }
             sendRaw(out, context: context, close: false)
             sink.settle(block, .complete, false)
             closeStream(context)
@@ -312,13 +324,24 @@ extension HTTPServer {
                 turn.tools,
                 turn.config,
                 { text in
+                    guard !encoder.value.encodeFailed else { return }
                     _ = sink.emit(encoder.mutateReturning { $0.text(text) })
                 },
                 { call in
+                    guard !encoder.value.encodeFailed else { return }
                     hadTools.set(true)
                     _ = sink.emit(encoder.mutateReturning { $0.toolCall(call) })
                 },
                 { _ in })
+            // A frame that could not be encoded has already been replaced by an
+            // Anthropic error event, and the encoder refuses to write anything
+            // after it. The turn produced no deliverable answer, so it must not
+            // be settled as a success.
+            if encoder.value.encodeFailed {
+                heartbeatGate.end()
+                closeStream(context)
+                return .failed("anthropic_frame_encode_failed")
+            }
             let stopReason = hadTools.value
                 ? "tool_use" : AnthropicStopReason.normal(result.completion)
             guard let stopReason else {
@@ -339,6 +362,10 @@ extension HTTPServer {
                     stopReason: stopReason,
                     outputTokens: result.usage?.generationTokens ?? 0)
             })
+            if encoder.value.encodeFailed {
+                closeStream(context)
+                return .failed("anthropic_frame_encode_failed")
+            }
             sink.settle(result.text, result.completion, hadTools.value)
             closeStream(context)
             return TurnOutcome(success: true, reason: nil)

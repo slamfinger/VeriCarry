@@ -554,6 +554,20 @@ public final class ESISDatabase {
     /// A second process on the same file is not a supported topology.
     private static let migrationLock = NSLock()
 
+    /// Freelist size (pages) above which `runMigrations` vacuums the store.
+    /// 400 pages (~1.6 MB): shortening the query column frees 783 pages in
+    /// practice, while a 2000-page threshold would never trigger.
+    public static let vacuumFreelistThreshold = 400
+
+    /// Freed pages currently on the freelist. Cheap read: callers that skip
+    /// `runMigrations` on an already-migrated store use it to notice when the
+    /// maintenance pass is due again.
+    public func freelistCount() throws -> Int {
+        let stmt = try prepare("PRAGMA freelist_count;")
+        defer { sqlite3_finalize(stmt) }
+        return try stepRowOrDone(stmt) ? Int(sqlite3_column_int64(stmt, 0)) : 0
+    }
+
     /// Bring a store to the current schema. A fresh store is built in one shot
     /// from `currentSchemaV69`; an existing head store is a no-op (maintenance
     /// only). Idempotent. Pre-baseline stores are refused, not upgraded.
@@ -629,17 +643,11 @@ public final class ESISDatabase {
         // VACUUM can fail when another connection holds the database, and the
         // migration may already have committed. Failure must not block launch;
         // retry on the next open.
-        let freedPages: Int = try {
-            let stmt = try prepare("PRAGMA freelist_count;")
-            defer { sqlite3_finalize(stmt) }
-            return try stepRowOrDone(stmt) ? Int(sqlite3_column_int64(stmt, 0)) : 0
-        }()
-        // 400 pages (~1.6 MB) is the threshold: shortening the query column frees
-        // 783 pages in practice, while a 2000-page threshold would never trigger
-        // and leave the file oversized. Below 400 pages a full rewrite is not worth it.
+        let freedPages = try freelistCount()
+        // Below `vacuumFreelistThreshold` a full rewrite is not worth it.
         // Diagnostics open read-only: they must neither rewrite the store nor
         // leave a maintenance verdict behind.
-        if freedPages > 400, !readOnly {
+        if freedPages > Self.vacuumFreelistThreshold, !readOnly {
             do {
                 try Self.vacuumViaMaintenance(at: url)
                 clearVacuumFailure()
