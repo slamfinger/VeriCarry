@@ -109,6 +109,25 @@ final class RequestInputHardeningTests: XCTestCase {
         XCTAssertEqual(booleans.presencePenalty, 0.0)
     }
 
+    func testExtractConfigClampsMaxTokensToAtLeastOne() {
+        let server = makeServer()
+
+        let negative = server.extractConfig(from: ["max_tokens": -5])
+        XCTAssertEqual(negative.maxTokens, 1)
+        XCTAssertEqual(negative.requestedMaxTokens, 1)
+
+        let zero = server.extractConfig(from: ["max_completion_tokens": 0])
+        XCTAssertEqual(zero.maxTokens, 1)
+        XCTAssertEqual(zero.requestedMaxTokens, 1)
+
+        let positive = server.extractConfig(from: ["max_output_tokens": 64])
+        XCTAssertEqual(positive.maxTokens, 64)
+        XCTAssertEqual(positive.requestedMaxTokens, 64)
+
+        let absent = server.extractConfig(from: [:])
+        XCTAssertNil(absent.requestedMaxTokens)
+    }
+
     // MARK: - admission scheduler: cancel racing a grant
 
     func testCancelAfterGrantLeavesNoQueuedWaiterAndFreesTheSlot() async throws {

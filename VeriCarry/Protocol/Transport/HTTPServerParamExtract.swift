@@ -250,9 +250,14 @@ extension HTTPServer {
             ?? json["max_output_tokens"] as? Int
             ?? json["max_tokens"] as? Int {
 
-            config.maxTokens =
-                maxTokens
-            config.requestedMaxTokens = maxTokens
+            // A non-positive budget is not a valid request: clamp it to one
+            // token at the boundary so the local engine, the usage echo and
+            // the cloud forwarder all see the same value instead of the local
+            // path falling back to the model default while the provider gets
+            // the raw number.
+            let bounded = max(1, maxTokens)
+            config.maxTokens = bounded
+            config.requestedMaxTokens = bounded
         }
 
         // Sampling values are clamped to their documented domains: the local

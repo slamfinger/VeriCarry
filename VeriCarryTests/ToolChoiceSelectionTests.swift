@@ -140,6 +140,14 @@ final class ToolChoiceSelectionTests: XCTestCase {
         XCTAssertFalse(choice.isSatisfied(by: ["lookup", "exec_command"]))
         XCTAssertFalse(choice.isSatisfied(by: ["exec_command"]))
         XCTAssertFalse(choice.isSatisfied(by: []))
+
+        // A named choice delivers only the named function: a call to another
+        // name is recorded (the turn still fails closed) but never accepted.
+        XCTAssertTrue(choice.deliversToolCall(named: "lookup"))
+        XCTAssertFalse(choice.deliversToolCall(named: "exec_command"))
+        XCTAssertTrue(ToolChoiceSelection(mode: .auto).deliversToolCall(named: "anything"))
+        XCTAssertTrue(ToolChoiceSelection(mode: .required).deliversToolCall(named: "anything"))
+        XCTAssertFalse(ToolChoiceSelection(mode: .none).deliversToolCall(named: "lookup"))
     }
 
     func testChatParserPreservesRequiredAndNamedToolChoice() {

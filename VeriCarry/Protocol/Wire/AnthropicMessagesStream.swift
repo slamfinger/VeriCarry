@@ -18,6 +18,9 @@ nonisolated struct AnthropicStreamEncoder {
     private var nextIndex = 0
     private var openBlock: OpenBlock?
     private(set) var hadToolCall = false
+    /// Set when a frame could not be encoded. The stream has already been sent
+    /// an error event by then; no further frames may be written.
+    private(set) var encodeFailed = false
 
     private enum OpenBlock {
         case text(Int)
@@ -51,7 +54,7 @@ nonisolated struct AnthropicStreamEncoder {
             "usage": ["input_tokens": inputTokens, "output_tokens": 0],
         ]
         for (key, value) in messageExtra { message[key] = value }
-        return anthropicFrame("message_start", [
+        return frame("message_start", [
             "type": "message_start",
             "message": message,
         ])
@@ -64,14 +67,14 @@ nonisolated struct AnthropicStreamEncoder {
             let index = nextIndex
             nextIndex += 1
             openBlock = .text(index)
-            out.append(anthropicFrame("content_block_start", [
+            out.append(frame("content_block_start", [
                 "type": "content_block_start",
                 "index": index,
                 "content_block": ["type": "text", "text": ""],
             ]))
         }
         guard case .text(let index)? = openBlock else { return out }
-        out.append(anthropicFrame("content_block_delta", [
+        out.append(frame("content_block_delta", [
             "type": "content_block_delta",
             "index": index,
             "delta": ["type": "text_delta", "text": delta],
@@ -84,7 +87,7 @@ nonisolated struct AnthropicStreamEncoder {
         out.append(closeOpenBlock())
         let index = nextIndex
         nextIndex += 1
-        out.append(anthropicFrame("content_block_start", [
+        out.append(frame("content_block_start", [
             "type": "content_block_start",
             "index": index,
             "content_block": [
@@ -94,12 +97,12 @@ nonisolated struct AnthropicStreamEncoder {
                 "input": [:],
             ],
         ]))
-        out.append(anthropicFrame("content_block_delta", [
+        out.append(frame("content_block_delta", [
             "type": "content_block_delta",
             "index": index,
             "delta": ["type": "input_json_delta", "partial_json": call.argumentsJSON],
         ]))
-        out.append(anthropicFrame("content_block_stop", [
+        out.append(frame("content_block_stop", [
             "type": "content_block_stop",
             "index": index,
         ]))
@@ -110,7 +113,7 @@ nonisolated struct AnthropicStreamEncoder {
     mutating func finish(stopReason: String?, outputTokens: Int) -> Data {
         var out = openingIfNeeded()
         out.append(closeOpenBlock())
-        out.append(anthropicFrame("message_delta", [
+        out.append(frame("message_delta", [
             "type": "message_delta",
             "delta": [
                 "stop_reason": stopReason ?? (hadToolCall ? "tool_use" : "end_turn"),
@@ -118,20 +121,22 @@ nonisolated struct AnthropicStreamEncoder {
             ],
             "usage": ["output_tokens": outputTokens],
         ]))
-        out.append(anthropicFrame("message_stop", ["type": "message_stop"]))
+        out.append(frame("message_stop", ["type": "message_stop"]))
         return out
     }
 
     /// A watchdog that counts event silence needs a real protocol event.
     static func pingEvent() -> Data {
-        anthropicFrame("ping", ["type": "ping"])
+        anthropicFrame("ping", ["type": "ping"]) ?? Data()
     }
 
     static func errorEvent(_ type: String, _ message: String) -> Data {
         anthropicFrame("error", [
             "type": "error",
             "error": ["type": type, "message": message],
-        ])
+        ]) ?? Data(
+            "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"error frame encode failed\"}}\n\n"
+                .utf8)
     }
 
     private mutating func openingIfNeeded() -> Data {
@@ -141,17 +146,33 @@ nonisolated struct AnthropicStreamEncoder {
     private mutating func closeOpenBlock() -> Data {
         guard case .text(let index)? = openBlock else { return Data() }
         openBlock = nil
-        return anthropicFrame("content_block_stop", [
+        return frame("content_block_stop", [
             "type": "content_block_stop",
             "index": index,
         ])
     }
 
+    /// One frame for this encoder. A frame that cannot be encoded is never
+    /// dropped silently: the client gets an Anthropic error event and the
+    /// encoder refuses to write anything after it.
+    private mutating func frame(_ type: String, _ object: [String: Any]) -> Data {
+        guard !encodeFailed else { return Data() }
+        guard let out = anthropicFrame(type, object) else {
+            encodeFailed = true
+            return Self.errorEvent("api_error", "frame encode failed")
+        }
+        return out
+    }
 }
 
-nonisolated private func anthropicFrame(_ type: String, _ object: [String: Any]) -> Data {
-    guard let data = try? JSONSerialization.data(withJSONObject: object) else {
-        return Data()
+nonisolated private func anthropicFrame(_ type: String, _ object: [String: Any]) -> Data? {
+    let data: Data
+    do {
+        data = try JSONSerialization.data(withJSONObject: object)
+    } catch {
+        RuntimeTraceLogger.shared.trace(
+            "[ANTHROPIC_FRAME_ENCODE_FAILED] event=\(type) \(error)")
+        return nil
     }
     var out = Data("event: \(type)\ndata: ".utf8)
     out.append(data)

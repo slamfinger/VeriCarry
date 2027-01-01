@@ -72,10 +72,10 @@ extension EnvManager {
             let repoId = "\(components[0])/\(components[1])"
             return "hf download \(shellArgument(repoId))\(repoTypeFlag)"
         } else if !raw.isEmpty {
-            return "hf download \(raw)\(repoTypeFlag)"
+            return "hf download \(shellArgument(raw))\(repoTypeFlag)"
         }
 
-        return "hf download \(raw)"
+        return "hf download \(shellArgument(raw))"
     }
 
     private static func buildHfDownload(repoId: String, subpath: String, extraFlags: String = "") -> String {

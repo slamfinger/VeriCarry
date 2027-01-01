@@ -144,6 +144,16 @@ nonisolated public struct ToolChoiceSelection: Codable, Equatable, Sendable {
         mode != .none
     }
 
+    /// Whether a tool call with this name may be delivered to the client now.
+    /// A named choice only delivers the named function: a call to any other
+    /// name is still recorded as a tool call (so `isSatisfied` fails closed at
+    /// the end of the turn) but must not be handed to the client as accepted.
+    public func deliversToolCall(named name: String) -> Bool {
+        guard permitsToolCall else { return false }
+        if mode == .function, let functionName { return name == functionName }
+        return true
+    }
+
     public var wireName: String {
         if mode == .function { return "function:" + (functionName ?? "") }
         return mode.rawValue

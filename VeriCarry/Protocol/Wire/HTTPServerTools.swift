@@ -254,11 +254,19 @@ extension HTTPServer {
     }
 
     /// Stores this process already brought to the head schema, keyed by path
-    /// and pinned to the file they migrated (inode number). Every tool request
-    /// calls `openESISDatabase`, and the migration pass takes a process-wide
-    /// lock plus a freelist check; a store whose file is still the one already
-    /// migrated needs neither.
-    private static let migratedStores = Locked<[String: UInt64]>([:])
+    /// and pinned to the file they migrated (inode number) and the schema
+    /// version they were confirmed at. Every tool request calls
+    /// `openESISDatabase`, and the migration pass takes a process-wide lock
+    /// plus a freelist check; a store whose file is still the one already
+    /// migrated, and still reports the confirmed version, needs neither. A
+    /// file replaced in place (new inode) or upgraded behind our back (new
+    /// version) goes through `runMigrations` again.
+    private struct MigratedStore: Equatable {
+        let fileNumber: UInt64
+        let headVersion: Int
+    }
+
+    private static let migratedStores = Locked<[String: MigratedStore]>([:])
 
     private static func databaseFileNumber(_ url: URL) -> UInt64? {
         guard let attributes = try? FileManager.default.attributesOfItem(
@@ -272,12 +280,17 @@ extension HTTPServer {
         let db = try ESISDatabase(url: url, createIfNeeded: true)
         let key = url.standardizedFileURL.path
         let fileNumber = databaseFileNumber(url)
-        if let fileNumber, migratedStores.value[key] == fileNumber {
+        if let fileNumber, let cached = migratedStores.value[key],
+           cached.fileNumber == fileNumber,
+           (try? db.schemaVersion()) == cached.headVersion {
             return db
         }
         try db.runMigrations()
-        if let fileNumber = databaseFileNumber(url) {
-            migratedStores.mutate { $0[key] = fileNumber }
+        if let fileNumber = databaseFileNumber(url),
+           let headVersion = try? db.schemaVersion() {
+            migratedStores.mutate {
+                $0[key] = MigratedStore(fileNumber: fileNumber, headVersion: headVersion)
+            }
         }
         return db
     }

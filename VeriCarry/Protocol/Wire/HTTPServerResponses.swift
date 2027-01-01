@@ -149,13 +149,12 @@ extension HTTPServer {
             for (index, event)
                 in events.enumerated() {
 
-                guard
-                    let data =
-                        try? JSONSerialization.data(
-                            withJSONObject:
-                                event
-                        )
-                else {
+                let data: Data
+                do {
+                    data = try JSONSerialization.data(withJSONObject: event)
+                } catch {
+                    RuntimeTraceLogger.shared.trace(
+                        "[RESPONSES_EVENT_ENCODE_FAILED] \(error)")
                     continue
                 }
 

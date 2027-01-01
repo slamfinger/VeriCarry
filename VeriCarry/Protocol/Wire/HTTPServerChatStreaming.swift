@@ -395,11 +395,12 @@ extension HTTPServer {
                     "finish_reason": NSNull()
                 ]]
             ]
-            guard
-                let data = try? JSONSerialization.data(
-                    withJSONObject: chunk
-                )
-            else {
+            let data: Data
+            do {
+                data = try JSONSerialization.data(withJSONObject: chunk)
+            } catch {
+                RuntimeTraceLogger.shared.trace(
+                    "[CHAT_KEEPALIVE_ENCODE_FAILED] \(error)")
                 return nil
             }
             return Data("data: ".utf8) + data + Data("\n\n".utf8)

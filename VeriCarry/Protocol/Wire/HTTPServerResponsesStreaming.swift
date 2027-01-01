@@ -232,7 +232,14 @@ extension HTTPServer {
             "type": "response.failed",
             "response": ["status": "failed", "error": ["message": message]]
         ]
-        guard let data = try? JSONSerialization.data(withJSONObject: event) else { return }
+        let data: Data
+        do {
+            data = try JSONSerialization.data(withJSONObject: event)
+        } catch {
+            RuntimeTraceLogger.shared.trace(
+                "[RESPONSE_FAILED_ENCODE_FAILED] \(error)")
+            return
+        }
         var payload = Data("event:response.failed\ndata: ".utf8)
         payload.append(data)
         payload.append(contentsOf: "\n\n".utf8)

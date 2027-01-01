@@ -924,13 +924,13 @@ extension NativeMLX {
                 )
             }
 
-            if !toolChoice.permitsToolCall {
+            if !toolChoice.deliversToolCall(named: normalizedCall.function.name) {
                 toolGovernance.rejected(
                     requestId: requestId,
                     generationId: requestId,
                     toolCallId: callId,
                     code: .policyDenied,
-                    message: "tool_choice=none forbids tool calls"
+                    message: "tool_choice=\(toolChoice.wireName) does not permit this tool call"
                 )
             } else if argumentsValid {
                 onToolCall(
