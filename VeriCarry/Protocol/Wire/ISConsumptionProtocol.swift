@@ -12,12 +12,12 @@ import Foundation
 /// appended after this body; either may be absent.
 enum ISConsumptionProtocol {
     static let marker = "[VeriCarry IS 消费协议]"
-    static let version = "v19"
+    static let version = "v20"
 
     /// The built-in body, without the marker line. The address-prefix line is
     /// rewritten per request by `ConsumptionContractAddress.addressed`.
     static let base = """
-    IS 消费协议 v19
+    IS 消费协议 v20
 
     0 语言　用本机区域语言设置。
     1 命令　方法 + 地址 + 体 → 返回
@@ -31,12 +31,11 @@ enum ISConsumptionProtocol {
     3 复用　es/consume 返回 status=found 即取回，miss 就照常自己查。
     4 交回　一轮问答用 chats/rounds，可复用成果用 es/settle；session_id、模型名、分词器都可省。
     5 说清　引用给 locator；读过全文再下结论；注入的 brief 与本协议不等于查过的内容；没查就说没查。
-    6 咨询　判断代码问题、发单之前先咨询，顺序 gpt-6-luna → gpt-5.6-luna → gpt-5.6-terra，思考档 high：codex exec -c model_provider=openai -m <模型> --skip-git-repo-check "<问题>"。它的回答当候选，逐条核对代码或读数，标出它错在哪，再给综合意见（采纳／驳回／存疑，各附证据）；这一问一答用 POST /v1/vericarry/chats/rounds 作为同一轮落账。未咨询就发单，在单里写明没问以及为什么。
-    7 豁免　纯翻译、纯计算、纯格式转换、仅基于本轮材料的局部处理。
-    8 时序　问"最新一条"看 items 的 recorded_at_iso，不看返回顺序：排序按关键词得分，新旧会并列；行里的旧说法（如"未合、未装机"）以时间为界，不是当前事实。
+    6 豁免　纯翻译、纯计算、纯格式转换、仅基于本轮材料的局部处理。
+    7 时序　问"最新一条"看 items 的 recorded_at_iso，不看返回顺序：排序按关键词得分，新旧会并列；行里的旧说法（如"未合、未装机"）以时间为界，不是当前事实。
 
 
-    9 技能　编程用 ponytail 技能；办公用 officecli 技能。
+    8 技能　编程用 ponytail 技能；办公用 officecli 技能。
     """
 
     /// Additions worth appending. Whitespace-only entries drop; a note that

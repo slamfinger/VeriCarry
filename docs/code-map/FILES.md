@@ -259,7 +259,7 @@
 - **HTTPServerToolArguments.swift**（296）— IS/ES 工具分件：传输参数解析与严格工具参数校验。
 - **HTTPServerTools.swift**（261）— IS/ES 工具层的公共件：客户端凭据/身份、runInfoTool 路由、复用声明与库打开；按域分件见上（MCP 门 2026-12-12 关闭后不再含 JSON-RPC）。
 - **InformationTurnProducer.swift**（17）— chat/Responses 轮次结算用的生产者身份（modelIdentity + SettlementIdentityBinding.Identity），由解析模型快照的运行时注入。
-- **ISConsumptionProtocol.swift**（85）— IS 消费协议正文（代码常量，v19）：随包发布、每轮进前缀，不依赖库中 note；`contract@owner` 与设置追加字段只作可选追加（additions），地址前缀行按请求改写。
+- **ISConsumptionProtocol.swift**（84）— IS 消费协议正文（代码常量，v20）：随包发布、每轮进前缀，不依赖库中 note；`contract@owner` 与设置追加字段只作可选追加（additions），地址前缀行按请求改写。
 - **ISRefineProtocol.swift**（139）— `/is-refine` 重构协议（代码常量）：命令解析（裸命令=增量、全库、房名；off/退出等停止）、`[VeriCarry IS 重构协议]` 块文本，以及与消费契约互斥的槽位选择（会话级 refineMode 存 ISContextLedger）。
 - **RequestIdentityRules.swift**（171）— 纯请求身份规范化：identifier、显式 agent/session/branch/thread 与拓扑优先级。
 - **ResponsesHistory.swift**（125）— 纯 Responses 历史拼装规则（parent history → canonical messages）。
