@@ -88,13 +88,56 @@ MLX 的复用读数是 trace `[MLX] reuse=true cacheHitTokens>0 mode=prefix`；G
 - 不宣称 GGUF 之外其它载体（Ollama、云端推理）同形；不宣称统计显著；不宣称第三方已在独立机器复跑。
 - 追加腿的 tool 结果为探针写入的引导文本（`echo` 探针），不宣真实工具语义。
 
-## 6. 产品侧观察（本轮新发现，未改产品）
+## 6. 产品侧观察（记录时未改；同日后续已按上游补齐，见 §6.1）
 
 **llama.cpp 路径不转发也不强制 `tool_choice`**：`GGUFEngineClient.requestBody` 的字段里没有
 `tool_choice`，`toolChoiceNotSatisfied`（422）只在 MLX 路径（`NativeMLXFinalization.swift`）实现。
 也就是说请求里的 `tool_choice: {"type":"function","function":{"name":"echo"}}` 在 GGUF 载体上没有约束力；
 本链的 G2／G6 能拿到结构化 tool_call 全靠模型自己按 prompt 产生（Attempt 1 的 G2 就没有产生）。
 这是**载体间行为不对称**，记在这里供后续产品裁定，本轮不改代码。
+
+### 6.1 追加（2027-01-01 20:0x）：上游已支持，产品已转发并 fail-closed
+
+**上游检查**（`ggml-org/llama.cpp` master，`2836c22f` 2027-01-01；`/v1/chat/completions`）：
+
+- 命名 `tool_choice` 已实现：`#31564`（`5bd90fa0e4`，2026-11-25 "common : implement named tool choice"）。
+  `common_chat_tool_choice_parse_oaicompat` 接受字符串 `auto` / `none` / `required`，以及对象
+  `{"type":"function","function":{"name":…}}`（另有 `allowed_tools` 形状）；命名选择置 `required` + 允许名单，
+  并要求名字恰好匹配一个已提供工具（否则 400）。工具语法按允许名单生成（`common_chat_foreach_tool` 过滤）。
+- 提示注入：`#33394`（`2bd161d32a`，2026-12-22 "common : implement hint injection for tools"）向最后一条
+  user 消息追加提示（如 `You must call a tool from this list for this response: ["echo"] …`）；
+  受 `prompt_hints` 开关控制（服务端默认开；`server-common.cpp` 读取 `prompt_hints`）。
+- 上游 README 的 `/v1/chat/completions` 一节没有单列 `tool_choice`（只并到 "See OpenAI Chat Completions API
+  documentation"；文档缺口），支持以源码与实测为准。
+- `--jinja`：本版 CLI 默认开（`common/common.h`: `use_jinja = true`；`--no-jinja` 关闭）。
+  上游 `server-common.cpp` 在非 jinja 下对任何非 `auto` 的 `tool_choice` 抛
+  `tool_choice param requires --jinja flag`。本轮 GGUF 链的 llama-server 启动参数里没有 `--jinja` 仍接受
+  tools／`tool_choice`（即默认开）。
+- 本机直测（llama-server fingerprint `b1-a08d6ab`，不经 VeriCarry，直连其 `/v1/chat/completions`）：
+  三种字符串与命名对象均 200；`{"type":"function","function":{"name":"echo"}}` 在用户说「不要调用工具」时
+  仍产出 `echo` 调用；`"none"` 时用户要求调用也不产出 tool_call。
+
+**产品改动**（`GGUFEngineClient.swift`）：声明了 `tools` 时把 `config.toolChoice` 转成上游线型并写入
+`requestBody`——`auto` / `none` / `required` 原样字符串，命名函数译为
+`{"type":"function","function":{"name":…}}`；未声明 `tools` 时不发该字段。流末用与 MLX 同一份
+`ToolChoiceSelection.isSatisfied(by:)` 做 fail-closed 校验：不满足抛
+`RuntError.toolChoiceNotSatisfied`（422 `tool_choice_not_satisfied`），并记 trace
+`[GGUF] toolChoiceNotSatisfied choice=… toolCalls=…`。执行仍由引擎负责（工具语法 + 提示），客户端只转发与验收。
+
+**联动实测**（2027-01-01 20:05–20:06；`main` @ `4a25c0a3` + 本改动，Debug 构建；真实 `local` =
+LFM2.5-24B-A2B-GGUF 经 llama.cpp；`POST /v1/chat/completions`，`stream=false`）：
+
+| 请求 `tool_choice` | 提示词 | 结果 |
+|---|---|---|
+| `{"type":"function","function":{"name":"echo"}}` | 「今天天气怎么样？直接回答，不要调用工具。」 | 200 `finish=tool_calls`，`echo{"text":"今天天气晴朗，气温适中。"}`（被强制） |
+| `"none"` | 「请调用 echo 工具，参数 text 取 QQQ…」 | 200 `finish=stop`，无 tool_call，正文拒绝调用 |
+| `"required"` | 同上 | 200 `finish=tool_calls`，`echo{"text":"QQQ"}` |
+| `"auto"` | 天气问句 | 200 `finish=stop`，无 tool_call |
+| `"required"` + `max_tokens=2` | 同上 | 422 `tool_choice_not_satisfied: required violated the tool-choice contract`；trace `[GGUF] toolChoiceNotSatisfied choice=required toolCalls=0` |
+
+边界：这次联动实测跑在 `main` 的 Debug 构建上，**不是 build 93 二进制**；§1–§5 的 23/23 读数仍绑定
+build 93（当时 `tool_choice` 未转发），不回改。`tests`：`GGUFEngineClientTests` 新增 4 条
+（命名对象、三种字符串、无 tools 不发字段、required 无 tool_call 时 422），本机 14/14 通过。
 
 ## 7. 证据
 

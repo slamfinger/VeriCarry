@@ -220,7 +220,23 @@ final class GGUFEngineClient: @unchecked Sendable {
         }
         if Task.isCancelled { throw CancellationError() }
 
-        for (_, draft) in drafts.sorted(by: { $0.key < $1.key }) where !draft.name.isEmpty {
+        let ordered = drafts.sorted(by: { $0.key < $1.key })
+        let emittedToolNames = ordered.map(\.value.name).filter { !$0.isEmpty }
+        let toolChoice = config.toolChoice ?? ToolChoiceSelection(mode: .auto)
+        guard toolChoice.isSatisfied(by: emittedToolNames) else {
+            // llama.cpp enforces tool_choice in its tool grammar and prompt
+            // hint; this is the same fail-closed contract the MLX path applies
+            // in `NativeMLXFinalization`, so a template or parser that cannot
+            // enforce it still never returns a contract-violating turn as an
+            // ordinary answer.
+            RuntimeTraceLogger.shared.trace(
+                "[GGUF] toolChoiceNotSatisfied choice=\(toolChoice.wireName)"
+                    + " toolCalls=\(emittedToolNames.count)")
+            throw RuntError.toolChoiceNotSatisfied(
+                "\(toolChoice.wireName) violated the tool-choice contract")
+        }
+
+        for (_, draft) in ordered where !draft.name.isEmpty {
             onToolCall(ParsedToolCall(
                 id: draft.id.isEmpty ? UUID().uuidString : draft.id,
                 name: draft.name,
@@ -283,10 +299,34 @@ final class GGUFEngineClient: @unchecked Sendable {
         ]
         if let tools, !tools.isEmpty {
             body["tools"] = tools.map { $0.toAny() }
+            // llama.cpp's OpenAI-compatible endpoint parses `tool_choice`
+            // itself: the three string modes, and the Chat Completions named
+            // form since ggml-org/llama.cpp#31564 (2026-11-25); #33394
+            // (2026-12-22) added the prompt hint. Forwarding is all this client
+            // does — the engine owns the enforcement (grammar + hint).
+            if let selected = config.toolChoice,
+                let wire = Self.toolChoiceWire(selected) {
+                body["tool_choice"] = wire
+            }
         }
         if config.disableThinking {
             body["chat_template_kwargs"] = ["enable_thinking": false]
         }
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
+    }
+
+    /// The `tool_choice` payload llama.cpp's `/v1/chat/completions` accepts:
+    /// the bare mode strings, or the OpenAI Chat Completions object form for
+    /// a named function. Nil when the selection has no wire form (a named
+    /// choice without a name), so the field is left out instead of sending a
+    /// value the engine would reject with a 400.
+    static func toolChoiceWire(_ selection: ToolChoiceSelection) -> Any? {
+        switch selection.mode {
+        case .auto, .none, .required:
+            return selection.mode.rawValue
+        case .function:
+            guard let name = selection.functionName, !name.isEmpty else { return nil }
+            return ["type": "function", "function": ["name": name]]
+        }
     }
 }

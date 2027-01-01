@@ -433,6 +433,143 @@ final class GGUFEngineClientTests: XCTestCase {
         XCTAssertEqual(call.arguments["city"]?.string, "Paris")
     }
 
+    // MARK: - tool_choice forwarding (llama.cpp upstream support)
+
+    private var echoTools: [JSONValue] {
+        [JSONValue.any([
+            "type": "function",
+            "function": [
+                "name": "echo",
+                "description": "Echo the given text back.",
+                "parameters": [
+                    "type": "object",
+                    "properties": ["text": ["type": "string"]],
+                    "required": ["text"],
+                ],
+            ],
+        ])]
+    }
+
+    private var echoToolCallSSE: [String] {
+        [
+            #"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_echo","type":"function","function":{"name":"echo","arguments":"{\"text\":\"A\"}"}}]},"finish_reason":null}]}"#,
+            #"{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"#,
+        ]
+    }
+
+    private func engineRequestBody(_ stub: GGUFEngineStub) throws -> [String: Any] {
+        let raw = try XCTUnwrap(stub.requestBody)
+        return try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+    }
+
+    func testRequestForwardsNamedToolChoiceAsChatCompletionsObject() async throws {
+        let stub = try GGUFEngineStub.start(.sse(echoToolCallSSE))
+        defer { stub.stop() }
+        let client = makeClient(port: stub.port)
+        var config = ModelConfig()
+        config.toolChoice = ToolChoiceSelection(mode: .function, functionName: "echo")
+
+        let result = try await client.generate(
+            requestId: "tc-fn-\(UUID().uuidString)",
+            messages: hostMessage("call echo"),
+            tools: echoTools,
+            config: config,
+            onChunk: { _ in }, onToolCall: { _ in }, onReasoning: { _ in })
+        XCTAssertEqual(result.completion, .complete)
+
+        let body = try engineRequestBody(stub)
+        let toolChoice = try XCTUnwrap(body["tool_choice"] as? [String: Any])
+        XCTAssertEqual(toolChoice["type"] as? String, "function")
+        let function = try XCTUnwrap(toolChoice["function"] as? [String: Any])
+        XCTAssertEqual(function["name"] as? String, "echo")
+    }
+
+    func testRequestForwardsStringToolChoiceModes() async throws {
+        let cases: [(ToolChoiceMode, String, [String])] = [
+            (.auto, "auto", [
+                #"{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}"#
+            ]),
+            (.none, "none", [
+                #"{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}"#
+            ]),
+            (.required, "required", echoToolCallSSE),
+        ]
+        for (mode, wire, sse) in cases {
+            let stub = try GGUFEngineStub.start(.sse(sse))
+            defer { stub.stop() }
+            let client = makeClient(port: stub.port)
+            var config = ModelConfig()
+            config.toolChoice = ToolChoiceSelection(mode: mode)
+
+            _ = try await client.generate(
+                requestId: "tc-\(wire)-\(UUID().uuidString)",
+                messages: hostMessage("call echo"),
+                tools: echoTools,
+                config: config,
+                onChunk: { _ in }, onToolCall: { _ in }, onReasoning: { _ in })
+
+            let body = try engineRequestBody(stub)
+            XCTAssertEqual(
+                body["tool_choice"] as? String, wire,
+                "\(mode) must reach the engine as the bare mode string")
+        }
+    }
+
+    func testRequestOmitsToolChoiceWithoutDeclaredTools() async throws {
+        let stub = try GGUFEngineStub.start(.sse([
+            #"{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}"#
+        ]))
+        defer { stub.stop() }
+        let client = makeClient(port: stub.port)
+        var config = ModelConfig()
+        config.toolChoice = ToolChoiceSelection(mode: .auto)
+
+        _ = try await client.generate(
+            requestId: "tc-none-\(UUID().uuidString)",
+            messages: hostMessage("hello"),
+            tools: nil,
+            config: config,
+            onChunk: { _ in }, onToolCall: { _ in }, onReasoning: { _ in })
+
+        let body = try engineRequestBody(stub)
+        XCTAssertNil(body["tool_choice"])
+        XCTAssertNil(body["tools"])
+    }
+
+    func testRequiredToolChoiceWithoutEmittedToolCallFailsClosed() async throws {
+        let stub = try GGUFEngineStub.start(.sse([
+            #"{"choices":[{"delta":{"content":"plain answer"},"finish_reason":"stop"}]}"#
+        ]))
+        defer { stub.stop() }
+        let client = makeClient(port: stub.port)
+        var config = ModelConfig()
+        config.toolChoice = ToolChoiceSelection(mode: .required)
+        let lock = NSLock()
+        var calls: [ParsedToolCall] = []
+
+        do {
+            _ = try await client.generate(
+                requestId: "tc-req-\(UUID().uuidString)",
+                messages: hostMessage("call echo"),
+                tools: echoTools,
+                config: config,
+                onChunk: { _ in },
+                onToolCall: { call in
+                    lock.lock()
+                    calls.append(call)
+                    lock.unlock()
+                },
+                onReasoning: { _ in })
+            XCTFail("a required tool choice with no tool call must not pass")
+        } catch let error as RuntError {
+            XCTAssertEqual(error.toolChoiceFailureCode, "tool_choice_not_satisfied")
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        XCTAssertTrue(calls.isEmpty)
+    }
+
     func testClientMapsLengthToCapped() async throws {
         let stub = try GGUFEngineStub.start(
             .sse([
