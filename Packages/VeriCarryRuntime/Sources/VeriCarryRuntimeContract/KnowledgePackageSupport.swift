@@ -210,7 +210,7 @@ public final class KnowledgeFileLock {
                     widePath, DWORD(GENERIC_READ) | DWORD(GENERIC_WRITE), 0, nil,
                     DWORD(OPEN_ALWAYS), DWORD(FILE_ATTRIBUTE_NORMAL), nil)
             }
-            if handle != INVALID_HANDLE_VALUE {
+            if let handle, handle != INVALID_HANDLE_VALUE {
                 return KnowledgeFileLock(handle: handle)
             }
             let error = GetLastError()
