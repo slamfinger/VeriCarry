@@ -2873,6 +2873,26 @@
       "output": "docs/acceptance/gguf_carrier_20270101/attempt2/trace_excerpt.log"
     },
     {
+      "path": "docs/acceptance/kp_migration_audit_20270102/README.md",
+      "output": "docs/acceptance/kp_migration_audit_20270102/README.md"
+    },
+    {
+      "path": "docs/acceptance/kp_migration_audit_20270102/console.txt",
+      "output": "docs/acceptance/kp_migration_audit_20270102/console.txt"
+    },
+    {
+      "path": "docs/acceptance/kp_migration_audit_20270102/report-live-v75.json",
+      "output": "docs/acceptance/kp_migration_audit_20270102/report-live-v75.json"
+    },
+    {
+      "path": "docs/acceptance/kp_migration_audit_20270102/report-v75-backup.json",
+      "output": "docs/acceptance/kp_migration_audit_20270102/report-v75-backup.json"
+    },
+    {
+      "path": "docs/acceptance/kp_migration_audit_20270102/report.json",
+      "output": "docs/acceptance/kp_migration_audit_20270102/report.json"
+    },
+    {
       "path": "docs/acceptance/minimax_20270102/ab/A1_digest_1_req.json",
       "output": "docs/acceptance/minimax_20270102/ab/A1_digest_1_req.json"
     },
@@ -4659,6 +4679,10 @@
     {
       "path": "tools/isq",
       "output": "tools/isq"
+    },
+    {
+      "path": "tools/kp_migration_audit.py",
+      "output": "tools/kp_migration_audit.py"
     },
     {
       "path": "tools/make_isolated_xctestrun.py",
