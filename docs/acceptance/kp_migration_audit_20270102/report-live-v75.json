@@ -1,8 +1,8 @@
 {
-  "generated_at": "2027-01-02T16:30:12Z",
+  "generated_at": "2027-01-02T16:37:19Z",
   "source": "~/.vericarry/vericarry.sqlite3",
-  "source_sha256": "c189d27d1346c6c2bfe2e5332df138800617aee95863b6da40db840d05131463",
-  "snapshot_sha256": "af0f81575a5a0a7b5d3084ea3a2fc206bcbb204b51557ee8fb13a41439e6e6c2",
+  "source_sha256": "c54dc1b8b596db2ed074c77fd9e6b60742a4bc5cfea1b164755a91b565b07525",
+  "snapshot_sha256": "40c632e39257bde94142f9b7b2a58583d0704fcb357b2ee67d212c815cd25cf2",
   "schema_step_version": 76,
   "schema_step_checksum": "vericarry-is-knowledge-package-v76",
   "server_sha256": "1c868068420036bcdc30c0b9ae0bce750f755311b3b9c31e02a666eeb69ee27e",
@@ -18,7 +18,7 @@
       "item": "M1",
       "name": "snapshot",
       "status": "PASS",
-      "detail": "source v75 sha256=c189d27d1346c6c2… note_sources=7245; snapshot sha256=af0f81575a5a0a7b… tables=71"
+      "detail": "source v75 sha256=c54dc1b8b596db2e… note_sources=7245; snapshot sha256=40c632e39257bde9… tables=71"
     },
     {
       "item": "M2",
@@ -60,31 +60,31 @@
       "item": "M15",
       "name": "objects referencing note_sources",
       "status": "PASS",
-      "detail": "objects=[('index', 'idx_note_sources_ref'), ('view', 'note_inbox')]; note_inbox hash 702593afbabc..->702593afbabc..; 5 sampled note_ids counts equal=True"
+      "detail": "objects=[('index', 'idx_note_sources_ref'), ('view', 'note_inbox')]; referencing tables=0 (the join-count clause has no table to join against; joining the one referencing view note_inbox: 10 sampled note_ids rows 0->0 equal=True); note_inbox hash ecfe7f5e69f3..->ecfe7f5e69f3..; 10 sampled note_ids counts equal=True"
     },
     {
       "item": "M8",
-      "name": "re-entrant / interrupt-recoverable",
+      "name": "re-entrant / rollback / process-abort recoverable",
       "status": "PASS",
-      "detail": "rerun no-op=True; rebuild: head=v75 leftover=0 rolled-back=True; rebuild: resume=ok; all: head=v75 leftover=0 rolled-back=True; all: resume=ok"
+      "detail": "rerun no-op=True; rebuild: head=v75 leftover=0 rolled-back=True; rebuild: resume=ok; all: head=v75 leftover=0 rolled-back=True; all: resume=ok; crash-rebuild: exit=9 head=v75 leftover=0 rolled-back=True; crash-rebuild: resume=ok; crash-all: exit=9 head=v75 leftover=0 rolled-back=True; crash-all: resume=ok"
     },
     {
       "item": "M9",
       "name": "older-store upgrade path (v73 -> v74 -> v75 -> v76)",
       "status": "PASS",
-      "detail": "sample full2_gen.sqlite3 sha256=145bc13312289d39… v73 ledger 73 rows (1..73); appended=[74, 75, 76]; head=v76; integrity=ok; fk 0->0; note_sources check='package'=True; kp_tables=20; refine_nodes 742->742"
+      "detail": "sample full2_gen.sqlite3 sha256=145bc13312289d39… v73 ledger 73 rows (1..73); appended=[74, 75, 76]; head=v76; integrity=ok; fk 0->0; note_sources check='package'=True; kp_tables=20; refine_nodes 742->742; 5 refine_* tables + 9 refine_* objects unchanged (digests_equal=True, objects_equal=True)"
     },
     {
       "item": "M10",
       "name": "ES settlement views unchanged",
       "status": "PASS",
-      "detail": "settlements 337->337; settlement_validity_events 339->339; settlement_current_validity fb2d93c19376..->fb2d93c19376.."
+      "detail": "settlements 345->345 hash 8b86b9a0f7b8..->8b86b9a0f7b8..; settlement_validity_events 347->347 hash c8fcfc65b700..->c8fcfc65b700..; settlement_current_validity 5e326f458aa1..->5e326f458aa1.."
     },
     {
       "item": "M12",
       "name": "IS write path unchanged",
       "status": "PASS",
-      "detail": "note_revisions 1249; project_notes 1287; note_edges 1502; note_current f137e73d807f..->f137e73d807f..; rollback write smoke=True"
+      "detail": "note_revisions 1249; project_notes 1288; note_edges 1502; note_current f137e73d807f..->f137e73d807f..; rollback write smoke=True"
     },
     {
       "item": "M13",
@@ -96,13 +96,13 @@
       "item": "M14",
       "name": "rollback from snapshot",
       "status": "PASS",
-      "detail": "restored v75, integrity=ok, fk=0, note_sources=7245"
+      "detail": "restored v75, integrity=ok, fk=0, note_sources=7245, all 71 table counts equal=True, note_sources digest equal=True (snapshot file copy, not the app's restore flow)"
     },
     {
       "item": "M11",
       "name": "consumption protocol v20 on migrated copy",
       "status": "PASS",
-      "detail": "search 200/200 ==; is/object 200/200 ==; es/consume 200/200 ==; chats/rounds 200/200 ==; es/settle 200/200 =="
+      "detail": "search 200/200 ==; is/object 200/200 ==; es/consume 200/200 ==; chats/rounds 200/200 ==; es/settle 200/200 ==; same-v75 rerun normalised-equal=True (raw per-run differing keys: search:demand_id,result_sha256,retrieval_settlement_id; is/object:-; es/consume:-; chats/rounds:-; es/settle:demand_id,settlement_id)"
     }
   ]
 }

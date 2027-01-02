@@ -1001,18 +1001,37 @@ def main(argv=None) -> int:
         obj_post = con_mig.execute(objq).fetchall()
         inbox_pre = rows_digest(con_base, "note_inbox")
         inbox_post = rows_digest(con_mig, "note_inbox")
-        sample = [r[0] for r in con_base.execute(
-            "SELECT note_id FROM note_sources ORDER BY note_id LIMIT 5")]
+        # Deterministic pseudo-random sample: note_ids ordered by their own
+        # sha256 (not by rowid / sort order).
+        all_ids = [r[0] for r in con_base.execute(
+            "SELECT DISTINCT note_id FROM note_sources")]
+        sample = sorted(all_ids, key=lambda x: hashlib.sha256(
+            x.encode("utf-8", "surrogateescape")).hexdigest())[:10]
         samples_equal = True
+        join_equal = True
+        join_rows = [0, 0]
+        join_q = ("SELECT COUNT(*) FROM note_sources ns JOIN note_inbox ni"
+                  " ON ns.source_ref = 'session:' || ni.session_id || '#t'"
+                  " || ni.turn_index WHERE ns.note_id = ?")
         for nid in sample:
             a = scalar(con_base, "SELECT COUNT(*) FROM note_sources WHERE note_id=?", (nid,))
             b = scalar(con_mig, "SELECT COUNT(*) FROM note_sources WHERE note_id=?", (nid,))
             samples_equal = samples_equal and a == b
-        ok = (obj_pre == obj_post and inbox_pre == inbox_post and samples_equal)
+            ja = scalar(con_base, join_q, (nid,))
+            jb = scalar(con_mig, join_q, (nid,))
+            join_equal = join_equal and ja == jb
+            join_rows[0] += ja
+            join_rows[1] += jb
+        ok = (obj_pre == obj_post and inbox_pre == inbox_post
+              and samples_equal and join_equal)
         audit.record("M15", "objects referencing note_sources", ok,
                      f"objects={[(t, n) for t, n, _ in obj_post]}; "
+                     f"referencing tables={len(ref_pre)} (the join-count clause has"
+                     " no table to join against; joining the one referencing view"
+                     f" note_inbox: {len(sample)} sampled note_ids rows "
+                     f"{join_rows[0]}->{join_rows[1]} equal={join_equal}); "
                      f"note_inbox hash {inbox_pre[:12]}..->{inbox_post[:12]}..; "
-                     f"5 sampled note_ids counts equal={samples_equal}")
+                     f"{len(sample)} sampled note_ids counts equal={samples_equal}")
 
         # ------------------------------------------------------------ M8
         before_hash = rows_digest(con_mig, "note_sources")
@@ -1047,9 +1066,51 @@ def main(argv=None) -> int:
                 done = schema_head(c) == VERSION_STEP and applied_after
             ok_if = ok_if and done
             if_detail.append(f"{mode}: resume={'ok' if done else 'FAIL'}")
+        # A real process abort (not an explicit ROLLBACK): a child connection
+        # opens the transaction, runs the statements, then exits with the
+        # transaction still open. The next open must roll it back; the step
+        # must then re-run cleanly.
+        crash_detail = []
+        for mode in ("rebuild", "all"):
+            w = work / f"m8-crash-{mode}.sqlite3"
+            shutil.copyfile(base, w)
+            sqlfile = work / f"m8-crash-{mode}.sql"
+            sqlfile.write_text(SQL_KP_REBUILD if mode == "rebuild" else SQL_KP_STEP)
+            child = (
+                "import os, sqlite3, sys\n"
+                "db, sqlfile = sys.argv[1], sys.argv[2]\n"
+                "con = sqlite3.connect(db, isolation_level=None)\n"
+                "con.execute('PRAGMA foreign_keys=OFF')\n"
+                "con.execute('BEGIN IMMEDIATE')\n"
+                "for s in open(sqlfile).read().split(';'):\n"
+                "    if s.strip():\n"
+                "        con.execute(s)\n"
+                "os._exit(9)\n"
+            )
+            r = subprocess.run([sys.executable, "-c", child, str(w), str(sqlfile)])
+            with contextlib.closing(ro(w)) as c:
+                head = schema_head(c)
+                s = scalar(c, "SELECT sql FROM sqlite_master WHERE name='note_sources'")
+                leftover = [x[0] for x in c.execute(
+                    "SELECT name FROM sqlite_master WHERE name LIKE 'note_sources_v75%'"
+                    " OR name LIKE 'kp_%'")]
+                h = rows_digest(c, "note_sources")
+                n = scalar(c, "SELECT COUNT(*) FROM note_sources")
+            ok_mode = (r.returncode == 9 and head == VERSION_BEFORE and s == base_sql
+                       and not leftover and n == n_pre and h == d_pre)
+            ok_if = ok_if and ok_mode
+            crash_detail.append(
+                f"crash-{mode}: exit={r.returncode} head=v{head}"
+                f" leftover={len(leftover)} rolled-back={ok_mode}")
+            with contextlib.closing(rw(w)) as c:
+                applied_after = apply_kp_step(c)
+                done = schema_head(c) == VERSION_STEP and applied_after
+            ok_if = ok_if and done
+            crash_detail.append(f"crash-{mode}: resume={'ok' if done else 'FAIL'}")
         ok = ok_again and ok_if
-        audit.record("M8", "re-entrant / interrupt-recoverable", ok,
-                     f"rerun no-op={ok_again}; " + "; ".join(if_detail))
+        audit.record("M8", "re-entrant / rollback / process-abort recoverable", ok,
+                     f"rerun no-op={ok_again}; " + "; ".join(if_detail)
+                     + "; " + "; ".join(crash_detail))
 
         # ------------------------------------------------------------ M9
         if args.older_sample and Path(args.older_sample).expanduser().exists():
@@ -1066,6 +1127,13 @@ def main(argv=None) -> int:
                            " AND name='refine_nodes'") or 0
                     refine_before = (scalar(c, "SELECT COUNT(*) FROM refine_nodes")
                                      if has_refine else 0)
+                    refine_tables = [r[0] for r in c.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                        " AND name LIKE 'refine_%' ORDER BY name")]
+                    refine_digests_pre = {t: rows_digest(c, t) for t in refine_tables}
+                    refine_objs_pre = c.execute(
+                        "SELECT type, name, sql FROM sqlite_master"
+                        " WHERE name LIKE 'refine_%' ORDER BY type, name").fetchall()
                 if old_head != 73:
                     raise RuntimeError(f"older sample is v{old_head}, expected v73")
                 shutil.copyfile(older, w)
@@ -1095,6 +1163,12 @@ def main(argv=None) -> int:
                     kp_tables = scalar(
                         c, "SELECT COUNT(*) FROM sqlite_master WHERE type='table'"
                            " AND name LIKE 'kp_%'")
+                    refine_digests_post = {t: rows_digest(c, t) for t in [r[0] for r in c.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                        " AND name LIKE 'refine_%' ORDER BY name")]}
+                    refine_objs_post = c.execute(
+                        "SELECT type, name, sql FROM sqlite_master"
+                        " WHERE name LIKE 'refine_%' ORDER BY type, name").fetchall()
                 appended = new_ledger[len(old_ledger):]
                 ok = (new_head == VERSION_STEP
                       and old_ledger == list(range(1, 74))
@@ -1104,7 +1178,9 @@ def main(argv=None) -> int:
                       and fk_after <= fk_before
                       and has_ns == 1 and "'package'" in ns_sql
                       and kp_tables > 0
-                      and refine_after == refine_before)   # non-empty graph kept as-is
+                      and refine_after == refine_before      # non-empty graph kept as-is
+                      and refine_digests_pre == refine_digests_post
+                      and refine_objs_pre == refine_objs_post)
                 audit.record("M9", "older-store upgrade path (v73 -> v74 -> v75 -> v76)", ok,
                              f"sample {older.name} sha256={sha256_file(older)[:16]}…"
                              f" v{old_head} ledger {len(old_ledger)} rows"
@@ -1112,7 +1188,11 @@ def main(argv=None) -> int:
                              f" integrity={integ}; fk {fk_before}->{fk_after};"
                              f" note_sources check='package'={'package' in ns_sql};"
                              f" kp_tables={kp_tables};"
-                             f" refine_nodes {refine_before}->{refine_after}")
+                             f" refine_nodes {refine_before}->{refine_after};"
+                             f" {len(refine_digests_pre)} refine_* tables +"
+                             f" {len(refine_objs_pre)} refine_* objects unchanged"
+                             f" (digests_equal={refine_digests_pre == refine_digests_post},"
+                             f" objects_equal={refine_objs_pre == refine_objs_post})")
             except Exception as e:  # recorded, not raised
                 audit.record("M9", "older-store upgrade path", False,
                              f"older-sample upgrade failed: {e}")
@@ -1131,7 +1211,7 @@ def main(argv=None) -> int:
             a = tbl_digest(con_base, t)
             b = tbl_digest(con_mig, t)
             m10_ok = m10_ok and a == b
-            m10_bits.append(f"{t} {a[0]}->{b[0]}")
+            m10_bits.append(f"{t} {a[0]}->{b[0]} hash {a[1][:12]}..->{b[1][:12]}..")
         v_pre = rows_digest(con_base, "settlement_current_validity")
         v_post = rows_digest(con_mig, "settlement_current_validity")
         m10_ok = m10_ok and v_pre == v_post
@@ -1207,18 +1287,40 @@ def main(argv=None) -> int:
             r_int = scalar(c, "PRAGMA integrity_check")
             r_fk = len(c.execute("PRAGMA foreign_key_check").fetchall())
             r_n = scalar(c, "SELECT COUNT(*) FROM note_sources")
-        ok = (r_head == src_head and r_int == "ok" and r_fk == 0 and r_n == n_pre)
+            r_counts = table_counts(c)
+            r_digest = rows_digest(c, "note_sources")
+        counts_equal = (r_counts == snap_counts)
+        ok = (r_head == src_head and r_int == "ok" and r_fk == 0 and r_n == n_pre
+              and counts_equal and r_digest == d_pre)
         audit.record("M14", "rollback from snapshot", ok,
                      f"restored v{r_head}, integrity={r_int}, fk={r_fk}, "
-                     f"note_sources={r_n}")
+                     f"note_sources={r_n}, all {len(r_counts)} table counts equal="
+                     f"{counts_equal}, note_sources digest equal={r_digest == d_pre}"
+                     " (snapshot file copy, not the app's restore flow)")
 
         # ------------------------------------------------------------ M11
         if args.server and Path(args.server).exists():
             try:
-                pre = run_protocol(Path(args.server).resolve(),
-                                   work / "m11-home-pre", base)
-                post = run_protocol(Path(args.server).resolve(),
-                                    work / "m11-home-post", migrated)
+                server = Path(args.server).resolve()
+                pre = run_protocol(server, work / "m11-home-pre", base)
+                # Same store, same requests, run twice: whatever differs here is
+                # per-run identity, not a migration effect.
+                pre2 = run_protocol(server, work / "m11-home-pre2", base)
+                post = run_protocol(server, work / "m11-home-post", migrated)
+                rv_bits = []
+                rv_same = True
+                for (n1, s1, r1), (_, s1b, r1b) in zip(pre, pre2):
+                    eq = (canon_response(s1, r1) == canon_response(s1b, r1b))
+                    rv_same = rv_same and eq
+                    keys = set()
+                    if s1 == 200 and s1b == 200:
+                        try:
+                            a, b = json.loads(r1), json.loads(r1b)
+                            if isinstance(a, dict) and isinstance(b, dict):
+                                keys = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
+                        except Exception:
+                            keys = {"<unparsed>"}
+                    rv_bits.append(f"{n1}:" + (",".join(sorted(keys)) or "-"))
                 same = True
                 detail_bits = []
                 for (n1, s1, r1), (n2, s2, r2) in zip(pre, post):
@@ -1227,8 +1329,10 @@ def main(argv=None) -> int:
                     eq = (n1 == n2 and a == b)
                     same = same and eq and s1 == 200 and s2 == 200
                     detail_bits.append(f"{n1} {s1}/{s2} {'==' if eq else 'DIFF'}")
-                audit.record("M11", "consumption protocol v20 on migrated copy", same,
-                             "; ".join(detail_bits))
+                audit.record("M11", "consumption protocol v20 on migrated copy", same and rv_same,
+                             "; ".join(detail_bits) +
+                             f"; same-v75 rerun normalised-equal={rv_same}"
+                             f" (raw per-run differing keys: {'; '.join(rv_bits)})")
             except Exception as e:  # runtime failure is recorded, not raised
                 audit.record("M11", "consumption protocol v20 on migrated copy",
                              False, f"runtime error: {e}")
