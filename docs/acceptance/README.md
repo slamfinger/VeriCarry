@@ -38,10 +38,11 @@
 
 每一项证据绑定到**当时真正运行的产品版本**；历史版本的读数不因最新版本通过 CI 而自动升级为新版本验收。例如 build 47 的 `cacheHitTokens=11488` 是 build 47 的读数，不是 build 91/92 的运行成绩。
 
-## 当前状态（2027-01-01）
+## 当前状态（2027-01-02）
 
-- 当前发布：`v2.2.8-91`（tag `v2.2.8-91`，DMG `VeriCarry-v2.2.8-91-48411f86.dmg`，SHA-256 `7628e0b7…ba3c`）。见 [RELEASE.md](../../RELEASE.md) 与 [PACK 91](../releases/PACK_v2.2.8-build91_20270101.md)。release 事件 CI run [`53090879411`](https://github.com/slamfinger/VeriCarry/actions/runs/53090879411)（head `d3681379`）13 个 job 全 success，日志里可读到 `Executed 836 tests` / `Executed 227 tests` / `Executed 75 tests` 等行。**build 91 的装机件未发真模型请求**（PACK 91「未证 / 边界」）。
-- `main` 已推进到 build 93（`3f3d7597`；其后为验收文档与 `tools/three_layer_probe.py` 提交），未发 Release。build 93 的打包记录见 [PACK 93](../releases/PACK_v2.2.8-build93_20270101.md)。
+- 当前发布：`v2.2.8-94`（tag `v2.2.8-94` → `397890ca`，DMG `VeriCarry-v2.2.8-94-e0005f9a.dmg`，23,971,000 bytes，SHA-256 `161c8c82…e4f51`，可执行文件 `e0005f9a…0ac7`，ad-hoc）。见 [RELEASE.md](../../RELEASE.md) 与 [PACK 94](../releases/PACK_v2.2.8-build94_20270102.md)。release 事件 CI run [`53194673578`](https://github.com/slamfinger/VeriCarry/actions/runs/53194673578) 13 个 job 全 success，并补挂 5 个便携包与 `SHA256SUMS.txt`；push run [`53180994609`](https://github.com/slamfinger/VeriCarry/actions/runs/53180994609)（head `d1d3e656`）12 success + 1 skipped。**build 94 的打包记录只做卷内验证，没有真模型请求读数**（PACK 94「未证 / 边界」）；本目录的读数仍全部绑定 build 93，不因 94 发布而升级。
+- 前一发布为 `v2.2.8-91`（DMG `VeriCarry-v2.2.8-91-48411f86.dmg`，SHA-256 `7628e0b7…ba3c`）；release 事件 CI run [`53090879411`](https://github.com/slamfinger/VeriCarry/actions/runs/53090879411)（head `d3681379`）13 个 job 全 success。构建 92–93 只在本机验证、从未发布。
+- 91 → 94 之间：2027-01-01 静态代码审核走完九轮「报告 → 逐条修 → 推 main → CI → 再复核」闭环（`4a25c0a3` … `ac577355`；review9 基线 `f46fb0ff`，无 P1/P2），另加 GGUF/llama.cpp 载体的 `tool_choice` 与运行时治理、Anthropic 流式编码失败消费、Oversized `maxTokens` 有效值规则、IS 消费协议 v20（build 92）与 `ESISRefinement` 拆成职责文件（build 93）。逐条见 [发布说明](../releases/RELEASE_NOTES_v2.2.8.md) 第三十二节。
 - build 93 的三层统一实验已在 live 实例闭合（Attempt 5/6；预注册重复续接 Attempt 10 14/14 PASS，见 [THREE_LAYER_RESULTS_20270101.md](THREE_LAYER_RESULTS_20270101.md)）。这是**已有安装版 + 模型权重 + 运行实例**前提下的复跑，不是零构建 30 分钟演示，也尚未经第三方独立复跑。
 - 2026-12-27 起（`f41d0c00`），`/v1/responses` 上的续接／消费扩展字段（`previous_es_state_id`、`continuation_settle`、`result_contract`、`settlement_consumption`、`recompute_policy` 等）与对应 422／501 拒绝入口已整批撤除（owner 裁定）；当前产品保留 IS 路由（`/v1/vericarry/es/settle`、`/v1/vericarry/es/consume`）、IS 自动答案复用与 RuntimeContract 里的结算消费域代码。2026-11-10／11-16 的 GGUF D6 续接实验跑在被撤除的 `previous_es_state_id` 路径上，见 [ES_IS_PHYSICAL_CONTINUITY.md](ES_IS_PHYSICAL_CONTINUITY.md) §6。
 

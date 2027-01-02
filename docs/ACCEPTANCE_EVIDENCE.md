@@ -7,6 +7,7 @@
 **用法**：先看本节层级口径，再按条目进入原始记录；引用数字必须带日期与口径。
 
 **2027-01-01 补**：当前发布已到 `v2.2.8-91`（tag `v2.2.8-91`，DMG `VeriCarry-v2.2.8-91-48411f86.dmg`，见 [RELEASE.md](../RELEASE.md) 与 [PACK 91](releases/PACK_v2.2.8-build91_20270101.md)；装机件未发真模型请求）；`main` 在其后多 1 个提交 `403d798a`（IS 消费协议 v20，build 92，未发 Release）；release 事件 CI run [`53090879411`](https://github.com/slamfinger/VeriCarry/actions/runs/53090879411)（head `d3681379`）13 个 job 全 success。跨进程语义连续性、KV 失效后续接、物理前缀增量复用、Digest 证据边界四类关键实验的**精简验收摘要与版本绑定**见产品证据桥 [docs/acceptance/](acceptance/README.md)（2027-01-01 建立）；本页下方 2026-12-27 基线及更早条目保留为历史。
+**2027-01-02 补**：当前发布已到 `v2.2.8-94`（tag `v2.2.8-94` → `397890ca`，DMG `VeriCarry-v2.2.8-94-e0005f9a.dmg`，23,971,000 bytes，SHA-256 `161c8c82…e4f51`，可执行文件 `e0005f9a…0ac7`，ad-hoc），见 [RELEASE.md](../RELEASE.md) 与 [PACK 94](releases/PACK_v2.2.8-build94_20270102.md)；构建 94 = 91 之后首个发布构建（`4a25c0a3` … `ac577355` 九轮代码审核修复—复核、GGUF/llama.cpp 第二载体、三层统一实验证据桥、IS 消费协议 v20 与 `ESISRefinement` 拆分；92–93 未发布）；release 事件 CI run [`53194673578`](https://github.com/slamfinger/VeriCarry/actions/runs/53194673578) 13 个 job 全 success，push run [`53180994609`](https://github.com/slamfinger/VeriCarry/actions/runs/53180994609)（head `d1d3e656`）12 success + 1 skipped；build 94 打包记录未含真模型请求读数（PACK 94「未证 / 边界」），本页与 [docs/acceptance/](acceptance/README.md) 的读数仍绑定 build 93。
 
 ## 1. 层级口径
 
