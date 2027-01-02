@@ -26,7 +26,7 @@ jobs:
       - name: Open source audit
         run: tools/open_source_audit.sh
       - name: Validate the release tooling
-        run: python3 -m py_compile tools/png_text_chunks.py tools/release_sanitize.py tools/release_staging_audit.py tools/release_artifact_audit.py tools/release_chain.py tools/release_manifest.py tools/ruling_landings.py tools/golden/build_fixtures.py tools/test_release_sanitize.py tools/test_release_staging_audit.py tools/test_repository_png_controls.py tools/test_release_chain.py tools/test_release_manifest.py tools/test_ruling_landings.py
+        run: python3 -m py_compile tools/png_text_chunks.py tools/release_sanitize.py tools/release_staging_audit.py tools/release_artifact_audit.py tools/release_chain.py tools/release_manifest.py tools/ruling_landings.py tools/golden/build_fixtures.py tools/vkpkg-verify.py tools/test_release_sanitize.py tools/test_release_staging_audit.py tools/test_repository_png_controls.py tools/test_release_chain.py tools/test_release_manifest.py tools/test_ruling_landings.py
       - name: Golden fixtures rebuild byte-for-byte
         # tools/golden/ is the Phase A corpus for the Knowledge Package wire format
         # (KNOWLEDGE_PACKAGE_SPEC v0.3.2). --check rebuilds in memory and diffs, so a
@@ -34,6 +34,12 @@ jobs:
         run: |
           python3 -c "import cryptography" 2>/dev/null || python3 -m pip install --quiet --break-system-packages cryptography
           python3 tools/golden/build_fixtures.py --check
+      - name: Knowledge package reference verifier (golden corpus + RFC 8785 vectors)
+        # The independent Python implementation of vkpkg/0.1 (Phase B / W4). It
+        # reads the same golden corpus and the same vector file the Swift
+        # Package Core reads, so a corpus edit that only one side understands
+        # fails here as well as in the knowledge-package-core lane.
+        run: python3 tools/vkpkg-verify.py --all
       - name: Show what the tracked tree would add to the manifest
         # Not the verdict -- `check` below is. This prints the exact entry a contributor
         # is missing instead of leaving them with "in neither document", and the empty
@@ -180,6 +186,93 @@ jobs:
         run: |
           echo "SCOPE|Packages/LOCALBCore sources and test target, via native SwiftPM manifest"
           echo "SCOPE|no app integration, transport or real-host claim"
+
+  knowledge-package-core:
+    name: Knowledge package core tests
+    # P0 Phase B (W1/W4): the vkpkg/0.1 wire-format library. A standalone
+    # Swift package with its own manifest — no app linkage, no database, no
+    # network. The lane proves the Swift Package Core against the golden
+    # corpus, the shared RFC 8785 vector file, and the independent Python
+    # reference verifier (T22/T24); the Python side runs in the release-audit
+    # lane above.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+      - name: Derive the case count this lane must execute
+        shell: bash
+        run: |
+          # Positive control: the expectation comes from the tree under test.
+          # Fails closed if the directory is missing or holds no test method.
+          n=$(grep -rc 'func test' Packages/VeriCarryKnowledgePackage/Tests/VeriCarryKnowledgePackageTests/*.swift \
+              | awk -F: '{s += $2} END {print s + 0}')
+          if [ "$n" -le 0 ]; then
+            echo "no test methods found under Packages/VeriCarryKnowledgePackage/Tests" >&2
+            exit 1
+          fi
+          echo "EXPECTED_CASES=$n" >> "$GITHUB_ENV"
+          echo "DISCOVERY|Packages/VeriCarryKnowledgePackage|func_test=$n"
+      - name: Knowledge package core tests
+        shell: bash
+        run: |
+          set -o pipefail
+          swift test --package-path Packages/VeriCarryKnowledgePackage 2>&1 | tee "$RUNNER_TEMP/knowledge-package-core.log"
+      - name: Gate on executed cases, not on the light
+        if: always()
+        shell: bash
+        run: |
+          python3 - "$RUNNER_TEMP/knowledge-package-core.log" "${EXPECTED_CASES:-}" <<'PY'
+          import os, re, sys
+
+          log_path, expected_raw = sys.argv[1], sys.argv[2]
+          def out(tag, detail):
+              print("GATE|%s|%s" % (tag, detail))
+
+          try:
+              expected = int(expected_raw)
+          except ValueError:
+              expected = None
+          if not expected or expected <= 0:
+              out("expected_cases", "absent_or_invalid (raw=%r)" % expected_raw)
+              out("verdict", "NO_EXPECTATION - refusing to judge without a derived count")
+              sys.exit(1)
+
+          if not os.path.isfile(log_path):
+              out("log", "absent")
+              out("verdict", "STEP_NOT_STARTED - the swift test step never produced a log")
+              sys.exit(1)
+          text = open(log_path, errors="replace").read()
+          statuses = re.findall(r"Test Case '[^']*' (passed|failed|skipped) ", text)
+          passed = sum(1 for c in statuses if c == "passed")
+          failed = sum(1 for c in statuses if c == "failed")
+          skipped = sum(1 for c in statuses if c == "skipped")
+          executed = passed + failed + skipped
+          out("expected_cases", str(expected))
+          out("log", "executed=%d passed=%d failed=%d skipped=%d" %
+              (executed, passed, failed, skipped))
+          if executed == 0:
+              for line in [l.strip() for l in text.splitlines() if "error:" in l][:5]:
+                  out("blocked_error", line[:220])
+              out("verdict", "NO_CASES_EXECUTED - this is not a pass and not a skip")
+              sys.exit(1)
+          if executed != expected or skipped != 0:
+              out("verdict", "UNDEREXECUTED - need executed==%d && skipped==0, got "
+                             "executed==%d skipped==%d" % (expected, executed, skipped))
+              sys.exit(1)
+          if failed != 0:
+              out("verdict", "EXECUTED_WITH_FAILURES - %d of %d cases failed" %
+                  (failed, expected))
+              sys.exit(1)
+          out("verdict", "PASS - executed==%d, skipped==0, failed==0" % expected)
+          PY
+      - name: Scope note
+        run: |
+          echo "SCOPE|this lane covers Packages/VeriCarryKnowledgePackage only"
+          echo "SCOPE|Phase B: wire format only, no Publisher/Importer, no v75 migration, no app linkage"
 
   collection-package:
     name: Transcript collection package (${{ matrix.os }})
