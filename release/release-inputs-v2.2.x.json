@@ -2629,6 +2629,14 @@
       "output": "docs/acceptance/DIGEST_EVIDENCE_BOUNDARIES.md"
     },
     {
+      "path": "docs/acceptance/DIGEST_TASK_AB_PREREG_20270102.md",
+      "output": "docs/acceptance/DIGEST_TASK_AB_PREREG_20270102.md"
+    },
+    {
+      "path": "docs/acceptance/DIGEST_TASK_AB_RESULTS_20270102.md",
+      "output": "docs/acceptance/DIGEST_TASK_AB_RESULTS_20270102.md"
+    },
+    {
       "path": "docs/acceptance/ES_IS_PHYSICAL_CONTINUITY.md",
       "output": "docs/acceptance/ES_IS_PHYSICAL_CONTINUITY.md"
     },
@@ -2647,6 +2655,18 @@
     {
       "path": "docs/acceptance/KV_INCREMENTAL_REUSE.md",
       "output": "docs/acceptance/KV_INCREMENTAL_REUSE.md"
+    },
+    {
+      "path": "docs/acceptance/MINIMAX_EVALUATION_20270102.md",
+      "output": "docs/acceptance/MINIMAX_EVALUATION_20270102.md"
+    },
+    {
+      "path": "docs/acceptance/MINIMAX_SUPPLEMENT_PREREG_20270102.md",
+      "output": "docs/acceptance/MINIMAX_SUPPLEMENT_PREREG_20270102.md"
+    },
+    {
+      "path": "docs/acceptance/MINIMAX_SUPPLEMENT_RESULTS_20270102.md",
+      "output": "docs/acceptance/MINIMAX_SUPPLEMENT_RESULTS_20270102.md"
     },
     {
       "path": "docs/acceptance/README.md",
@@ -2787,6 +2807,686 @@
     {
       "path": "docs/acceptance/gguf_carrier_20270101/attempt2/trace_excerpt.log",
       "output": "docs/acceptance/gguf_carrier_20270101/attempt2/trace_excerpt.log"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A1_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A1_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A1_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A1_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A1_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A1_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A1_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A1_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A1_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A1_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A1_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A1_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A1_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A1_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A1_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A1_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A2_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A2_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A2_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A2_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A2_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A2_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A2_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A2_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A2_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A2_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A2_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A2_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A2_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A2_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A2_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A2_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A3_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A3_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A3_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A3_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A3_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A3_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A3_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A3_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A3_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A3_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A3_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A3_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A3_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A3_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/A3_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/A3_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B1_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B1_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B1_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B1_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B1_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B1_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B1_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B1_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B1_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B1_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B1_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B1_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B1_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B1_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B1_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B1_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B2_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B2_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B2_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B2_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B2_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B2_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B2_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B2_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B2_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B2_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B2_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B2_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B2_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B2_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B2_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B2_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B3_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B3_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B3_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B3_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B3_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B3_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B3_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B3_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B3_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B3_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B3_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B3_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B3_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B3_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/B3_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/B3_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C1_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C1_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C1_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C1_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C1_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C1_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C1_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C1_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C1_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C1_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C1_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C1_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C1_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C1_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C1_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C1_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C2_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C2_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C2_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C2_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C2_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C2_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C2_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C2_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C2_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C2_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C2_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C2_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C2_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C2_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C2_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C2_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C3_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C3_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C3_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C3_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C3_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C3_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C3_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C3_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C3_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C3_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C3_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C3_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C3_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C3_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/C3_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/C3_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D1_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D1_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D1_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D1_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D1_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D1_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D1_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D1_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D1_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D1_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D1_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D1_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D1_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D1_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D1_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D1_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D2_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D2_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D2_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D2_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D2_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D2_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D2_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D2_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D2_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D2_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D2_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D2_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D2_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D2_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D2_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D2_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D3_digest_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D3_digest_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D3_digest_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D3_digest_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D3_digest_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D3_digest_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D3_digest_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D3_digest_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D3_raw_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D3_raw_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D3_raw_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D3_raw_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D3_raw_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D3_raw_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/D3_raw_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/ab/D3_raw_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/ab/summary.json",
+      "output": "docs/acceptance/minimax_20270102/ab/summary.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/console.txt",
+      "output": "docs/acceptance/minimax_20270102/x1/console.txt"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g1_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g2_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g3_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g3_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g3_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g3_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g3_3_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g3_3_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g3_3_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g3_3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g3_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g3_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g3_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g4_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g4_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g4_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g4_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g5_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g5_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g5_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g5_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g6_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g6_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g6_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g6_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g7_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g7_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g7_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g7_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g7_3_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g7_3_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g7_3_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g7_3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g7_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g7_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/g7_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1/g7_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/identity.json",
+      "output": "docs/acceptance/minimax_20270102/x1/identity.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1/summary.json",
+      "output": "docs/acceptance/minimax_20270102/x1/summary.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/console.txt",
+      "output": "docs/acceptance/minimax_20270102/x1b/console.txt"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g1_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g2_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g3_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g3_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g3_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g3_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g3_3_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g3_3_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g3_3_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g3_3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g3_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g3_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g3_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g4_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g4_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g4_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g4_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g5_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g5_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g5_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g5_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g6_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g6_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g6_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g6_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g7_req.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g7_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/g7_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/g7_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/identity.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/identity.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x1b/summary.json",
+      "output": "docs/acceptance/minimax_20270102/x1b/summary.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/console.txt",
+      "output": "docs/acceptance/minimax_20270102/x2/console.txt"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc1_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc1_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc1_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc1_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc1_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc1_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc1_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc1_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc1_abort.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc1_abort.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc1_retry_req.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc1_retry_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc1_retry_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc1_retry_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc2_1_req.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc2_1_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc2_1_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc2_1_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc2_2_req.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc2_2_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc2_2_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc2_2_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc2_abort.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc2_abort.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc2_retry_req.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc2_retry_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc2_retry_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc2_retry_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc3n_req.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc3n_req.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/dc3n_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x2/dc3n_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/identity.json",
+      "output": "docs/acceptance/minimax_20270102/x2/identity.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x2/summary.json",
+      "output": "docs/acceptance/minimax_20270102/x2/summary.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x3/console.txt",
+      "output": "docs/acceptance/minimax_20270102/x3/console.txt"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x3/i1_roots_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x3/i1_roots_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x3/i2_search_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x3/i2_search_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x3/i3_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x3/i3_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x3/i4_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x3/i4_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x3/i5_reconcile_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x3/i5_reconcile_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x3/i6_resp.json",
+      "output": "docs/acceptance/minimax_20270102/x3/i6_resp.json"
+    },
+    {
+      "path": "docs/acceptance/minimax_20270102/x3/summary.json",
+      "output": "docs/acceptance/minimax_20270102/x3/summary.json"
     },
     {
       "path": "docs/acceptance/three_layer_20270101/attempt10/s0_exe_sha.txt",
@@ -3725,8 +4425,16 @@
       "output": "tools/dev_install.sh"
     },
     {
+      "path": "tools/digest_ab_eval.py",
+      "output": "tools/digest_ab_eval.py"
+    },
+    {
       "path": "tools/digest_metrics.py",
       "output": "tools/digest_metrics.py"
+    },
+    {
+      "path": "tools/disconnect_retry_probe.py",
+      "output": "tools/disconnect_retry_probe.py"
     },
     {
       "path": "tools/gguf_carrier_probe.py",
@@ -3963,6 +4671,10 @@
     {
       "path": "tools/run_isolated_tests.sh",
       "output": "tools/run_isolated_tests.sh"
+    },
+    {
+      "path": "tools/source_invalidation_probe.py",
+      "output": "tools/source_invalidation_probe.py"
     },
     {
       "path": "tools/test_release_chain.py",

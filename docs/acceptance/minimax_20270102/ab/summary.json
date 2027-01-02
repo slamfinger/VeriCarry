@@ -1,0 +1,1292 @@
+{
+ "time": "2027-01-02 21:27:29",
+ "tasks": 12,
+ "calls": [
+  {
+   "task": "A1",
+   "family": "A_short_code",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-A1-1",
+   "http": 200,
+   "wall_s": 16.55,
+   "usage": {
+    "prompt": 2988,
+    "cached": 0,
+    "comp": 649
+   },
+   "reasoning_len": 2013,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-A1X7",
+   "class": "pass",
+   "content_head": "VCAB-A1X7"
+  },
+  {
+   "task": "A1",
+   "family": "A_short_code",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-A1-2",
+   "http": 200,
+   "wall_s": 9.66,
+   "usage": {
+    "prompt": 3176,
+    "cached": 0,
+    "comp": 353
+   },
+   "reasoning_len": 1150,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-A1X7",
+   "class": "pass",
+   "content_head": "VCAB-A1X7"
+  },
+  {
+   "task": "A1",
+   "family": "A_short_code",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-A1",
+   "http": 200,
+   "wall_s": 11.99,
+   "usage": {
+    "prompt": 2988,
+    "cached": 2984,
+    "comp": 649
+   },
+   "reasoning_len": 2013,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-A1X7",
+   "class": "pass",
+   "content_head": "VCAB-A1X7"
+  },
+  {
+   "task": "A1",
+   "family": "A_short_code",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-A1",
+   "http": 200,
+   "wall_s": 22.49,
+   "usage": {
+    "prompt": 3025,
+    "cached": 0,
+    "comp": 1060
+   },
+   "reasoning_len": 3600,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-A1X7",
+   "class": "pass",
+   "content_head": "VCAB-A1X7"
+  },
+  {
+   "task": "A2",
+   "family": "A_short_code",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-A2-1",
+   "http": 200,
+   "wall_s": 54.1,
+   "usage": {
+    "prompt": 2988,
+    "cached": 2472,
+    "comp": 2726
+   },
+   "reasoning_len": 5249,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-B2K9",
+   "class": "pass",
+   "content_head": "VCAB-B2K9"
+  },
+  {
+   "task": "A2",
+   "family": "A_short_code",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-A2-2",
+   "http": 200,
+   "wall_s": 30.88,
+   "usage": {
+    "prompt": 3123,
+    "cached": 0,
+    "comp": 1325
+   },
+   "reasoning_len": 5305,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-B2K9",
+   "class": "pass",
+   "content_head": "VCAB-B2K9"
+  },
+  {
+   "task": "A2",
+   "family": "A_short_code",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-A2",
+   "http": 200,
+   "wall_s": 56.3,
+   "usage": {
+    "prompt": 2988,
+    "cached": 2984,
+    "comp": 2726
+   },
+   "reasoning_len": 5249,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-B2K9",
+   "class": "pass",
+   "content_head": "VCAB-B2K9"
+  },
+  {
+   "task": "A2",
+   "family": "A_short_code",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-A2",
+   "http": 200,
+   "wall_s": 89.88,
+   "usage": {
+    "prompt": 3197,
+    "cached": 0,
+    "comp": 4096
+   },
+   "reasoning_len": 9564,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-B2K9",
+   "class": "empty",
+   "content_head": ""
+  },
+  {
+   "task": "A3",
+   "family": "A_short_code",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-A3-1",
+   "http": 200,
+   "wall_s": 9.39,
+   "usage": {
+    "prompt": 2988,
+    "cached": 2472,
+    "comp": 410
+   },
+   "reasoning_len": 1248,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-C3M4",
+   "class": "pass",
+   "content_head": "VCAB-C3M4"
+  },
+  {
+   "task": "A3",
+   "family": "A_short_code",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-A3-2",
+   "http": 200,
+   "wall_s": 92.85,
+   "usage": {
+    "prompt": 3197,
+    "cached": 0,
+    "comp": 4096
+   },
+   "reasoning_len": 7773,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-C3M4",
+   "class": "empty",
+   "content_head": ""
+  },
+  {
+   "task": "A3",
+   "family": "A_short_code",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-A3",
+   "http": 200,
+   "wall_s": 8.61,
+   "usage": {
+    "prompt": 2988,
+    "cached": 2984,
+    "comp": 410
+   },
+   "reasoning_len": 1248,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-C3M4",
+   "class": "pass",
+   "content_head": "VCAB-C3M4"
+  },
+  {
+   "task": "A3",
+   "family": "A_short_code",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-A3",
+   "http": 200,
+   "wall_s": 46.96,
+   "usage": {
+    "prompt": 3134,
+    "cached": 0,
+    "comp": 2043
+   },
+   "reasoning_len": 5291,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "VCAB-C3M4",
+   "class": "wrong_code",
+   "content_head": "VCAB-A1X7"
+  },
+  {
+   "task": "B1",
+   "family": "B_list3",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-B1-1",
+   "http": 200,
+   "wall_s": 58.77,
+   "usage": {
+    "prompt": 2016,
+    "cached": 0,
+    "comp": 2565
+   },
+   "reasoning_len": 6295,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": [
+    "BL01-AAA1",
+    "BL01-BBB2",
+    "BL01-CCC3"
+   ],
+   "class": "pass",
+   "content_head": "BL01-AAA1、BL01-BBB2、BL01-CCC3"
+  },
+  {
+   "task": "B1",
+   "family": "B_list3",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-B1-2",
+   "http": 200,
+   "wall_s": 93.79,
+   "usage": {
+    "prompt": 3123,
+    "cached": 0,
+    "comp": 3840
+   },
+   "reasoning_len": 9451,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "BL01-BBB2",
+   "class": "pass",
+   "content_head": "BL01-BBB2"
+  },
+  {
+   "task": "B1",
+   "family": "B_list3",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-B1",
+   "http": 200,
+   "wall_s": 14.96,
+   "usage": {
+    "prompt": 2255,
+    "cached": 0,
+    "comp": 543
+   },
+   "reasoning_len": 1674,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": [
+    "BL01-AAA1",
+    "BL01-BBB2",
+    "BL01-CCC3"
+   ],
+   "class": "pass",
+   "content_head": "BL01-AAA1、BL01-BBB2、BL01-CCC3"
+  },
+  {
+   "task": "B1",
+   "family": "B_list3",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-B1",
+   "http": 200,
+   "wall_s": 75.54,
+   "usage": {
+    "prompt": 3150,
+    "cached": 0,
+    "comp": 3176
+   },
+   "reasoning_len": 6657,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "BL01-BBB2",
+   "class": "pass",
+   "content_head": "BL01-BBB2"
+  },
+  {
+   "task": "B2",
+   "family": "B_list3",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-B2-1",
+   "http": 200,
+   "wall_s": 38.12,
+   "usage": {
+    "prompt": 2313,
+    "cached": 0,
+    "comp": 1559
+   },
+   "reasoning_len": 4447,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": [
+    "BL02-DDD1",
+    "BL02-EEE2",
+    "BL02-FFF3"
+   ],
+   "class": "pass",
+   "content_head": "BL02-DDD1、BL02-EEE2、BL02-FFF3"
+  },
+  {
+   "task": "B2",
+   "family": "B_list3",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-B2-2",
+   "http": 200,
+   "wall_s": 84.89,
+   "usage": {
+    "prompt": 3152,
+    "cached": 0,
+    "comp": 3500
+   },
+   "reasoning_len": 10295,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "BL02-EEE2",
+   "class": "wrong_code",
+   "content_head": "BL01-BBB2"
+  },
+  {
+   "task": "B2",
+   "family": "B_list3",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-B2",
+   "http": 200,
+   "wall_s": 17.35,
+   "usage": {
+    "prompt": 2428,
+    "cached": 0,
+    "comp": 621
+   },
+   "reasoning_len": 2137,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": [
+    "BL02-DDD1",
+    "BL02-EEE2",
+    "BL02-FFF3"
+   ],
+   "class": "pass",
+   "content_head": "BL02-DDD1、BL02-EEE2、BL02-FFF3"
+  },
+  {
+   "task": "B2",
+   "family": "B_list3",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-B2",
+   "http": 200,
+   "wall_s": 102.79,
+   "usage": {
+    "prompt": 3177,
+    "cached": 0,
+    "comp": 4096
+   },
+   "reasoning_len": 8699,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "BL02-EEE2",
+   "class": "empty",
+   "content_head": ""
+  },
+  {
+   "task": "B3",
+   "family": "B_list3",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-B3-1",
+   "http": 200,
+   "wall_s": 19.76,
+   "usage": {
+    "prompt": 2481,
+    "cached": 0,
+    "comp": 708
+   },
+   "reasoning_len": 2466,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": [
+    "BL03-GGG1",
+    "BL03-HHH2",
+    "BL03-III3"
+   ],
+   "class": "pass",
+   "content_head": "BL03-GGG1、BL03-HHH2、BL03-III3"
+  },
+  {
+   "task": "B3",
+   "family": "B_list3",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-B3-2",
+   "http": 200,
+   "wall_s": 102.32,
+   "usage": {
+    "prompt": 3057,
+    "cached": 0,
+    "comp": 4096
+   },
+   "reasoning_len": 10083,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "BL03-HHH2",
+   "class": "empty",
+   "content_head": ""
+  },
+  {
+   "task": "B3",
+   "family": "B_list3",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-B3",
+   "http": 200,
+   "wall_s": 20.53,
+   "usage": {
+    "prompt": 2571,
+    "cached": 0,
+    "comp": 719
+   },
+   "reasoning_len": 2152,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": [
+    "BL03-GGG1",
+    "BL03-HHH2",
+    "BL03-III3"
+   ],
+   "class": "pass",
+   "content_head": "BL03-GGG1、BL03-HHH2、BL03-III3"
+  },
+  {
+   "task": "B3",
+   "family": "B_list3",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-B3",
+   "http": 200,
+   "wall_s": 103.05,
+   "usage": {
+    "prompt": 2998,
+    "cached": 0,
+    "comp": 4096
+   },
+   "reasoning_len": 10409,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "BL03-HHH2",
+   "class": "empty",
+   "content_head": ""
+  },
+  {
+   "task": "C1",
+   "family": "C_long_question_detail",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-C1-1",
+   "http": 200,
+   "wall_s": 18.71,
+   "usage": {
+    "prompt": 3012,
+    "cached": 0,
+    "comp": 614
+   },
+   "reasoning_len": 1770,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ01-ALFA",
+   "class": "pass",
+   "content_head": "EQ01-ALFA"
+  },
+  {
+   "task": "C1",
+   "family": "C_long_question_detail",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-C1-2",
+   "http": 200,
+   "wall_s": 12.03,
+   "usage": {
+    "prompt": 3305,
+    "cached": 0,
+    "comp": 312
+   },
+   "reasoning_len": 790,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ01-BETA",
+   "class": "pass",
+   "content_head": "EQ01-BETA"
+  },
+  {
+   "task": "C1",
+   "family": "C_long_question_detail",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-C1",
+   "http": 200,
+   "wall_s": 14.77,
+   "usage": {
+    "prompt": 3012,
+    "cached": 3008,
+    "comp": 614
+   },
+   "reasoning_len": 1770,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ01-ALFA",
+   "class": "pass",
+   "content_head": "EQ01-ALFA"
+  },
+  {
+   "task": "C1",
+   "family": "C_long_question_detail",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-C1",
+   "http": 200,
+   "wall_s": 20.65,
+   "usage": {
+    "prompt": 3357,
+    "cached": 0,
+    "comp": 663
+   },
+   "reasoning_len": 2068,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ01-BETA",
+   "class": "pass",
+   "content_head": "EQ01-BETA"
+  },
+  {
+   "task": "C2",
+   "family": "C_long_question_detail",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-C2-1",
+   "http": 200,
+   "wall_s": 13.88,
+   "usage": {
+    "prompt": 3015,
+    "cached": 2496,
+    "comp": 540
+   },
+   "reasoning_len": 1783,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ02-ALFA2",
+   "class": "pass",
+   "content_head": "EQ02-ALFA2"
+  },
+  {
+   "task": "C2",
+   "family": "C_long_question_detail",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-C2-2",
+   "http": 200,
+   "wall_s": 11.82,
+   "usage": {
+    "prompt": 3309,
+    "cached": 0,
+    "comp": 299
+   },
+   "reasoning_len": 1076,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ02-BETA2",
+   "class": "pass",
+   "content_head": "EQ02-BETA2"
+  },
+  {
+   "task": "C2",
+   "family": "C_long_question_detail",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-C2",
+   "http": 200,
+   "wall_s": 13.06,
+   "usage": {
+    "prompt": 3015,
+    "cached": 3011,
+    "comp": 540
+   },
+   "reasoning_len": 1783,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ02-ALFA2",
+   "class": "pass",
+   "content_head": "EQ02-ALFA2"
+  },
+  {
+   "task": "C2",
+   "family": "C_long_question_detail",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-C2",
+   "http": 200,
+   "wall_s": 28.98,
+   "usage": {
+    "prompt": 3361,
+    "cached": 0,
+    "comp": 997
+   },
+   "reasoning_len": 3155,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ02-BETA2",
+   "class": "pass",
+   "content_head": "EQ02-BETA2"
+  },
+  {
+   "task": "C3",
+   "family": "C_long_question_detail",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-C3-1",
+   "http": 200,
+   "wall_s": 12.42,
+   "usage": {
+    "prompt": 3015,
+    "cached": 2499,
+    "comp": 484
+   },
+   "reasoning_len": 1295,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ03-ALFA3",
+   "class": "pass",
+   "content_head": "EQ03-ALFA3"
+  },
+  {
+   "task": "C3",
+   "family": "C_long_question_detail",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-C3-2",
+   "http": 200,
+   "wall_s": 23.48,
+   "usage": {
+    "prompt": 3309,
+    "cached": 0,
+    "comp": 695
+   },
+   "reasoning_len": 2101,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ03-BETA3",
+   "class": "pass",
+   "content_head": "EQ03-BETA3"
+  },
+  {
+   "task": "C3",
+   "family": "C_long_question_detail",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-C3",
+   "http": 200,
+   "wall_s": 12.54,
+   "usage": {
+    "prompt": 3015,
+    "cached": 3011,
+    "comp": 484
+   },
+   "reasoning_len": 1295,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ03-ALFA3",
+   "class": "pass",
+   "content_head": "EQ03-ALFA3"
+  },
+  {
+   "task": "C3",
+   "family": "C_long_question_detail",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-C3",
+   "http": 200,
+   "wall_s": 17.94,
+   "usage": {
+    "prompt": 3361,
+    "cached": 0,
+    "comp": 524
+   },
+   "reasoning_len": 1845,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "EQ03-BETA3",
+   "class": "pass",
+   "content_head": "EQ03-BETA3"
+  },
+  {
+   "task": "D1",
+   "family": "D_long_answer_tail",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-D1-1",
+   "http": 200,
+   "wall_s": 67.66,
+   "usage": {
+    "prompt": 2207,
+    "cached": 0,
+    "comp": 2519
+   },
+   "reasoning_len": 3341,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D1-9F2K",
+   "class": "pass",
+   "content_head": "在当前的软件工程与AI模型部署环境中，我们持续面临代码积压、CI流程瓶颈、标签管理混乱、工具加载冗余以及模型推理延迟等多重挑战。针对这些问题，采取了一系列系统化措施以提升效率与可靠性。首先，在PR积压清理方面，通过治理CI队列，取消被替换的"
+  },
+  {
+   "task": "D1",
+   "family": "D_long_answer_tail",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-D1-2",
+   "http": 200,
+   "wall_s": 111.56,
+   "usage": {
+    "prompt": 2480,
+    "cached": 0,
+    "comp": 4096
+   },
+   "reasoning_len": 10281,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D1-9F2K",
+   "class": "empty",
+   "content_head": ""
+  },
+  {
+   "task": "D1",
+   "family": "D_long_answer_tail",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-D1",
+   "http": 200,
+   "wall_s": 71.33,
+   "usage": {
+    "prompt": 2381,
+    "cached": 0,
+    "comp": 2758
+   },
+   "reasoning_len": 6061,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D1-9F2K",
+   "class": "pass",
+   "content_head": "本项目在近期的迭代中系统化地解决了代码积压、CI 流程瓶颈、标签管理混乱以及工具加载冗余等多项挑战。首先，对 16 个积压的 PR 进行清理，采用 CI 队列治理策略，取消了 53 个被旧 head 替换的跑位，并让 PR #312 通过更"
+  },
+  {
+   "task": "D1",
+   "family": "D_long_answer_tail",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-D1",
+   "http": 200,
+   "wall_s": 106.1,
+   "usage": {
+    "prompt": 2418,
+    "cached": 0,
+    "comp": 4096
+   },
+   "reasoning_len": 9870,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D1-9F2K",
+   "class": "empty",
+   "content_head": ""
+  },
+  {
+   "task": "D2",
+   "family": "D_long_answer_tail",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-D2-1",
+   "http": 200,
+   "wall_s": 78.26,
+   "usage": {
+    "prompt": 2791,
+    "cached": 0,
+    "comp": 2724
+   },
+   "reasoning_len": 5801,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D2-7Q3M",
+   "class": "pass",
+   "content_head": "在本次迭代周期内，我们系统化地解决了代码积压、CI 流程瓶颈、标签管理混乱以及工具加载冗余等多项关键挑战。首先，对 16 个积压的 PR 进行清理，采用 CI 队列治理策略，取消了 53 个被旧 head 替换的跑位，并通过更严格的合并门槛"
+  },
+  {
+   "task": "D2",
+   "family": "D_long_answer_tail",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-D2-2",
+   "http": 200,
+   "wall_s": 113.66,
+   "usage": {
+    "prompt": 2875,
+    "cached": 0,
+    "comp": 4096
+   },
+   "reasoning_len": 11247,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D2-7Q3M",
+   "class": "empty",
+   "content_head": ""
+  },
+  {
+   "task": "D2",
+   "family": "D_long_answer_tail",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-D2",
+   "http": 200,
+   "wall_s": 71.25,
+   "usage": {
+    "prompt": 3201,
+    "cached": 0,
+    "comp": 2612
+   },
+   "reasoning_len": 6367,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D2-7Q3M",
+   "class": "pass",
+   "content_head": "本次迭代周期中，团队围绕代码积压、CI 流程瓶颈、标签管理混乱以及工具加载冗余等关键挑战展开系统化治理。首先，对 16 个积压的 PR 实施清理，采用 CI 队列治理策略，取消了 53 个被旧 head 替换的跑位，并通过更严格的合并门槛让"
+  },
+  {
+   "task": "D2",
+   "family": "D_long_answer_tail",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-D2",
+   "http": 200,
+   "wall_s": 99.27,
+   "usage": {
+    "prompt": 2680,
+    "cached": 0,
+    "comp": 3560
+   },
+   "reasoning_len": 11141,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D2-7Q3M",
+   "class": "wrong_code",
+   "content_head": "VCAB-B2K9"
+  },
+  {
+   "task": "D3",
+   "family": "D_long_answer_tail",
+   "arm": "raw",
+   "step": 1,
+   "session": "vcab-r-D3-1",
+   "http": 200,
+   "wall_s": 61.61,
+   "usage": {
+    "prompt": 3103,
+    "cached": 0,
+    "comp": 2082
+   },
+   "reasoning_len": 3868,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D3-4R8N",
+   "class": "pass",
+   "content_head": "本次迭代围绕代码积压、CI 流程瓶颈、标签管理混乱以及工具加载冗余四大挑战展开系统化治理。首先，对 16 个积压的 PR 进行清理，采用 CI 队列治理策略，取消了 53 个被旧 head 替换的跑位，并通过更严格的合并门槛让 PR #31"
+  },
+  {
+   "task": "D3",
+   "family": "D_long_answer_tail",
+   "arm": "raw",
+   "step": 2,
+   "session": "vcab-r-D3-2",
+   "http": 200,
+   "wall_s": 108.85,
+   "usage": {
+    "prompt": 3005,
+    "cached": 0,
+    "comp": 4096
+   },
+   "reasoning_len": 11129,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D3-4R8N",
+   "class": "empty",
+   "content_head": ""
+  },
+  {
+   "task": "D3",
+   "family": "D_long_answer_tail",
+   "arm": "digest",
+   "step": 1,
+   "session": "vcab-d-D3",
+   "http": 200,
+   "wall_s": 75.88,
+   "usage": {
+    "prompt": 3113,
+    "cached": 0,
+    "comp": 2708
+   },
+   "reasoning_len": 4897,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D3-4R8N",
+   "class": "pass",
+   "content_head": "本次迭代围绕四大挑战展开系统化治理：代码积压、CI 流程瓶颈、标签管理混乱以及工具加载冗余。首先，对 16 个积压的 PR 进行清理，采用 CI 队列治理策略，取消了 53 个被旧 head 替换的跑位，并通过更严格的合并门槛让 PR #3"
+  },
+  {
+   "task": "D3",
+   "family": "D_long_answer_tail",
+   "arm": "digest",
+   "step": 2,
+   "session": "vcab-d-D3",
+   "http": 200,
+   "wall_s": 112.98,
+   "usage": {
+    "prompt": 2947,
+    "cached": 0,
+    "comp": 4096
+   },
+   "reasoning_len": 13868,
+   "answer_reuse": null,
+   "model_calls": null,
+   "expected": "TAIL-D3-4R8N",
+   "class": "empty",
+   "content_head": ""
+  }
+ ],
+ "apparatus_ok": true,
+ "apparatus": [
+  {
+   "check": "A1 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "A1 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "A2 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "A2 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "A3 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "A3 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "B1 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "B1 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "B2 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "B2 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "B3 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "B3 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "C1 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "C1 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "C2 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "C2 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "C3 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "C3 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "D1 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "D1 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "D2 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "D2 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "D3 digest arm step2 substituted (folded>0)",
+   "ok": true,
+   "detail": "folded=[1, 1]"
+  },
+  {
+   "check": "D3 raw arm step2 kept original",
+   "ok": true,
+   "detail": "gate=[(0, 'keep_original'), (0, 'keep_original')] spans=[]"
+  },
+  {
+   "check": "no answer_reuse in any call",
+   "ok": true,
+   "detail": "reuse_calls=0"
+  },
+  {
+   "check": "every call HTTP 200",
+   "ok": true,
+   "detail": "non200=0"
+  }
+ ],
+ "by_arm_step2": {
+  "raw": {
+   "n": 12,
+   "pass": 6,
+   "classes": {
+    "empty": 5,
+    "pass": 6,
+    "wrong_code": 1
+   },
+   "prompt_mean": 3092.6,
+   "prompt_median": 3137.5,
+   "comp_mean": 2567.0,
+   "cached_mean": 0.0,
+   "wall_median_s": 88.87
+  },
+  "digest": {
+   "n": 12,
+   "pass": 5,
+   "classes": {
+    "empty": 5,
+    "pass": 5,
+    "wrong_code": 2
+   },
+   "prompt_mean": 3067.1,
+   "prompt_median": 3142.0,
+   "comp_mean": 2708.6,
+   "cached_mean": 0.0,
+   "wall_median_s": 82.71
+  }
+ },
+ "by_family_step2": {
+  "A_short_code": {
+   "raw": {
+    "n": 3,
+    "pass": 2,
+    "classes": {
+     "empty": 1,
+     "pass": 2
+    },
+    "prompt_mean": 3165.3,
+    "prompt_median": 3176,
+    "comp_mean": 1924.7,
+    "cached_mean": 0.0,
+    "wall_median_s": 30.88
+   },
+   "digest": {
+    "n": 3,
+    "pass": 1,
+    "classes": {
+     "empty": 1,
+     "pass": 1,
+     "wrong_code": 1
+    },
+    "prompt_mean": 3118.7,
+    "prompt_median": 3134,
+    "comp_mean": 2399.7,
+    "cached_mean": 0.0,
+    "wall_median_s": 46.96
+   }
+  },
+  "B_list3": {
+   "raw": {
+    "n": 3,
+    "pass": 1,
+    "classes": {
+     "empty": 1,
+     "pass": 1,
+     "wrong_code": 1
+    },
+    "prompt_mean": 3110.7,
+    "prompt_median": 3123,
+    "comp_mean": 3812.0,
+    "cached_mean": 0.0,
+    "wall_median_s": 93.79
+   },
+   "digest": {
+    "n": 3,
+    "pass": 1,
+    "classes": {
+     "empty": 2,
+     "pass": 1
+    },
+    "prompt_mean": 3108.3,
+    "prompt_median": 3150,
+    "comp_mean": 3789.3,
+    "cached_mean": 0.0,
+    "wall_median_s": 102.79
+   }
+  },
+  "C_long_question_detail": {
+   "raw": {
+    "n": 3,
+    "pass": 3,
+    "classes": {
+     "pass": 3
+    },
+    "prompt_mean": 3307.7,
+    "prompt_median": 3309,
+    "comp_mean": 435.3,
+    "cached_mean": 0.0,
+    "wall_median_s": 12.03
+   },
+   "digest": {
+    "n": 3,
+    "pass": 3,
+    "classes": {
+     "pass": 3
+    },
+    "prompt_mean": 3359.7,
+    "prompt_median": 3361,
+    "comp_mean": 728.0,
+    "cached_mean": 0.0,
+    "wall_median_s": 20.65
+   }
+  },
+  "D_long_answer_tail": {
+   "raw": {
+    "n": 3,
+    "pass": 0,
+    "classes": {
+     "empty": 3
+    },
+    "prompt_mean": 2786.7,
+    "prompt_median": 2875,
+    "comp_mean": 4096.0,
+    "cached_mean": 0.0,
+    "wall_median_s": 111.56
+   },
+   "digest": {
+    "n": 3,
+    "pass": 0,
+    "classes": {
+     "empty": 2,
+     "wrong_code": 1
+    },
+    "prompt_mean": 2681.7,
+    "prompt_median": 2680,
+    "comp_mean": 3917.3,
+    "cached_mean": 0.0,
+    "wall_median_s": 106.1
+   }
+  }
+ },
+ "by_arm_step1": {
+  "raw": {
+   "n": 12,
+   "pass": 12,
+   "classes": {
+    "pass": 12
+   },
+   "prompt_mean": 2743.1,
+   "prompt_median": 2988.0,
+   "comp_mean": 1465.0,
+   "cached_mean": 828.2,
+   "wall_median_s": 28.94
+  },
+  "digest": {
+   "n": 12,
+   "pass": 12,
+   "classes": {
+    "pass": 12
+   },
+   "prompt_mean": 2829.6,
+   "prompt_median": 2988.0,
+   "comp_mean": 1282.0,
+   "cached_mean": 1498.5,
+   "wall_median_s": 16.16
+  }
+ }
+}

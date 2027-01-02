@@ -1,0 +1,9 @@
+PASS  I0 /v1/models local loaded (engine=llama) :: http=200 state=loaded engine=llama serves=LiquidAI/LFM2.5-24B-A2B-GGUF
+PASS  I1 PUT /v1/vericarry/roots registers root and settles content :: http=200 root_id=work-000000006bd2f551 content_settle={'invalidated_settlements': 0, 'deduplicated': 0, 'settled': 1, 'changed': 0, 'skipped': 0, 'reused': 0, 'objects_created': 1, 'scanned': 1, 'removed': 0}
+PASS  I2 search returns an item containing the code :: http=200 items=1 kinds=['file']
+PASS  I3 real generation answers with the file code (no answer_reuse) :: http=200 answer='VCMM-B8F2' vericarry={"generation": {"applied": true, "top_p": 0.9, "min_p": 0.05, "repeat_penalty": 1.05, "temperature": 0, "presence_penalty": 0, "top_k": 20}}
+PASS  I4 identical repeat: answer_reuse=true, model_calls=0, no risk_notices :: http=200 answer_reuse=True model_calls=0 risk_notices=None
+FAIL  I5 reconcile after rewrite: changed>=1, invalidated_settlements>=1 :: http=200 changed=1 invalidated=0 scanned=1 settled_roots=1
+FAIL  I6 reuse after invalidation carries risk_notices (invalidated, plan.md) and keeps the answer :: http=200 answer_reuse=True model_calls=0 codes=['invalidated', 'upstream_invalidated'] details='source-item-revision:da53b41f-fd99-4e6f-83b1-8bfdce6bb093 source-item-revision:da53b41f-fd99-4e6f-83b1-8bfdce6bb093' same_answer=True
+
+5 of 7 checks passed

@@ -1,0 +1,25 @@
+PASS  G0 /v1/models 200, local loaded, engine=llama, serves=GGUF model :: http=200 state=loaded engine=llama serves=LiquidAI/LFM2.5-24B-A2B-GGUF
+PASS  G0 one llama-server child with --cache-prompt serving the GGUF :: servers=[('97233', '<HOME>/.vericarry/bin/llama-server --model <HOME>/.cache/huggingface/hub/models--LiquidAI--LFM2.5-24B-A2')]
+PASS  G1 real generation (no answer_reuse, prompt>0, completion>0, llama.cpp activity) :: http=200 usage={'prompt': 3152, 'cached': 0, 'comp': 582} answer='VCG-F6D8' llama_activity=3 render=None
+PASS  G2 digest transition = first inconsistency (cached=0, digest span folded, tool_call) :: http=200 tool_call=WQaY41GTZntPsXMSw8BNEM7N2rJQtR6s usage={'prompt': 3135, 'cached': 0, 'comp': 125} digest_spans=[1, 1]
+PASS  G3 tool-leg continuation reuses prefix (cached_tokens>0, append) :: http=200 usage={'prompt': 3170, 'cached': 2619, 'comp': 774} render={'prev': 3, 'cur': 5, 'lcp': 3, 'action': 'append'}
+PASS  G3.2 repeated tool-leg continuation reuses prefix :: http=200 usage={'prompt': 3228, 'cached': 3166, 'comp': 1717} render={'prev': 5, 'cur': 7, 'lcp': 5, 'action': 'append'}
+PASS  G3.3 repeated tool-leg continuation reuses prefix :: http=200 usage={'prompt': 3258, 'cached': 3224, 'comp': 3651} render={'prev': 7, 'cur': 9, 'lcp': 7, 'action': 'append'}
+PASS  G3a exactly one VeriCarry pid before SIGKILL :: pids=['78371']
+PASS  G3a kill -9 accepted (rc=0) :: pid=78371 rc=0 err=''
+PASS  G3a old pid gone after SIGKILL :: old_pid=78371 alive=False
+PASS  G3a listener closed after SIGKILL (GET /v1/models not 200) :: http=0
+PASS  G3b app restarted and listener back :: http=200 after_s=1.3
+PASS  G3b new process: exactly one pid and pid != old pid :: before=78371 after=['97561']
+PASS  G3b restarted process runs the same executable (sha256 equal) :: before=e0005f9a32c5c21a after=e0005f9a32c5c21a exe=/Applications/VeriCarry.app/Contents/MacOS/VeriCarry
+PASS  G3b fresh process starts cold: local.state != loaded before models/load :: state='on_disk'
+PASS  G3c local GGUF model loaded after restart :: state=loaded
+PASS  G3c engine restarted: one llama-server, new pid != old llama-server pid :: before=97233 after=['97571']
+PASS  G4 after SIGKILL: answer_reuse=true, model_calls=0, same answer, no llama.cpp activity :: answer_reuse=True model_calls=0 settlement=33257934-C6E4-4023-9D22-50D99F5E1C1F same_answer=True llama_activity=0 usage=None
+PASS  G5 negative control: no answer_reuse, real generation (cached=0, llama activity) :: http=200 answer='' usage={'prompt': 3151, 'cached': 0, 'comp': 4096} llama_activity=27
+FAIL  G6 post-restart digest transition (cached=0, digest span folded, tool_call) :: http=200 tool_call=ZEcPZwdXn6NKaRV3qGJK8OqQvA3Uuir0 usage={'prompt': 3099, 'cached': 0, 'comp': 245} digest_spans=[]
+FAIL  G7 post-restart tool-leg continuation reuses prefix (cached>0, append) :: http=200 usage={'prompt': 3133, 'cached': 2583, 'comp': 657} render={'prev': 0, 'cur': 5, 'lcp': 0, 'action': 'first'}
+PASS  G7.2 repeated tool-leg continuation reuses prefix :: http=200 usage={'prompt': 3190, 'cached': 3129, 'comp': 3147} render={'prev': 5, 'cur': 7, 'lcp': 5, 'action': 'append'}
+PASS  G7.3 repeated tool-leg continuation reuses prefix :: http=200 usage={'prompt': 3220, 'cached': 3186, 'comp': 297} render={'prev': 7, 'cur': 9, 'lcp': 7, 'action': 'append'}
+
+23 checks, 2 failed

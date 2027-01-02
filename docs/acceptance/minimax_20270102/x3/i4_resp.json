@@ -1,0 +1,23 @@
+{
+ "choices": [
+  {
+   "index": 0,
+   "message": {
+    "content": "VCMM-B8F2",
+    "role": "assistant"
+   },
+   "finish_reason": "stop"
+  }
+ ],
+ "vericarry": {
+  "source_state_id": "chat-222bb6b4-2208-4b61-93e9-1b741c71c41b",
+  "answer_reuse": true,
+  "settlement_id": "0CFEF287-93D0-45AF-8C39-B953275B896A",
+  "model_calls": 0,
+  "demand_id": "0cfe8e6029f9bf426abafcbd87dd0460df6eb99885bdc6282dc45bfe729454e2"
+ },
+ "id": "chatcmpl-8a7b3ace-7e9d-49d1-a67e-16c43f14acfd",
+ "object": "chat.completion",
+ "model": "LiquidAI/LFM2.5-24B-A2B-GGUF",
+ "created": 1798890143
+}

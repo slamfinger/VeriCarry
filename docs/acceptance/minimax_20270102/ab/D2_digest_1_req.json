@@ -1,0 +1,1 @@
+{"session_id": "vcab-d-D2", "model": "local", "stream": false, "temperature": 0.0, "disable_thinking": true, "messages": [{"role": "user", "content": "请写一段不少于 250 字的中文说明（主题不限），并在最后一行单独写：TAIL-D2-7Q3M。"}]}
