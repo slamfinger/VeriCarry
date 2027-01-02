@@ -758,4 +758,116 @@ final class KnowledgePackagePublisherTests: ESISDatabaseTestCase {
         defer { sqlite3_finalize(stmt) }
         XCTAssertFalse(try db.stepRowOrDone(stmt), "foreign_key_check must be clean after v76")
     }
+
+    // MARK: - v76 on a real v75 store (the runMigrations path, not a one-shot create)
+
+    /// A store that reached 75 through the steps that authored it, then opened
+    /// through `runMigrations()` as every IS read does. The v76 rebuild drops
+    /// `note_sources` inside its transaction; SQLite re-parses every view when
+    /// a table is renamed, and on SQLite 3.45 (ubuntu-24.04) the re-parse of
+    /// `note_inbox` over the momentarily missing table fails with
+    /// `error in view note_inbox: no such table: main.note_sources` — CI run
+    /// 53341277463 failed exactly there in the Linux server smoke. The upgrade
+    /// must keep the view, its SQL, the rows and the inbox answers intact.
+    func testRunMigrationsUpgradesV75StoreKeepingNoteInboxAndRows() throws {
+        let url = tempURL("v75-upgrade")
+        defer { cleanup(url) }
+
+        let (noteID, viewSQLBefore) = try {
+            let old = try ESISDatabase(url: url)
+            defer { old.close() }
+            try old.createCurrentSchemaV69()
+            try old.applyRefinementSchemaV70()
+            try old.applyRefinementKnowledgeSchemaV71()
+            try old.applyRefinementVersionsSchemaV72()
+            try old.applyRefinementInboxSchemaV73()
+            try old.applyKnowledgeStructureSchemaV74()
+            try old.applySourceGuardSchemaV75()
+            XCTAssertEqual(try old.schemaVersion(), 75)
+
+            // One refined turn and one unrefined turn in the same room: the
+            // inbox view joins note_sources to tell them apart.
+            _ = try old.execBinding("""
+            INSERT INTO spaces(space_id, title, title_source, kind, created_at)
+            VALUES('room-1','房间','user','project','2027-01-01T00:00:00Z');
+            """) { _ in }
+            for turn in [1, 2] {
+                _ = try old.execBinding("""
+                INSERT INTO space_turns(session_id, turn_index, space_id, assigned_by, assigned_at)
+                VALUES('s1', ?, 'room-1', 'content', '2027-01-01T00:00:00Z');
+                """) { st in try old.bind(st, 1, Int64(turn)) }
+            }
+            let noteID = try seedNode(old, nodeID: "n-v75", kind: "fact",
+                                      title: "v75 note", body: "body")
+            try addSource(old, noteID: noteID, kind: "turn", ref: "session:s1#t1", quote: "第一轮原话")
+            return (noteID, try singleText(old, "SELECT sql FROM sqlite_master WHERE type='view' AND name='note_inbox';"))
+        }()
+        XCTAssertFalse(viewSQLBefore.isEmpty, "v74 must have created the note_inbox view")
+
+        let db = try ESISDatabase(url: url)
+        defer { db.close() }
+        try db.runMigrations()
+        XCTAssertEqual(try db.schemaVersion(), 76)
+
+        // The rebuild keeps the rows and the exact view definition.
+        XCTAssertEqual(try db.count("note_sources"), 1)
+        XCTAssertEqual(
+            try singleText(db, "SELECT quote FROM note_sources WHERE note_id='\(noteID)' AND source_kind='turn';"),
+            "第一轮原话")
+        XCTAssertEqual(
+            try singleText(db, "SELECT sql FROM sqlite_master WHERE type='view' AND name='note_inbox';"),
+            viewSQLBefore, "the dependent view is restored verbatim, not redefined")
+
+        // The view still answers: turn 1 is refined (it carries a source),
+        // turn 2 is not.
+        let inbox = try db.refinementInbox()
+        XCTAssertEqual(inbox.map(\.sessionID), ["s1"])
+        XCTAssertEqual(inbox.map(\.turnIndex), [2])
+        let rooms = try db.refinementRooms()
+        XCTAssertEqual(rooms.first?.turns, 2)
+        XCTAssertEqual(rooms.first?.unrefined, 1)
+
+        // The new source kind is accepted, an unknown one is still refused.
+        try addSource(db, noteID: noteID, kind: "package", ref: "pkg:deadbeef#node@1")
+        XCTAssertEqual(try db.count("note_sources"), 2)
+        XCTAssertThrowsError(
+            try addSource(db, noteID: noteID, kind: "bogus", ref: "x"),
+            "the rebuilt CHECK must still constrain source_kind")
+
+        // The real IS read path (what /v1/vericarry/search runs) must answer.
+        let loop = InformationLoop(database: db)
+        _ = try loop.resolve(.init(sessionID: "s1", query: "v75", includeChat: false, limit: 5))
+
+        let fk = try db.prepare("PRAGMA foreign_key_check;")
+        defer { sqlite3_finalize(fk) }
+        XCTAssertFalse(try db.stepRowOrDone(fk), "foreign_key_check must be clean after the upgrade")
+        XCTAssertTrue(try db.integrityCheck())
+    }
+
+    private func singleText(_ db: ESISDatabase, _ sql: String) throws -> String {
+        let stmt = try db.prepare(sql)
+        defer { sqlite3_finalize(stmt) }
+        guard try db.stepRowOrDone(stmt) else { return "" }
+        return sqlite3_column_text(stmt, 0).map { String(cString: $0) } ?? ""
+    }
+
+    /// The dependent scan is identifier-bound: the temp table and index names
+    /// also contain `note_sources` and must not be mistaken for the table.
+    func testSchemaDependentsMatchWholeIdentifiersOnly() {
+        XCTAssertTrue(ESISDatabase.schemaSQL(
+            "CREATE VIEW note_inbox AS SELECT 1 FROM note_sources ns",
+            mentions: "note_sources"))
+        XCTAssertTrue(ESISDatabase.schemaSQL(
+            "CREATE TRIGGER t AFTER INSERT ON note_sources BEGIN SELECT 1; END",
+            mentions: "note_sources"))
+        XCTAssertFalse(ESISDatabase.schemaSQL(
+            "CREATE TABLE note_sources_v75(note_id TEXT)",
+            mentions: "note_sources"))
+        XCTAssertFalse(ESISDatabase.schemaSQL(
+            "CREATE INDEX idx_note_sources_ref ON other(source_kind, source_ref)",
+            mentions: "note_sources"))
+        XCTAssertFalse(ESISDatabase.schemaSQL(
+            "CREATE VIEW other AS SELECT 1 FROM note_sources_archive",
+            mentions: "note_sources"))
+    }
 }

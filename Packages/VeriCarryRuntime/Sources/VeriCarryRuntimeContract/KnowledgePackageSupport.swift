@@ -207,7 +207,7 @@ public final class KnowledgeFileLock {
         while true {
             let handle = path.withCString(encodedAs: UTF16.self) { widePath in
                 CreateFileW(
-                    widePath, DWORD(GENERIC_READ | GENERIC_WRITE), 0, nil,
+                    widePath, DWORD(GENERIC_READ) | DWORD(GENERIC_WRITE), 0, nil,
                     DWORD(OPEN_ALWAYS), DWORD(FILE_ATTRIBUTE_NORMAL), nil)
             }
             if handle != INVALID_HANDLE_VALUE {

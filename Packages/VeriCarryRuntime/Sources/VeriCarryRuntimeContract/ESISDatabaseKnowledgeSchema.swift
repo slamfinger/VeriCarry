@@ -292,7 +292,53 @@ CREATE TABLE kp_publications(
 CREATE INDEX idx_kp_publications_lineage ON kp_publications(package_lineage_id, written_at);
 """
 
-    static let schemaV76KnowledgePackage = schemaV76NoteSourcesRebuild + "\n" + schemaV76KnowledgePackageTables
+    /// Views and triggers that name `note_sources`. The rebuild below drops the
+    /// table inside its transaction and SQLite re-parses every view and trigger
+    /// whenever a table is renamed; with `note_sources` momentarily absent that
+    /// re-parse fails on SQLite 3.45 (the ubuntu-24.04 system copy) with
+    /// `error in view note_inbox: no such table: main.note_sources` — the same
+    /// 3.45 behaviour `spaceTurnsDDL` records for v71. Capture these objects
+    /// first, drop them, rebuild, then restore them verbatim: the store keeps
+    /// exactly the view SQL it had (no second copy to drift), and the rename
+    /// never runs against a dangling reference.
+    private func kpSchemaDependents(referencing table: String) throws
+        -> [(type: String, name: String, sql: String)]
+    {
+        let stmt = try prepare("""
+        SELECT type, name, sql FROM sqlite_master
+         WHERE type IN ('view','trigger') AND sql IS NOT NULL
+         ORDER BY rowid;
+        """)
+        defer { sqlite3_finalize(stmt) }
+        var out: [(type: String, name: String, sql: String)] = []
+        while try stepRowOrDone(stmt) {
+            let type = sqlite3_column_text(stmt, 0).map { String(cString: $0) } ?? ""
+            let name = sqlite3_column_text(stmt, 1).map { String(cString: $0) } ?? ""
+            let sql = sqlite3_column_text(stmt, 2).map { String(cString: $0) } ?? ""
+            if Self.schemaSQL(sql, mentions: table) {
+                out.append((type: type, name: name, sql: sql))
+            }
+        }
+        return out
+    }
+
+    /// Identifier-boundary match: `note_sources_v75` and `idx_note_sources_ref`
+    /// are not `note_sources`.
+    static func schemaSQL(_ sql: String, mentions table: String) -> Bool {
+        func isWordCharacter(_ character: Character?) -> Bool {
+            guard let character else { return false }
+            return character.isLetter || character.isNumber || character == "_"
+        }
+        var searchRange = sql.startIndex..<sql.endIndex
+        while let match = sql.range(of: table, range: searchRange) {
+            let before = match.lowerBound == sql.startIndex
+                ? nil : sql[sql.index(before: match.lowerBound)]
+            let after = match.upperBound == sql.endIndex ? nil : sql[match.upperBound]
+            if !isWordCharacter(before), !isWordCharacter(after) { return true }
+            searchRange = match.upperBound..<sql.endIndex
+        }
+        return false
+    }
 
     /// Apply the v76 Knowledge Package step to a v75 store.
     func applyKnowledgePackageSchemaV76() throws {
@@ -300,7 +346,15 @@ CREATE INDEX idx_kp_publications_lineage ON kp_publications(package_lineage_id, 
         try rawExec("PRAGMA foreign_keys=OFF;")
         do {
             try transaction {
-                try rawExec(Self.schemaV76KnowledgePackage)
+                let dependents = try kpSchemaDependents(referencing: "note_sources")
+                for dependent in dependents {
+                    try rawExec("DROP \(dependent.type) IF EXISTS \"\(dependent.name)\";")
+                }
+                try rawExec(Self.schemaV76NoteSourcesRebuild)
+                try rawExec(Self.schemaV76KnowledgePackageTables)
+                for dependent in dependents {
+                    try rawExec(dependent.sql + ";")
+                }
                 try rawExec("""
                 INSERT INTO schema_migrations(version, applied_at, checksum)
                 VALUES(76, datetime('now'), 'vericarry-is-knowledge-package-v76');
