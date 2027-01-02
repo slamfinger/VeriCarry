@@ -1671,6 +1671,10 @@ def check_all(out: dict, vectors: dict) -> int:
     for path in sorted(GOLDEN_DIR.rglob("*")):
         if path.is_dir():
             continue
+        # `python3 -m py_compile tools/golden/build_fixtures.py` (the CI lint step)
+        # drops bytecode next to the builder; it is not part of the corpus.
+        if "__pycache__" in path.parts or path.suffix == ".pyc":
+            continue
         rel = path.relative_to(GOLDEN_DIR).as_posix()
         if rel in WRITE_KEEP:
             continue
