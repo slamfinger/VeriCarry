@@ -1043,6 +1043,26 @@ Oversized `maxTokens` 有效值规则、三层统一实验的证据桥。构建 
 - 复核侧逐轮出 `vericarry-review2` … `vericarry-review9` 报告：核实 `LifecycleGates.swift` 在
   `c990373e..HEAD` 零改动（`git diff` 空），整条修复链只碰了 7 个产品文件；到 review9
   （基线 `f46fb0ff`）无 P1/P2，只剩 1 条 P2 设计建议与 5 条 P3。
+- review9 逐条处置（2027-01-02 补记；报告正文 `vericarry-review9-2027-01-01.md` 第二节编号 1–8，
+  其中 3 条采纳修改、2 条驳回、2 条接受；上一行的「5 条 P3」与正文 7 条 P3 编号对不上，以正文为准）：
+  - **P2 设计建议（1）**：`cancelAll()` 的 `session.invalidateAndCancel()` 会废掉仍要复用的会话 →
+    **采纳**：`c5198f4f` 把失效挪进 `shutdown()`（由 `ManagedGGUFRuntime.stop()` 调），
+    `cancelAll()` 只取消在飞任务并保持会话可用（`GGUFEngineClient.swift` 的 `cancelAll()` / `shutdown()`，
+    `ManagedGGUFRuntime.swift:227`；`GGUFEngineClientCancelTests`）。
+  - **P3（2）**：drain 超时后仍 `reportOrphans` → **采纳**：`drainCancelled` 返回是否 5s 内全部
+    unwind，只有完整 drain 才 `reportOrphans()`（`ManagedGGUFRuntime.swift:242-243`）。
+  - **P3（3）**：`Set(toolNames) == [functionName]` 空调用 fail closed → **驳回**（非缺陷，与
+    OpenAI 语义一致，`ToolChoiceSelectionTests` 已钉）。
+  - **P3（4）**：`migratedStoreRecheckInterval` 是 `nonisolated(unsafe)` → **采纳**：收进 `Locked`
+    （`HTTPServerTools.swift:295-299`）。
+  - **P3（5）**：测试依赖迁移行号 68 → **接受不改**（注释已写 pre-baseline）。
+  - **P3（6）**：`InFlight` / `requestId` → **驳回**（无问题）。
+  - **P3（7）**：`Package.swift` 加 `CSQLite` 产品依赖 → **接受**（manifest 已覆盖，CI 绿）。
+  - **P3（8）**：`nextCreatedEncoderFails` 进程级静态单例 → **采纳**：改 `Locked(false)` 并加
+    `resetCreatedEncoderFrameFailureForTesting()`，测试 `defer` 复位
+    （`AnthropicMessagesStream.swift:36-49`、`AnthropicStreamingFrameFailureHTTPTests.swift:53`）。
+  - 同轮 `ac577355`（无文件时不信任缓存 store 确认）是 CI run 53159963522 暴露的缺陷，不属于
+    review9 报告条目。
 - `v2.2.8-94` 起，Oversized 入口按 MLX 主路语义解析 `maxTokens` 有效值（请求值 >0 用请求值，
   否则回退 `baseConfig.maxTokens`，最终有效值必须为正），不再是 `extractConfig` 里无条件
   `max(1, …)` 夹取。
