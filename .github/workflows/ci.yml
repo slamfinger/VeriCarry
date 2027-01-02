@@ -820,6 +820,12 @@ jobs:
             "$package/Sources/VeriCarryRuntimeContract/"
           cp -R Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/. \
             "$package/Tests/VeriCarryRuntimeContractTests/"
+          # W2: the contract target links the W1 wire-format package (publisher
+          # writes and importer verifies through the same model/validator), so
+          # the isolated package carries its sources too.
+          mkdir -p "$package/Sources/VeriCarryKnowledgePackage"
+          cp -R Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/. \
+            "$package/Sources/VeriCarryKnowledgePackage/"
           cat > "$package/Package.swift" <<'SWIFT'
           // swift-tools-version:5.9
           import PackageDescription
@@ -830,11 +836,18 @@ jobs:
               products: [
                   .library(name: "VeriCarryRuntimeContract", targets: ["VeriCarryRuntimeContract"])
               ],
+              dependencies: [
+                  .package(url: "https://github.com/apple/swift-crypto.git", from: "4.0.0")
+              ],
               targets: [
                   .systemLibrary(name: "CSQLite"),
                   .target(
+                      name: "VeriCarryKnowledgePackage",
+                      dependencies: [.product(name: "Crypto", package: "swift-crypto")]
+                  ),
+                  .target(
                       name: "VeriCarryRuntimeContract",
-                      dependencies: ["CSQLite"],
+                      dependencies: ["CSQLite", "VeriCarryKnowledgePackage"],
                       // Mirror the real manifest: the tokenizer word lists are
                       // bundle resources, and `Bundle.module` only exists when
                       // the synthesized target declares them too.
@@ -843,7 +856,7 @@ jobs:
                   ),
                   .testTarget(
                       name: "VeriCarryRuntimeContractTests",
-                      dependencies: ["VeriCarryRuntimeContract", "CSQLite"]
+                      dependencies: ["VeriCarryRuntimeContract", "CSQLite", "VeriCarryKnowledgePackage"]
                   )
               ]
           )

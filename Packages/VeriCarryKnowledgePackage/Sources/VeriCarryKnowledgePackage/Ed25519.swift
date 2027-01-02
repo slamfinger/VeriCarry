@@ -12,7 +12,7 @@ import Crypto
 /// and outside the digest, so signing the same digest twice yields the same
 /// `package_id` with a different `signature` field.
 public enum KPEd25519 {
-    public struct KeyPair {
+    public struct KeyPair: Equatable, Sendable {
         public let seed: Data
         public let publicKey: Data
 

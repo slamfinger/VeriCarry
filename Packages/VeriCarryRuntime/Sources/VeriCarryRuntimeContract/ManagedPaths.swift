@@ -47,6 +47,13 @@ public enum ManagedPaths {
     /// The authoritative ES/IS database file (Phase 2). Lives directly in the managed root.
     public static var databaseURL: URL { managedRoot().appendingPathComponent("vericarry.sqlite3") }
 
+    /// Knowledge-package staging, installed packages and local publication
+    /// ledger (Publication Contract §10 / Import Contract I6). Created on first
+    /// use with 0700, never seeded by bootstrap until a package operation runs.
+    public static var knowledgeRoot: URL {
+        managedRoot().appendingPathComponent("knowledge", isDirectory: true)
+    }
+
     /// The subdirectories bootstrap is allowed to create (idempotent). Never `work`/`models`.
     public static let creatableSubdirectories: [URL] = [bin, sources, build, manifests, logs, staging]
 

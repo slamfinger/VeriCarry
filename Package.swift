@@ -25,12 +25,18 @@ let package = Package(
         // The export adapters (ChatGPT / AI Studio / DeepSeek / Markdown /
         // Codex / flat exports). The portable host imports through the same
         // adapters as the macOS app, so the rules live in one package.
-        .package(path: "Packages/VeriCarryCollection")
+        .package(path: "Packages/VeriCarryCollection"),
+        // W1 Knowledge Package wire format (vkpkg/0.1): the publisher writes
+        // and the importer verifies through one shared model/validator.
+        .package(path: "Packages/VeriCarryKnowledgePackage")
     ],
     targets: [
         .target(
             name: "VeriCarryRuntimeContract",
-            dependencies: [.product(name: "CSQLite", package: "CSQLite")],
+            dependencies: [
+                .product(name: "CSQLite", package: "CSQLite"),
+                .product(name: "VeriCarryKnowledgePackage", package: "VeriCarryKnowledgePackage")
+            ],
             path: "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract",
             resources: [.copy("Resources/segmentation")],
             linkerSettings: [
@@ -363,6 +369,7 @@ let package = Package(
             dependencies: [
                 "VeriCarryRuntimeContract",
                 .product(name: "CSQLite", package: "CSQLite"),
+                .product(name: "VeriCarryKnowledgePackage", package: "VeriCarryKnowledgePackage"),
             ],
             path: "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests",
             // The format-swap fixtures are read straight from the source tree via

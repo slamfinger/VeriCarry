@@ -733,6 +733,14 @@
       "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseGraphAuthority.swift"
     },
     {
+      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseKnowledgeExport.swift",
+      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseKnowledgeExport.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseKnowledgeSchema.swift",
+      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseKnowledgeSchema.swift"
+    },
+    {
       "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseLegacyGraph.swift",
       "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/ESISDatabaseLegacyGraph.swift"
     },
@@ -923,6 +931,14 @@
     {
       "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/InfoLoopTurnScanner.swift",
       "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/InfoLoopTurnScanner.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/KnowledgePackageSupport.swift",
+      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/KnowledgePackageSupport.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/KnowledgeRedactionScan.swift",
+      "output": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/KnowledgeRedactionScan.swift"
     },
     {
       "path": "Packages/VeriCarryRuntime/Sources/VeriCarryRuntimeContract/LibC.swift",
@@ -1235,6 +1251,10 @@
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationReuseTests.swift",
       "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/InformationReuseTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/KnowledgePackagePublisherTests.swift",
+      "output": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/KnowledgePackagePublisherTests.swift"
     },
     {
       "path": "Packages/VeriCarryRuntime/Tests/VeriCarryRuntimeContractTests/ManagedContinuationTests.swift",
