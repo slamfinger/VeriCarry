@@ -1,0 +1,1 @@
+{"session_id": "vcab-r-A3-2", "model": "local", "stream": false, "temperature": 0.0, "disable_thinking": true, "messages": [{"role": "user", "content": "请原样输出这个编号：VCAB-C3M4。只输出编号。"}, {"role": "assistant", "content": "VCAB-C3M4"}, {"role": "user", "content": "上一轮你输出的编号是什么？只输出编号。"}]}

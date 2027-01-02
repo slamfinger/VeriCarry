@@ -87,6 +87,7 @@ python3 .../compose_probe/compose_probe.py --cli <contract-cli 二进制路径> 
 | build 94 装机件上的真模型链（digest 转换 → 三次续接复用 → SIGKILL 冷重启 → 零调用复用 → 重启后同形再成立） | 有 2027-01-02 X1/X1b 读数（n=1/步，21/23 与 21/22 判据 PASS，FAIL 原样保留；见 [acceptance/MINIMAX_SUPPLEMENT_RESULTS_20270102.md](acceptance/MINIMAX_SUPPLEMENT_RESULTS_20270102.md)） |
 | 断连 → 重试的物理前缀保留（Open Problem #7） | 有 2027-01-02 X2 读数（两种断连时机各 n=1，11/11 PASS；build 94 装机件） |
 | 源文件变更 → 失效传播 → 自动答案复用带风险提示 | 有 2027-01-02 X3 读数（5/7 PASS：复用带 `invalidated` / `upstream_invalidated` 提示且答案未变；两条口径 FAIL 保留） |
+| 通用任务集上的 token / 延迟 / 正确率 A/B（raw vs digest） | 有 2027-01-02 小样本读数（12 任务 × 2 臂，装置 26/26 过；第 2 轮 raw 6/12、digest 5/12，失败以 completion 封顶空回复为主，未观察到预注册方向；prompt −0.8%；见 [acceptance/DIGEST_TASK_AB_RESULTS_20270102.md](acceptance/DIGEST_TASK_AB_RESULTS_20270102.md)） |
 
 前两行是**第一阶段的真实模型运行级证据**（原始记录在 `ES-IS-research`，当前 private；摘要与边界见 [docs/acceptance/](acceptance/README.md)）；它们不等于层 2 的「零构建全链 30 分钟演示」，也不等于 P2 主链 Run。
 

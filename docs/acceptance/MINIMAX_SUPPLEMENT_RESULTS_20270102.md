@@ -131,6 +131,6 @@ G7.2 的 FAIL 是模型行为（temperature=0 下这一腿改答正文而非调 
 
 ## 4. 本轮未做（与预注册 §6 一致）
 
-- 通用任务集上的 token / 延迟 / 成本 / 正确率端到端 A/B（原始 vs digest 两臂与判分规则）；
+- ~~通用任务集上的 token / 延迟 / 成本 / 正确率端到端 A/B~~ → **2027-01-02 晚已补做**：见 [DIGEST_TASK_AB_PREREG_20270102.md](DIGEST_TASK_AB_PREREG_20270102.md) 与 [DIGEST_TASK_AB_RESULTS_20270102.md](DIGEST_TASK_AB_RESULTS_20270102.md)（12 任务 × raw/digest 两臂，装置 26/26 过；第 2 轮 raw 6/12、digest 5/12，两臂各 5 条 completion 封顶空回复；prompt −0.8%；n=12 单模型）；
 - 「换机」/ 首次启动 / 第三方环境复验（本轮以 build 94 装机件 + SIGKILL 冷启动为限）；
-- 语义充分性（Open Problems #15 未关闭，本轮不宣称）。
+- 语义充分性（Open Problems #15 未关闭，本轮不宣称；AB RESULTS 是边界探针，不关闭 #15）。

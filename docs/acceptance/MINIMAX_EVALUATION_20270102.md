@@ -15,7 +15,7 @@
 
 | # | 审核里的说法 / 建议 | 仓库核对 | 处置 | 落点 |
 |---|---|---|---|---|
-| 1 | 核心效果证据只有渲染层字符口径（−49.5% / −64.4% / 中位 −48.1%），缺 token / 延迟 / 成本 / 正确率 | 属实；[DIGEST_EVIDENCE_BOUNDARIES.md](DIGEST_EVIDENCE_BOUNDARIES.md) 已写明同一界限 | **部分采纳**：X1/X1b/X2/X3 逐请求记下 `prompt_tokens` / `cached_tokens` / `completion_tokens` / 墙钟与 nonce 正确性；**通用任务集 A/B（正确率 / 失败分类 / 成本）仍未做**，如实列为未做 | RESULTS §1–§3、§4 |
+| 1 | 核心效果证据只有渲染层字符口径（−49.5% / −64.4% / 中位 −48.1%），缺 token / 延迟 / 成本 / 正确率 | 属实；[DIGEST_EVIDENCE_BOUNDARIES.md](DIGEST_EVIDENCE_BOUNDARIES.md) 已写明同一界限 | **已补做**：X1/X1b/X2/X3 逐请求记下 `prompt_tokens` / `cached_tokens` / `completion_tokens` / 墙钟与 nonce 正确性；通用任务集 A/B（12 任务 × raw/digest 两臂，判分与失败分类，token/墙钟）见 [DIGEST_TASK_AB_RESULTS_20270102.md](DIGEST_TASK_AB_RESULTS_20270102.md)：装置 26/26 过，第 1 轮 24/24 全对，第 2 轮 raw 6/12、digest 5/12，两臂各 5 条 completion 封顶空回复，prompt −0.8%；n=12 单模型，未观察到预注册的 C/D 族方向，不宣称正确率相等或语义充分性 | RESULTS §1–§3、§4；AB RESULTS |
 | 2 | 断连 → 重试的前缀保留（Open Problem #7）触及核心价值 | 属实；[open-problems/README.md](../knowledge/open-problems/README.md) 第 7 条状态「未关闭，待安装版验收」 | **采纳**：X2 在 build 94 装机件上按两种断连时机实测（prefill 中 close / 首块后 close），11/11 PASS；重试 `cached=3137/3141`、`3134/3138`，负控新会话 `cached=0` | RESULTS §2；`tools/disconnect_retry_probe.py` |
 | 3 | 自动答案复用若没有可靠的失效传播，会把陈旧信息变成隐蔽的正确性故障 | 属实；R-42 的设计是「失效只翻状态、不撤销结果，复用随带风险提示」 | **采纳**：X3 实测源文件改写 → 失效（`settlement_validity_events`：`invalid`，cause `source-item-revision:<item>`）→ 复用带 `risk_notices`（`invalidated` / `upstream_invalidated`）、答案未变、零模型调用；两条预注册判据 FAIL 原样保留（reconcile 计数 0；notice `detail` 不含文件路径） | RESULTS §3 |
 | 4 | build 91 没在装机件发真模型请求、没换机/首启/第三方复验 | 属实（[PACK 91](../releases/PACK_v2.2.8-build91_20270101.md)「未证 / 边界」；build 94 的打包记录同样只做卷内验证） | **部分采纳**：X1/X1b 在 build 94 装机件（`e0005f9a…`）发真 GGUF 模型请求并 SIGKILL 冷重启：`on_disk` → `models/load` → 零调用复用 → digest 后三次续接复用 → 重启后同形再成立。「换机」「第三方环境」仍未做 | RESULTS §1 |
@@ -38,3 +38,5 @@
 ## 4. 外部咨询
 
 本轮未咨询 `gpt-6-luna`：处置按已冻结的预注册判据与本仓既有记录执行，无新的架构分歧需外部裁决；本轮没有产生需要「先咨询再发单」的代码缺陷单（X1/X1b/X3 的 FAIL 已按预注册原样登记为装置 / 口径问题，见 RESULTS §1.2、§1.3、§3.2）。
+
+同日的 digest 任务集 A/B（[DIGEST_TASK_AB_RESULTS_20270102.md](DIGEST_TASK_AB_RESULTS_20270102.md)）同样未咨询 `gpt-6-luna`：判分规则与装置判据在跑前已随预注册写定，结果是确定性子串判分，没有新的架构分歧或需外部裁决的代码缺陷；本轮的失败（completion 封顶空回复）按预注册原样登记，不改判据。

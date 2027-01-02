@@ -22,6 +22,8 @@
 | [GGUF_CARRIER_RESULTS_20270101.md](GGUF_CARRIER_RESULTS_20270101.md) | GGUF 载体链：Attempt 2 23/23 PASS（digest 转换后连续三次续接复用，SIGKILL 重启后同形再成立）；Attempt 1 FAIL 保留 | build 93（`3f3d7597`，二进制 `303d436d…`） |
 | [MINIMAX_SUPPLEMENT_PREREG_20270102.md](MINIMAX_SUPPLEMENT_PREREG_20270102.md) | 2027-01-01 MiniMax Code 审核建议的三项补充实验（X1 装机件真模型链 / X2 断连重试 / X3 源变更失效传播）的预注册：步骤、判据、负控、证伪 | build 94（`2765be56`，二进制 `e0005f9a…`） |
 | [MINIMAX_SUPPLEMENT_RESULTS_20270102.md](MINIMAX_SUPPLEMENT_RESULTS_20270102.md) | 三项补充实验的读数：X1 21/23、X1b 21/22、X2 11/11、X3 5/7（FAIL 原样保留并写根因） | build 94（`2765be56`，二进制 `e0005f9a…`） |
+| [DIGEST_TASK_AB_PREREG_20270102.md](DIGEST_TASK_AB_PREREG_20270102.md) | 通用任务集 A/B（raw vs digest）的预注册：12 任务 4 族、判分与失败分类、装置成立判据（跑前写定） | build 94（`2765be56`，二进制 `e0005f9a…`） |
+| [DIGEST_TASK_AB_RESULTS_20270102.md](DIGEST_TASK_AB_RESULTS_20270102.md) | 通用任务集 A/B 的读数：装置 26/26 过；第 1 轮 24/24 全对，第 2 轮 raw 6/12、digest 5/12；两臂各 5 条 completion 封顶空回复；prompt −0.8% | build 94（`2765be56`，二进制 `e0005f9a…`） |
 | [MINIMAX_EVALUATION_20270102.md](MINIMAX_EVALUATION_20270102.md) | 2027-01-01 MiniMax Code 审核的逐条核对与处置（采纳 / 部分采纳 / 接受为边界 / 未动） | — |
 | [CLOUD_EVALUATION_20270101.md](CLOUD_EVALUATION_20270101.md) | 2027-01-01 云端综合评价的逐条核对与采纳 / 驳回记录 | — |
 
@@ -62,6 +64,8 @@
 | build 94 装机件上的真模型链（digest 转换 → 三次续接复用 → SIGKILL 冷重启 → 零调用复用 → 重启后同形再成立） | 有 2027-01-02 X1/X1b 读数（n=1/步，21/23 与 21/22 判据 PASS，FAIL 原样保留；`tools/gguf_carrier_probe.py`） |
 | 断连 → 重试的物理前缀保留（Open Problem #7） | 有 2027-01-02 X2 读数（两种断连时机各 n=1，11/11 PASS；build 94 装机件，`tools/disconnect_retry_probe.py`） |
 | 源文件变更 → 失效传播 → 自动答案复用带风险提示 | 有 2027-01-02 X3 读数（5/7 PASS：复用带 `invalidated` / `upstream_invalidated` 提示且答案未变；reconcile 计数与 notice `detail` 两条口径 FAIL 保留） |
+| 通用任务集上的 token / 延迟 / 正确率 A/B（raw vs digest） | 有 2027-01-02 小样本读数（12 任务 × 2 臂，装置 26/26 过；第 2 轮 raw 6/12、digest 5/12，失败以 completion 封顶空回复为主，未观察到预注册的 C/D 族方向；prompt −0.8%；`tools/digest_ab_eval.py`） |
+| Digest 自由文本摘要的通用语义充分性（Open Problems #15） | 尚未证明（上述 A/B 是边界探针，不关闭 #15） |
 
 同一张表也写进了 [30 分钟外部入口](../REVIEW_ENTRY_30MIN.md) §2 与 [英文稿](../REVIEW_ENTRY_30MIN_EN.md)。
 

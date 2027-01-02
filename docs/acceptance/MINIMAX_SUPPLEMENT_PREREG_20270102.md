@@ -84,6 +84,6 @@ Docs drift 两条直接修文档（不改产品行为）；许可/边界类做�
 
 ## 6. 本轮不做的
 
-- 通用任务集上的 token / 延迟 / 成本 / 正确率端到端 A/B（需要原始 vs digest 两臂和判分规则；本轮 X1/X2/X3 只记录各自请求的 `prompt_tokens` / `cached_tokens` / 墙钟时间与 nonce 正确性，不冒充通用评测）；
+- 通用任务集上的 token / 延迟 / 成本 / 正确率端到端 A/B（需要原始 vs digest 两臂和判分规则；本轮 X1/X2/X3 只记录各自请求的 `prompt_tokens` / `cached_tokens` / 墙钟时间与 nonce 正确性，不冒充通用评测）——**另立预注册补做**，见 [DIGEST_TASK_AB_PREREG_20270102.md](DIGEST_TASK_AB_PREREG_20270102.md) / [DIGEST_TASK_AB_RESULTS_20270102.md](DIGEST_TASK_AB_RESULTS_20270102.md)；
 - 「换机」真机复验（本轮以 build 94 装机件 + `kill -9` 冷启动 + 既有迁移演练为限）；
 - 语义充分性（Open Problems #15 未关闭，本轮不宣称）。
