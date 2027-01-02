@@ -3733,6 +3733,154 @@
       "output": "tools/gguf_carrier_probe.py"
     },
     {
+      "path": "tools/golden/README.md",
+      "output": "tools/golden/README.md"
+    },
+    {
+      "path": "tools/golden/adversarial/bad-enum/expected.json",
+      "output": "tools/golden/adversarial/bad-enum/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/bad-lineage-id/expected.json",
+      "output": "tools/golden/adversarial/bad-lineage-id/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/bad-policy/expected.json",
+      "output": "tools/golden/adversarial/bad-policy/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/bad-signature/expected.json",
+      "output": "tools/golden/adversarial/bad-signature/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/crc-mismatch/expected.json",
+      "output": "tools/golden/adversarial/crc-mismatch/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/dangling-evidence-ref/expected.json",
+      "output": "tools/golden/adversarial/dangling-evidence-ref/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/derive-expand/expected.json",
+      "output": "tools/golden/adversarial/derive-expand/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/duplicate-json-key/expected.json",
+      "output": "tools/golden/adversarial/duplicate-json-key/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/duplicate-node-id/expected.json",
+      "output": "tools/golden/adversarial/duplicate-node-id/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/float-in-json/expected.json",
+      "output": "tools/golden/adversarial/float-in-json/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/forbidden-path/expected.json",
+      "output": "tools/golden/adversarial/forbidden-path/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/hidden-relation-duplicate/expected.json",
+      "output": "tools/golden/adversarial/hidden-relation-duplicate/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/illegal-zip/expected.json",
+      "output": "tools/golden/adversarial/illegal-zip/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/illegal-zip/package.vkpkg",
+      "output": "tools/golden/adversarial/illegal-zip/package.vkpkg"
+    },
+    {
+      "path": "tools/golden/adversarial/key-id-mismatch/expected.json",
+      "output": "tools/golden/adversarial/key-id-mismatch/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/missing-field/expected.json",
+      "output": "tools/golden/adversarial/missing-field/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/path-traversal/expected.json",
+      "output": "tools/golden/adversarial/path-traversal/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/read-false/expected.json",
+      "output": "tools/golden/adversarial/read-false/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/symmetric-duplicate/expected.json",
+      "output": "tools/golden/adversarial/symmetric-duplicate/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/tampered-content/expected.json",
+      "output": "tools/golden/adversarial/tampered-content/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/too-many-entries/expected.json",
+      "output": "tools/golden/adversarial/too-many-entries/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/unknown-field/expected.json",
+      "output": "tools/golden/adversarial/unknown-field/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/unsupported-major/expected.json",
+      "output": "tools/golden/adversarial/unsupported-major/expected.json"
+    },
+    {
+      "path": "tools/golden/adversarial/wrong-signed-digest/expected.json",
+      "output": "tools/golden/adversarial/wrong-signed-digest/expected.json"
+    },
+    {
+      "path": "tools/golden/attachments/text-attachment/expected.json",
+      "output": "tools/golden/attachments/text-attachment/expected.json"
+    },
+    {
+      "path": "tools/golden/attachments/unscanned-waived/expected.json",
+      "output": "tools/golden/attachments/unscanned-waived/expected.json"
+    },
+    {
+      "path": "tools/golden/build_fixtures.py",
+      "output": "tools/golden/build_fixtures.py"
+    },
+    {
+      "path": "tools/golden/lineage/v1.0/expected.json",
+      "output": "tools/golden/lineage/v1.0/expected.json"
+    },
+    {
+      "path": "tools/golden/lineage/v1.1/expected.json",
+      "output": "tools/golden/lineage/v1.1/expected.json"
+    },
+    {
+      "path": "tools/golden/permissions/open/expected.json",
+      "output": "tools/golden/permissions/open/expected.json"
+    },
+    {
+      "path": "tools/golden/permissions/restricted/expected.json",
+      "output": "tools/golden/permissions/restricted/expected.json"
+    },
+    {
+      "path": "tools/golden/relations/expected.json",
+      "output": "tools/golden/relations/expected.json"
+    },
+    {
+      "path": "tools/golden/test-key.json",
+      "output": "tools/golden/test-key.json"
+    },
+    {
+      "path": "tools/golden/tombstone/retracted-known/expected.json",
+      "output": "tools/golden/tombstone/retracted-known/expected.json"
+    },
+    {
+      "path": "tools/golden/tombstone/retracted-unknown/expected.json",
+      "output": "tools/golden/tombstone/retracted-unknown/expected.json"
+    },
+    {
+      "path": "tools/golden/valid-minimal/expected.json",
+      "output": "tools/golden/valid-minimal/expected.json"
+    },
+    {
       "path": "tools/install_dmg.sh",
       "output": "tools/install_dmg.sh"
     },
@@ -3839,6 +3987,10 @@
     {
       "path": "tools/three_layer_probe.py",
       "output": "tools/three_layer_probe.py"
+    },
+    {
+      "path": "tools/vectors/canonical-json/vectors.json",
+      "output": "tools/vectors/canonical-json/vectors.json"
     },
     {
       "path": "tools/vericarry.nsi",

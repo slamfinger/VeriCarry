@@ -1,0 +1,12 @@
+{
+  "expect_errors": [
+    "KP-STRUCT-006"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/crc-mismatch",
+  "kind": "adversarial",
+  "stage": "bootstrap",
+  "verdict": "reject",
+  "why": "ZIP 内 store 文件字节被翻转 1 字节而 CRC32 未更新 → 条目 CRC 校验失败（KP-STRUCT-006）。"
+}

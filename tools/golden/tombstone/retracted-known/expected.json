@@ -1,0 +1,35 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 0,
+    "nodes": 1,
+    "relations": 0,
+    "sources": 0
+  },
+  "expect_errors": [],
+  "expected_candidates": [],
+  "expected_import_state": "staged",
+  "fixture": "tombstone/retracted-known",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "valid",
+  "node_ids": [
+    "n_50c404b72b92b6ac8cbb"
+  ],
+  "notes": "接收端若已有该节点历史且与 last_revision 相符 → 记 tombstone（verified）；无历史 → unverified。节点不得同时出现在 nodes.ndjson。",
+  "package_digest": "c2f12ecc56e77173a03efc6d98903e8d820c26a3095f7b71dfeb8d4031f8ff7b",
+  "package_id": "kp:c2f12ecc56e77173a03efc6d98903e8d820c26a3095f7b71dfeb8d4031f8ff7b",
+  "package_lineage_id": "kpl:cca775d26ec1d86cc62f6cc78382af28c766c9186e39e766180d830df970ef4f",
+  "package_name": "golden-tombstone-retracted-known",
+  "package_version": "1.0.0",
+  "relation_ids": [],
+  "retracted_nodes": [
+    {
+      "last_revision": 2,
+      "node_id": "n_b8738343688d4201671a",
+      "reason": "发布者显式撤回"
+    }
+  ],
+  "spec_version": "vkpkg/0.1",
+  "stage": null,
+  "verdict": "accept"
+}

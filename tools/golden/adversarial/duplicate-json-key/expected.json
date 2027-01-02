@@ -1,0 +1,12 @@
+{
+  "expect_errors": [
+    "KP-JSON-001"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/duplicate-json-key",
+  "kind": "adversarial",
+  "stage": "bootstrap",
+  "verdict": "reject",
+  "why": "manifest.json 顶层出现重复键 package_name（原始字节重复，checksums/签名对其自洽）→ 重复 key 拒收。"
+}

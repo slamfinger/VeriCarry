@@ -1,0 +1,184 @@
+{
+  "invalid": [
+    {
+      "error": "KP-JSON-001",
+      "input": "{\"a\":1,\"a\":2}",
+      "name": "duplicate-key",
+      "why": "重复 key"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "{\"a\":1,\"\\u0061\":2}",
+      "name": "duplicate-key-after-unescape",
+      "why": "转义后与已有键重复（重复判定必须在 unescape 之后）"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "{\"a\":NaN}",
+      "name": "nan",
+      "why": "NaN 不是合法 JSON"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "{\"a\":Infinity}",
+      "name": "infinity",
+      "why": "Infinity 不是合法 JSON"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "{\"a\":-Infinity}",
+      "name": "negative-infinity",
+      "why": "-Infinity 不是合法 JSON"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "{\"a\":1.5}",
+      "name": "float",
+      "why": "vkpkg schema 不接受浮点：canonical 输入出现浮点即 KP-JSON-001"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "{\"a\":1e3}",
+      "name": "float-exponent",
+      "why": "浮点字面量（即使数值是整数）"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "{\"a\":[1,2.5]}",
+      "name": "float-in-array",
+      "why": "数组内的浮点同样拒收"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "{\"a\":1,}",
+      "name": "trailing-comma",
+      "why": "尾随逗号不是合法 JSON"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "{'a':1}",
+      "name": "single-quotes",
+      "why": "单引号不是合法 JSON"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "{\"a\":1}{\"b\":2}",
+      "name": "trailing-data",
+      "why": "JSON 之后有多余内容"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "{\"a\":True}",
+      "name": "python-true",
+      "why": "True 不是 JSON 的 true"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "[1,2]",
+      "name": "top-level-array",
+      "why": "顶层必须是对象"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input": "\"x\"",
+      "name": "top-level-string",
+      "why": "顶层必须是对象"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input_hex": "efbbbf7b7d",
+      "name": "utf8-bom",
+      "why": "UTF-8 BOM 必须拒收"
+    },
+    {
+      "error": "KP-JSON-001",
+      "input_hex": "7b2261223a22ff227d",
+      "name": "invalid-utf8",
+      "why": "非严格 UTF-8 字节序列"
+    }
+  ],
+  "notes": [
+    "valid[]：input 是 JSON 文本（UTF-8），canonical 是 RFC 8785 规范化后的文本，sha256 是 canonical 的 UTF-8 字节摘要。",
+    "invalid[]：必须拒收并报 KP-JSON-001；input 是 JSON 文本，input_hex 是十六进制字节（用于 BOM / 非法 UTF-8）。",
+    "vkpkg schema 不定义浮点字段：任何浮点出现在待规范化对象即 KP-JSON-001（RFC 8785 的 ECMAScript 数字序列化在本项目里只用于整数）。",
+    "对象键按 UTF-16 码元排序；字符串不转义非 ASCII 字符（é 中 😀 原样保留）；控制字符按 \\b \\t \\n \\f \\r 或 \\u00xx（小写）转义。",
+    "Swift 与 Python 实现必须消费同一份 vectors.json 并得到同一 canonical 与 sha256（T24 双向互验的其中一半）。"
+  ],
+  "spec": "vkpkg/0.1",
+  "standard": "RFC 8785 (JSON Canonicalization Scheme, JCS)",
+  "valid": [
+    {
+      "canonical": "{}",
+      "input": "{}",
+      "name": "empty-object",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "canonical": "{\"a\":1,\"b\":2}",
+      "input": "{\"b\":2,\"a\":1}",
+      "name": "key-sort-ascii",
+      "sha256": "43258cff783fe7036d8a43033f830adfc60ec037382473548ac742b888292777"
+    },
+    {
+      "canonical": "{\"a\":{\"x\":null,\"y\":true},\"z\":[3,2,1]}",
+      "input": "{\"z\":[3,2,1],\"a\":{\"y\":true,\"x\":null}}",
+      "name": "nested-object-sort",
+      "sha256": "ac47b872b8fce6af8630603275aeec6362f52f9feeafd9ea4de2c83b0599cbbe"
+    },
+    {
+      "canonical": "{\"arr\":[3,1,2],\"z\":0}",
+      "input": "{\"arr\":[3,1,2],\"z\":0}",
+      "name": "array-order-preserved",
+      "sha256": "c1fa505867eefc648c209f7b756f6c868839379a7f3a3fa71c01e6cb8cb095c8"
+    },
+    {
+      "canonical": "{\"a\":[],\"b\":{},\"c\":\"\"}",
+      "input": "{\"a\":[],\"b\":{},\"c\":\"\"}",
+      "name": "empty-containers",
+      "sha256": "12db860d7676bcec84a4ea9fa9a3e39e8931c41b10d064b23ced53f06e15caae"
+    },
+    {
+      "canonical": "{\"a\":1,\"b\":[1,2]}",
+      "input": "  {\n \"a\" : 1 , \"b\" : [ 1 , 2 ] }  ",
+      "name": "whitespace-normalized",
+      "sha256": "8baa73198470c7bb4c3ce142a8fd651affc0310d878bb9bd159e37a573fb4874"
+    },
+    {
+      "canonical": "{\"n\":[0,1,-1,42,9007199254740991,-9007199254740992]}",
+      "input": "{\"n\":[0,1,-1,42,9007199254740991,-9007199254740992]}",
+      "name": "integers",
+      "sha256": "bcf020209fde23e67b55b31827550220dc3bfdab292099af2c2eb00738fbe912"
+    },
+    {
+      "canonical": "{\"s\":\"a\\\"b\\\\c\\nd\\te\\u0000f\\u001fg\"}",
+      "input": "{\"s\":\"a\\\"b\\\\c\\nd\\te\\u0000f\\u001fg\"}",
+      "name": "string-escapes",
+      "sha256": "52f7f3e2bc403aa36e60cc90145eb79ebc23a03c19c6b03d91e0bf691300deeb"
+    },
+    {
+      "canonical": "{\"s\":\"é中😀\"}",
+      "input": "{\"s\":\"é中😀\"}",
+      "name": "unicode-not-escaped",
+      "sha256": "7f3ba067011b00a60fb941d5d9af4d4c210d15c825c5c6f6b0621a8186cb90be"
+    },
+    {
+      "canonical": "{\"s\":\"a/b\"}",
+      "input": "{\"s\":\"a/b\"}",
+      "name": "slash-not-escaped",
+      "sha256": "9c264114e98db725a30993f561fc16c317f85758d9919128ca9102281570bd83"
+    },
+    {
+      "canonical": "{\"f\":false,\"n\":null,\"t\":true}",
+      "input": "{\"t\":true,\"f\":false,\"n\":null}",
+      "name": "boolean-null",
+      "sha256": "22e00dc2f7b01420f940fbdbfbdf34fa0667cc6500186495023ba37722cbd05e"
+    },
+    {
+      "canonical": "{\"\\r\":\"CR\",\"1\":\"One\",\"\":\"C1\",\"ö\":\"ouml\",\"€\":\"Euro\",\"😀\":\"Emoji\",\"דּ\":\"Hebrew\"}",
+      "input": "{\"\\u20ac\":\"Euro\",\"\\r\":\"CR\",\"1\":\"One\",\"\\ufb33\":\"Hebrew\",\"\\ud83d\\ude00\":\"Emoji\",\"\\u0080\":\"C1\",\"\\u00f6\":\"ouml\"}",
+      "name": "rfc8785-utf16-key-order",
+      "note": "键按 UTF-16 码元排序：\\r(0D) < 1(31) < U+0080 < U+00F6 < U+20AC < U+1F600(D83D DE00) < U+FB33；若按 Unicode 码点排序，😀(1F600) 会排到 U+FB33 之后。",
+      "sha256": "e863cafc2e66f28e83ddd1818ce1514e96b668ef94c5de928c2fd2de352db379"
+    }
+  ]
+}

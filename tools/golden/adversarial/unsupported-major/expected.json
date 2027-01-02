@@ -1,0 +1,12 @@
+{
+  "expect_errors": [
+    "KP-SCHEMA-005"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/unsupported-major",
+  "kind": "adversarial",
+  "stage": "bootstrap",
+  "verdict": "reject",
+  "why": "manifest.spec_version 主版本为 1（本端只支持 0.x）→ 主版本不支持。"
+}

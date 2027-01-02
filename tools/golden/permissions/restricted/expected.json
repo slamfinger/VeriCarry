@@ -1,0 +1,47 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 0,
+    "nodes": 2,
+    "relations": 0,
+    "sources": 1
+  },
+  "expect_errors": [],
+  "expected_candidates": [],
+  "expected_import_state": "staged",
+  "fixture": "permissions/restricted",
+  "inherited_restrictions": [
+    {
+      "restriction": "external_model_processing",
+      "source_ref": "kp:7aab8b12aaf5852f3f41da5ac2a0eb55ae5e5947e1773e766f79eec92345347b#n_0926a27a7b18ea2d47d4@1",
+      "value": false
+    }
+  ],
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "valid",
+  "node_ids": [
+    "n_1da1533f3c33016a03d9",
+    "n_7e34f66541dc96c718df"
+  ],
+  "notes": "derive=false / redistribute=false / commercial_use=false / external_model_processing=false；inherited_restrictions 对 external_model_processing 再声明 false（与 permissions 一致，不构成 KP-DERIVE-EXPAND）。",
+  "package_digest": "0b1387de83ca2d1855215e63b8316fd8a03b7330c62b7b11c650b45a256c3065",
+  "package_id": "kp:0b1387de83ca2d1855215e63b8316fd8a03b7330c62b7b11c650b45a256c3065",
+  "package_lineage_id": "kpl:1a3de411e2e4df2e0f7ca592190c31f17efe659ea5eeca02bbd37650d374bce8",
+  "package_name": "golden-permissions-restricted",
+  "package_version": "1.0.0",
+  "permissions": {
+    "cite": true,
+    "commercial_use": false,
+    "derive": false,
+    "discover": true,
+    "external_model_processing": false,
+    "model_training": false,
+    "read": true,
+    "redistribute": false,
+    "use": true
+  },
+  "relation_ids": [],
+  "spec_version": "vkpkg/0.1",
+  "stage": null,
+  "verdict": "accept"
+}

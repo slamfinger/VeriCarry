@@ -1,0 +1,12 @@
+{
+  "expect_errors": [
+    "KP-STRUCT-002"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/path-traversal",
+  "kind": "adversarial",
+  "stage": "bootstrap",
+  "verdict": "reject",
+  "why": "ZIP 条目名 ../evil.txt 含 .. 段 → 路径非法。"
+}

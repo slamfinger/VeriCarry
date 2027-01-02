@@ -1,0 +1,7 @@
+{
+  "derivation": "seed = sha256(utf8('vkpkg golden fixture key v1 (TEST ONLY)'))",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "note": "TEST ONLY — fixed Ed25519 key for the golden fixtures; never use it to sign real packages.",
+  "public_key_base64": "tolYUUE1FS4trq1sbkwi9uDy8YYy7Qka7+XPBUQ8S78=",
+  "seed_hex": "0d438d17634ae8de63471d6e43dafc550e68198c922dcdc0211a4332706f1c90"
+}

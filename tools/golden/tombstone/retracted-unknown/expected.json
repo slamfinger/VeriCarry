@@ -1,0 +1,35 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 0,
+    "nodes": 1,
+    "relations": 0,
+    "sources": 0
+  },
+  "expect_errors": [],
+  "expected_candidates": [],
+  "expected_import_state": "staged",
+  "fixture": "tombstone/retracted-unknown",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "valid",
+  "node_ids": [
+    "n_0df961aba1c89893318d"
+  ],
+  "notes": "首次导入者收到未知节点墓碑（last_revision=null）→ 记入本地撤回表并标 unverified，不影响本地图。",
+  "package_digest": "bec3c61c84b0487aebd938d57512a30cdb3030ab37365aae5345bc28e6066516",
+  "package_id": "kp:bec3c61c84b0487aebd938d57512a30cdb3030ab37365aae5345bc28e6066516",
+  "package_lineage_id": "kpl:f457394f4c1895c41bf03b4f1c904c8fbcb4ebb50687093a45ed9d89ef21601c",
+  "package_name": "golden-tombstone-retracted-unknown",
+  "package_version": "1.0.0",
+  "relation_ids": [],
+  "retracted_nodes": [
+    {
+      "last_revision": null,
+      "node_id": "n_3ccf2a8670f910d9748a",
+      "reason": null
+    }
+  ],
+  "spec_version": "vkpkg/0.1",
+  "stage": null,
+  "verdict": "accept"
+}

@@ -1,0 +1,12 @@
+{
+  "expect_errors": [
+    "KP-JSON-001"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/float-in-json",
+  "kind": "adversarial",
+  "stage": "bootstrap",
+  "verdict": "reject",
+  "why": "manifest.counts.nodes 写成 3.0（浮点）→ 本规范 schema 不接受浮点，canonical 输入出现浮点即拒收。"
+}

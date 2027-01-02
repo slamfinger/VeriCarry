@@ -1,0 +1,34 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 1,
+    "nodes": 3,
+    "relations": 1,
+    "sources": 1
+  },
+  "expect_errors": [
+    "KP-SCHEMA-006"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/unknown-field",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "adversarial",
+  "node_ids": [
+    "n_e597f7a36b4dcbf5e0f5",
+    "n_f4f69346c0baddddf99c",
+    "n_f667881bfa46d9f96055"
+  ],
+  "package_digest": "adc7fb44bf39e2255649687d5ee253e726971f393bca0f90b115fa2afcd88e0e",
+  "package_id": "kp:adc7fb44bf39e2255649687d5ee253e726971f393bca0f90b115fa2afcd88e0e",
+  "package_lineage_id": "kpl:d61517dbeb419b6dff2683aefebdaf45db09e4a2534c37f834964a7020fc07e8",
+  "package_name": "golden-adversarial",
+  "package_version": "1.0.0",
+  "relation_ids": [
+    "r_f3579b64539ecf1d4aa8c134866573dc92bcdc99320635ee93612c87ceef6481"
+  ],
+  "spec_version": "vkpkg/0.1",
+  "stage": "schema",
+  "verdict": "reject",
+  "why": "节点上出现非 x_ 前缀的未知字段 unexpected_field → 严格模式拒收（宽松模式警告并丢弃）。"
+}
