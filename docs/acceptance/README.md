@@ -26,6 +26,7 @@
 | [DIGEST_TASK_AB_RESULTS_20270102.md](DIGEST_TASK_AB_RESULTS_20270102.md) | 通用任务集 A/B 的读数：装置 26/26 过；第 1 轮 24/24 全对，第 2 轮 raw 6/12、digest 5/12；两臂各 5 条 completion 封顶空回复；prompt −0.8% | build 94（`2765be56`，二进制 `e0005f9a…`） |
 | [MINIMAX_EVALUATION_20270102.md](MINIMAX_EVALUATION_20270102.md) | 2027-01-01 MiniMax Code 审核的逐条核对与处置（采纳 / 部分采纳 / 接受为边界 / 未动） | — |
 | [CLOUD_EVALUATION_20270101.md](CLOUD_EVALUATION_20270101.md) | 2027-01-01 云端综合评价的逐条核对与采纳 / 驳回记录 | — |
+| [kp_migration_audit_20270102/README.md](kp_migration_audit_20270102/README.md) | KP schema 步（设计文档 v75 / 实际 ledger v76）在真实 v74 库副本上的迁移审计 M1–M15（15/15 PASS，含真实 v73 样本升级路径） | `e6cb29dc`（server `1c868068…`） |
 
 ## 统一口径（每份报告都记录）
 

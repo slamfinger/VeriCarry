@@ -26,7 +26,7 @@ jobs:
       - name: Open source audit
         run: tools/open_source_audit.sh
       - name: Validate the release tooling
-        run: python3 -m py_compile tools/png_text_chunks.py tools/release_sanitize.py tools/release_staging_audit.py tools/release_artifact_audit.py tools/release_chain.py tools/release_manifest.py tools/ruling_landings.py tools/golden/build_fixtures.py tools/vkpkg-verify.py tools/test_release_sanitize.py tools/test_release_staging_audit.py tools/test_repository_png_controls.py tools/test_release_chain.py tools/test_release_manifest.py tools/test_ruling_landings.py
+        run: python3 -m py_compile tools/png_text_chunks.py tools/release_sanitize.py tools/release_staging_audit.py tools/release_artifact_audit.py tools/release_chain.py tools/release_manifest.py tools/ruling_landings.py tools/golden/build_fixtures.py tools/vkpkg-verify.py tools/kp_migration_audit.py tools/test_release_sanitize.py tools/test_release_staging_audit.py tools/test_repository_png_controls.py tools/test_release_chain.py tools/test_release_manifest.py tools/test_ruling_landings.py
       - name: Golden fixtures rebuild byte-for-byte
         # tools/golden/ is the Phase A corpus for the Knowledge Package wire format
         # (KNOWLEDGE_PACKAGE_SPEC v0.3.2). --check rebuilds in memory and diffs, so a
