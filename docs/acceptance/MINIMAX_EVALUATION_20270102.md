@@ -28,6 +28,8 @@
 | 11 | ad-hoc 签名、未公证；单用户本地运行时，不是加固多租户服务 | 属实（[RELEASE.md](../../RELEASE.md)、`SECURITY.md`「Current security boundary」） | **接受为边界**；许可 / 边界做静态审计（§3），不当作实验 | §3 |
 | 12 | 最需质疑：「已完成工作后续可以复用、无需重算」 | — | **部分回应**：X1 G4 与 X1b G4 的零调用复用（`model_calls=0`、答案相等、`[llama.cpp]` 零活动）与 X2/X3 是这条的窄口径读数；通用任务上的正确率仍未证明 | RESULTS §1.4、§2、§3 |
 
+审核给潜在用户 / 潜在贡献者的建议（用可丢弃数据目录试用、实测 token/延迟/正确率、不把本地 API 暴露到不可信网络、先按具体模型 + Agent 组合验收、贡献先选边界清楚的模块并带可复现测试、核对许可证范围）**接受为对外说明，非本仓行动项**：对应边界已写在 `SECURITY.md`「Current security boundary」、`CONTRIBUTING.md`「Scope / Licensing / Release hygiene checks」、`TRADEMARKS.md` 与上面的 §3；「通用任务集正确率」的缺口登记在 RESULTS §4。
+
 ## 3. 许可 / 边界静态审计（不当作实验）
 
 - 源码 Apache-2.0（`LICENSE`）；文档 CC-BY-4.0（`LICENSE-DOCS`）；`TRADEMARKS.md` 写明 `VeriCarry` 是临时公开名、名称/标志不属于源码或文档许可的授权、不宣称注册或独占；`THIRD_PARTY_NOTICES.md` 列出 12 个运行时依赖（MIT / Apache-2.0）、llama.cpp 为可选外部进程（MIT，用户自装）、不分发模型权重；`NOTICE` / `OPEN_SOURCE.md` 同界。
