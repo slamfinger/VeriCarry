@@ -21,7 +21,7 @@
 | 4 | build 91 没在装机件发真模型请求、没换机/首启/第三方复验 | 属实（[PACK 91](../releases/PACK_v2.2.8-build91_20270101.md)「未证 / 边界」；build 94 的打包记录同样只做卷内验证） | **部分采纳**：X1/X1b 在 build 94 装机件（`e0005f9a…`）发真 GGUF 模型请求并 SIGKILL 冷重启：`on_disk` → `models/load` → 零调用复用 → digest 后三次续接复用 → 重启后同形再成立。「换机」「第三方环境」仍未做 | RESULTS §1 |
 | 5 | `SECURITY.md` 仍写最新版 v2.2.8 (33)（与 v2.2.8 (91) 不一致） | 属实，文档漂移 | **采纳（直接修）**：改为不钉 build 号，指向 `RELEASE.md` / `README.md` | `SECURITY.md` |
 | 6 | `CONTRIBUTING.md` 称 macOS targeted-test job 允许失败，但 `ci.yml` 无 `continue-on-error` | 属实（`ci.yml` 没有 `continue-on-error: true` 的 job；macOS job 都在 `xcode-27` 上且阻断） | **采纳（直接修）**：改为「每个 job 都阻断；macOS job 排不到 runner 被 GitHub 标 cancelled 时重跑，不当测试失败」 | `CONTRIBUTING.md` |
-| 7 | Digest 自由文本摘要的通用语义充分性未证明 | 属实；[open-problems/README.md](../knowledge/open-problems/README.md) 第 15 条未关闭 | **未动**：本轮不宣称、不做通用语义评测 | RESULTS §4 |
+| 7 | Digest 自由文本摘要的通用语义充分性未证明 | 属实；[open-problems/README.md](../knowledge/open-problems/README.md) 第 15 条未关闭 | **未动（本轮不宣称、不做通用语义评测）**；2027-01-02 起作为单独研究课题立项：`ES-IS-research:docs/research/digest-sufficiency/TOPIC_DIGEST_SEMANTIC_SUFFICIENCY_20270102.md` 与同日 A/B 边界探针（DIGEST_TASK_AB_RESULTS_20270102.md，12 任务）——两者都不关闭第 15 条 | RESULTS §4；AB RESULTS |
 | 8 | 可维护性：337 文件 / 11.7 万行 Swift、大文件多、单人维护 | 属实（[code-map](../code-map/README.md) 快照） | **接受为边界**（不是实验可证） | — |
 | 9 | 0 star / 0 fork / 无外部 PR / 提交全为本人 | 属实（GitHub API，2027-01-01） | **接受为现状边界**；本轮不改 | — |
 | 10 | 研究仓 API 404 削弱研究依据的可核验性 | 属实，但原因是 **private**（2027-01-01 GitHub API：`visibility=PRIVATE`，[README.md](README.md) 已写明），不是仓库缺失 | **记录（已写明边界）**；本轮不搬运研究仓 | [README.md](README.md)「它是什么」 |
