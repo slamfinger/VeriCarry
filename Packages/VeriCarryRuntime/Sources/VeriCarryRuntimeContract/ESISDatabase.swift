@@ -612,6 +612,10 @@ public final class ESISDatabase {
             try applySourceGuardSchemaV75()
             incoming = 75
         }
+        if incoming == 75, Self.currentSchemaVersion >= 76 {
+            try applyKnowledgePackageSchemaV76()
+            incoming = 76
+        }
         if incoming < Self.currentSchemaVersion {
             // A policy refusal, not a SQL fault: the store is intact but this
             // build does not carry the pre-baseline upgrade path.
@@ -666,7 +670,7 @@ public final class ESISDatabase {
     }
 
     /// The version `runMigrations` brings a store to.
-    public static let currentSchemaVersion = 75
+    public static let currentSchemaVersion = 76
 
     public var lastVacuumFailure: String? {
         guard let data = try? Data(contentsOf: maintenanceURL),
