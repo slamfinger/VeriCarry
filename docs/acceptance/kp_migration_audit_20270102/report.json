@@ -1,0 +1,108 @@
+{
+  "generated_at": "2027-01-02T16:36:10Z",
+  "source": "~/.vericarry/generations/20261231-225001/backup-vericarry-preB.sqlite3",
+  "source_sha256": "e47012bb33c42737be596e8fb3bfff378e827f7da6d5a8515d77857a3f65c6d2",
+  "snapshot_sha256": "c3b5e58d5ab09a3c440b0d7ddc7c49028ec93ad26b12e9a17b4dbcb8f61d3e33",
+  "schema_step_version": 76,
+  "schema_step_checksum": "vericarry-is-knowledge-package-v76",
+  "server_sha256": "1c868068420036bcdc30c0b9ae0bce750f755311b3b9c31e02a666eeb69ee27e",
+  "older_sample_sha256": "145bc13312289d395b2ded5b5217ecaf0d0616f7cff470f6f9ce61459944c233",
+  "summary": {
+    "pass": 15,
+    "fail": 0,
+    "unexecuted": 0
+  },
+  "verdict": "PASS",
+  "results": [
+    {
+      "item": "M1",
+      "name": "snapshot",
+      "status": "PASS",
+      "detail": "source v74 sha256=e47012bb33c42737… note_sources=7251; snapshot sha256=c3b5e58d5ab09a3c… tables=70"
+    },
+    {
+      "item": "M2",
+      "name": "note_sources rows preserved",
+      "status": "PASS",
+      "detail": "rows 7251->7251; hash c42eb7b7eb7a00c5..->c42eb7b7eb7a00c5..; columns equal"
+    },
+    {
+      "item": "M3",
+      "name": "constraints restored",
+      "status": "PASS",
+      "detail": "CHECK has 'package'=True; insert package ok=True; unknown kind rejected=True; PK duplicate rejected=True"
+    },
+    {
+      "item": "M4",
+      "name": "indexes restored",
+      "status": "PASS",
+      "detail": "indexes ['idx_note_sources_ref', 'sqlite_autoindex_note_sources_1']; plan(note_id) ['SEARCH note_sources USING COVERING INDEX sqlite_autoindex_note_sources_1 (note_id=?)'] == ['SEARCH note_sources USING COVERING INDEX sqlite_autoindex_note_sources_1 (note_id=?)']; plan(kind,ref) ['SEARCH note_sources USING COVERING INDEX idx_note_sources_ref (source_kind=? AND source_ref=?)'] == ['SEARCH note_sources USING COVERING INDEX idx_note_sources_ref (source_kind=? AND source_ref=?)']"
+    },
+    {
+      "item": "M5",
+      "name": "triggers restored",
+      "status": "PASS",
+      "detail": "triggers on note_sources: 0->0 (none in the real store); triggers mentioning note_sources: 0->0"
+    },
+    {
+      "item": "M6",
+      "name": "foreign_key_check + integrity_check",
+      "status": "PASS",
+      "detail": "foreign_key_check rows=0; integrity_check=ok"
+    },
+    {
+      "item": "M7",
+      "name": "foreign-key referencing tables",
+      "status": "PASS",
+      "detail": "tables referencing note_sources: 0->0 (none in the real store)"
+    },
+    {
+      "item": "M15",
+      "name": "objects referencing note_sources",
+      "status": "PASS",
+      "detail": "objects=[('index', 'idx_note_sources_ref'), ('view', 'note_inbox')]; referencing tables=0 (the join-count clause has no table to join against; joining the one referencing view note_inbox: 10 sampled note_ids rows 0->0 equal=True); note_inbox hash b5704b0d9bd6..->b5704b0d9bd6..; 10 sampled note_ids counts equal=True"
+    },
+    {
+      "item": "M8",
+      "name": "re-entrant / rollback / process-abort recoverable",
+      "status": "PASS",
+      "detail": "rerun no-op=True; rebuild: head=v75 leftover=0 rolled-back=True; rebuild: resume=ok; all: head=v75 leftover=0 rolled-back=True; all: resume=ok; crash-rebuild: exit=9 head=v75 leftover=0 rolled-back=True; crash-rebuild: resume=ok; crash-all: exit=9 head=v75 leftover=0 rolled-back=True; crash-all: resume=ok"
+    },
+    {
+      "item": "M9",
+      "name": "older-store upgrade path (v73 -> v74 -> v75 -> v76)",
+      "status": "PASS",
+      "detail": "sample full2_gen.sqlite3 sha256=145bc13312289d39… v73 ledger 73 rows (1..73); appended=[74, 75, 76]; head=v76; integrity=ok; fk 0->0; note_sources check='package'=True; kp_tables=20; refine_nodes 742->742; 5 refine_* tables + 9 refine_* objects unchanged (digests_equal=True, objects_equal=True)"
+    },
+    {
+      "item": "M10",
+      "name": "ES settlement views unchanged",
+      "status": "PASS",
+      "detail": "settlements 34->34 hash 7a17eb477dd3..->7a17eb477dd3..; settlement_validity_events 34->34 hash 40484c0a019f..->40484c0a019f..; settlement_current_validity d1e85b98970a..->d1e85b98970a.."
+    },
+    {
+      "item": "M12",
+      "name": "IS write path unchanged",
+      "status": "PASS",
+      "detail": "note_revisions 1185; project_notes 1191; note_edges 1416; note_current 499c49c61f43..->499c49c61f43..; rollback write smoke=True"
+    },
+    {
+      "item": "M13",
+      "name": "only note_sources + kp_* changed",
+      "status": "PASS",
+      "detail": "changed objects=22 (note_sources + 21 kp_*); unexpected=[]"
+    },
+    {
+      "item": "M14",
+      "name": "rollback from snapshot",
+      "status": "PASS",
+      "detail": "restored v74, integrity=ok, fk=0, note_sources=7251, all 70 table counts equal=True, note_sources digest equal=True (snapshot file copy, not the app's restore flow)"
+    },
+    {
+      "item": "M11",
+      "name": "consumption protocol v20 on migrated copy",
+      "status": "PASS",
+      "detail": "search 200/200 ==; is/object 200/200 ==; es/consume 200/200 ==; chats/rounds 200/200 ==; es/settle 200/200 ==; same-v75 rerun normalised-equal=True (raw per-run differing keys: search:demand_id,result_sha256,retrieval_settlement_id; is/object:-; es/consume:-; chats/rounds:-; es/settle:demand_id,settlement_id)"
+    }
+  ]
+}
