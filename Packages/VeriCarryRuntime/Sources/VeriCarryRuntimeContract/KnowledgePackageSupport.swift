@@ -243,7 +243,7 @@ public final class KnowledgeFileLock {
 
     private func closeLock() {
         #if os(Windows)
-        if handle != INVALID_HANDLE_VALUE { CloseHandle(handle) }
+        if handle != INVALID_HANDLE_VALUE { _ = CloseHandle(handle) }
         #else
         if fd >= 0 {
             _ = flock(fd, LOCK_UN)
