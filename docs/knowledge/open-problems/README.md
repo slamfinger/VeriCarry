@@ -8,13 +8,14 @@
 
 **2026-11-15 补登第 3 条**：断连路径的终止态（`ad63021` #94）与停机遗留的启动清扫（`close-stranded-turns`）均已落地，包测试 469/469；安装版强杀重启已实证（`pending` → `abandoned`，`closed=1`）；断连成对 trace 已于 2026-11-15 06:10 取得（真实客户端 Codex Desktop，行 8368 `detached`，`r=a5b38a` 全链可对号）；第 3 条据此移出本表，证据原文见文末「已关闭（保留证据）」，编号 3 不复用。
 
+**2027-01-03 关闭第 15 条（命题撤回，不是修复）**：审核认定「Digest 自由文本摘要的通用语义充分性」本身不是 Digest 应承担的正确性命题——有损摘要不可能对任意任务 / 使用条件 / 尚未出现的未来问题充分，产品也从未承诺过这件事；研究侧据此把课题改问「有损 Digest 能否保持真实性（faithfulness）」，并保留「保留性 / 任务相关遗漏」作为单独一条观察线（`ES-IS-research:docs/research/records/REFRAME_20270103_DIGEST_FAITHFULNESS.md`，2027-01-03）。本条按「撤回该问题」关闭，**不是**「已证明充分」，也**不是**「已修复」；原证据原文移入文末「已关闭（保留证据）」，编号 15 不复用。产品侧 L3 来源载体门与失败回退原文策略不变、仍由原测试固定；研究侧在该课题下已记录 1 类真实性失真（`diffDigest` 把上下文行计为删除，`+4 -13` vs `+4 -6`，idx 101/104），属真实性问题、不属本条，另行处理。
+
 | # | 问题 | 状态 | 证据 / 边界 |
 |---|---|---|---|
 | 1 | 自动答案复用的条件与冻结刷新成本 | **部分修复 · 残余只剩成本读数** | R-35（2026-12-12）撤销了「本轮 resolve 的 demandID 必须等于历史答案绑定的 demandID」：IS 结果复用不再以 demand identity 为门，`reusableAnswer` 只硬拒记录缺失与内容为空；上游失效、来源变化、内容改写按 R-42 随带风险提示（`settlementFreshnessGate` + `riskNotices`）复用，不再默认拒绝。2026-11-08 的冻结缺口（`ISContextLedger.stabilize` 与当前候选分叉时复用门读冻结快照）已由分叉时整轮刷新修复（`frozenRefresh=1`），同批留 Chat/Responses 隔离回归。**残余**：冻结刷新频率与前缀成本的时间读数仍无；字节读数已有（`tools/digest_metrics.py`，见 README「已测量的读数」），不替代时间读数。 |
 | 4 | 本地路径缺少 `request_id` / `source_provider` | 未关闭 / 待裁定 | 同合同 §10；字段当前仅由历史外部数据合同路径使用 |
 | 5 | Agent 类别（后台 rollout、内部记账等）的 `thread_source` 取证与检索资格 | 未关闭 | 同合同 §9；类别值及资格规则尚未完整取证 |
 | 6 | W4 校准样本污染 | 独立问题未关闭 | prefill 时间门控路线已撤销；撤销不是修复，样本污染仍需独立处理 |
-| 15 | Digest 自由文本摘要的通用语义充分性 | **部分闭合 · L3 来源载体已自动门控；通用语义判定未关闭** | 产品侧 L3 source carrier 已有自动门：`TurnDigestText.sourceCarrier` 逐字渲染，解析 / 预算失败回退原文（`HTTPServerDigestRendering` 的 `l3_source_parse` / `l3_source_budget`、`DigestPrefixCompaction.briefPreservingSources`），并由 `TurnDigestReceiptTests`、`DigestPrefixSubstitutionTests`（`testL3SourceCarrierRendersVerbatimBesideDigest`、`testMalformedL3SourceFallsBackToRawHistory`、`testL3SourceBudgetFailureKeepsRawHistory`）与 `DigestPrefixCompactionPureTests` 固定。机械摘要侧的失败策略同口径：未识别形态、提取为空、行数不足以分段一律完整回退原文（规则版本 v4，2026-12-21，`MechanicalDigestTests.testProseIsKeptVerbatim` / `testEmptyExtractionKeepsSourceVerbatim`）；这约束的是失败策略，不构成语义充分性判定。研究仓 R-25（2026-12-10）判的是旧 L3 九格线夹具逐字回灌被评字段、不能作为证据；它不代表产品 Digest 失败，扩样预注册作废。**仍未关闭的是自由文本摘要超出 carrier 的通用语义充分性自动判定**；本仓只宣称 L3 载体保真与渲染层字符读数（`tools/digest_metrics.py`），不宣称通用语义充分性。**2027-01-02 起研究侧单独立项**：`ES-IS-research:docs/research/digest-sufficiency/TOPIC_DIGEST_SEMANTIC_SUFFICIENCY_20270102.md`（Q0–Q5 研究问题、起点读数、可证伪假设、判定口径、下一步；不关闭本条、不改产品行为）。 |
 | 7 | 断连→重试的前缀保留 / 冷 prefill 不匹配 | 未关闭，待安装版验收 | [取消与 prefill ADR](../../decisions/ADR_LOCAL_OFFLINE_PREFILL_AND_CANCEL_20261030.md)：build 31 detach / bounded orphan 实现已落地；真机前缀保留路径未成立 |
 
 ## 使用规则
@@ -26,6 +27,18 @@
 ## 已关闭（保留证据）
 
 本表只登记尚未关闭的问题。下面保留已关闭条目的证据原文，不再随表维护；编号不复用。
+
+### 第 15 条 · Digest 自由文本摘要的通用语义充分性
+
+**已关闭（2027-01-03）· 关闭类型：命题撤回（不是修复，不是已证明）。**
+
+原证据原文（关闭前表格原文，保留）：
+
+> 产品侧 L3 source carrier 已有自动门：`TurnDigestText.sourceCarrier` 逐字渲染，解析 / 预算失败回退原文（`HTTPServerDigestRendering` 的 `l3_source_parse` / `l3_source_budget`、`DigestPrefixCompaction.briefPreservingSources`），并由 `TurnDigestReceiptTests`、`DigestPrefixSubstitutionTests`（`testL3SourceCarrierRendersVerbatimBesideDigest`、`testMalformedL3SourceFallsBackToRawHistory`、`testL3SourceBudgetFailureKeepsRawHistory`）与 `DigestPrefixCompactionPureTests` 固定。机械摘要侧的失败策略同口径：未识别形态、提取为空、行数不足以分段一律完整回退原文（规则版本 v4，2026-12-21，`MechanicalDigestTests.testProseIsKeptVerbatim` / `testEmptyExtractionKeepsSourceVerbatim`）；这约束的是失败策略，不构成语义充分性判定。研究仓 R-25（2026-12-10）判的是旧 L3 九格线夹具逐字回灌被评字段、不能作为证据；它不代表产品 Digest 失败，扩样预注册作废。**仍未关闭的是自由文本摘要超出 carrier 的通用语义充分性自动判定**；本仓只宣称 L3 载体保真与渲染层字符读数（`tools/digest_metrics.py`），不宣称通用语义充分性。**2027-01-02 起研究侧单独立项**：`ES-IS-research:docs/research/digest-sufficiency/TOPIC_DIGEST_SEMANTIC_SUFFICIENCY_20270102.md`（Q0–Q5 研究问题、起点读数、可证伪假设、判定口径、下一步；不关闭本条、不改产品行为）。
+
+**关闭理由**：本条问的是「Digest 对任意后续任务是否足够」——无界的全称命题，不是产品承诺，也不该由有损表示承担；继续作为 open problem 等于先加一项从未承诺的义务再要求证明。2027-01-03 研究侧把命题重定为**真实性（faithfulness）**（digest 只对自己实际写出的陈述负责）并保留**保留性 / 任务相关遗漏**作为单独观察线，见 `ES-IS-research:docs/research/records/REFRAME_20270103_DIGEST_FAITHFULNESS.md`。
+
+**边界**：本关闭不表示「Digest 充分」，也不表示「已修复」；产品侧 L3 载体保真与失败回退原文仍由既有测试固定（见上原文）。研究侧在该课题下已记录 1 类真实性失真（`MechanicalDigest.diffDigest` trim 后把以 `- ` 开头的上下文行计为删除：`+4 -13`，源真值 `+4 -6`；idx 101/104），属真实性问题、**不属本条**，另行处理。历史记录（release notes、验收记录、ADR）里「第 15 条仍开 / 通用语义充分性未关闭」的表述以当时日期为界，不再是当前状态。
 
 ### 第 2 条 · 已结算答案在后续同 scope 请求中的消费资格与安装版 replay 证据
 
