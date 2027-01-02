@@ -485,6 +485,70 @@
       "output": "Packages/VeriCarryInferenceHost/Tests/VeriCarryInferenceHostTests/ProcessRuntimeTests.swift"
     },
     {
+      "path": "Packages/VeriCarryKnowledgePackage/Package.resolved",
+      "output": "Packages/VeriCarryKnowledgePackage/Package.resolved"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Package.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Package.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/CanonicalJSON.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/CanonicalJSON.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Digest.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Digest.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Ed25519.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Ed25519.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Errors.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Errors.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/JSONValue.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/JSONValue.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Model.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Model.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/SchemaValidator.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/SchemaValidator.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Validator.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Validator.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Zip.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Sources/VeriCarryKnowledgePackage/Zip.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Tests/VeriCarryKnowledgePackageTests/CanonicalVectorTests.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Tests/VeriCarryKnowledgePackageTests/CanonicalVectorTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Tests/VeriCarryKnowledgePackageTests/CrossImplementationTests.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Tests/VeriCarryKnowledgePackageTests/CrossImplementationTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Tests/VeriCarryKnowledgePackageTests/GoldenCorpusTests.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Tests/VeriCarryKnowledgePackageTests/GoldenCorpusTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Tests/VeriCarryKnowledgePackageTests/PackageCoreTests.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Tests/VeriCarryKnowledgePackageTests/PackageCoreTests.swift"
+    },
+    {
+      "path": "Packages/VeriCarryKnowledgePackage/Tests/VeriCarryKnowledgePackageTests/TestSupport.swift",
+      "output": "Packages/VeriCarryKnowledgePackage/Tests/VeriCarryKnowledgePackageTests/TestSupport.swift"
+    },
+    {
       "path": "Packages/VeriCarryModelIdentity/Tests/VeriCarryModelIdentityTests/ModelIdentityTests.swift",
       "output": "Packages/VeriCarryModelIdentity/Tests/VeriCarryModelIdentityTests/ModelIdentityTests.swift"
     },
@@ -3999,6 +4063,10 @@
     {
       "path": "tools/vericarry_icon.py",
       "output": "tools/vericarry_icon.py"
+    },
+    {
+      "path": "tools/vkpkg-verify.py",
+      "output": "tools/vkpkg-verify.py"
     },
     {
       "path": "部署指南.md",

@@ -24,8 +24,8 @@
     "n_7e34f66541dc96c718df"
   ],
   "notes": "derive=false / redistribute=false / commercial_use=false / external_model_processing=false；inherited_restrictions 对 external_model_processing 再声明 false（与 permissions 一致，不构成 KP-DERIVE-EXPAND）。",
-  "package_digest": "0b1387de83ca2d1855215e63b8316fd8a03b7330c62b7b11c650b45a256c3065",
-  "package_id": "kp:0b1387de83ca2d1855215e63b8316fd8a03b7330c62b7b11c650b45a256c3065",
+  "package_digest": "67437de326af94a06c66086fe281e3c50e340ab3f12e2b305998b58e6c627dd8",
+  "package_id": "kp:67437de326af94a06c66086fe281e3c50e340ab3f12e2b305998b58e6c627dd8",
   "package_lineage_id": "kpl:1a3de411e2e4df2e0f7ca592190c31f17efe659ea5eeca02bbd37650d374bce8",
   "package_name": "golden-permissions-restricted",
   "package_version": "1.0.0",

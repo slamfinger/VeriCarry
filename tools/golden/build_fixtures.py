@@ -717,7 +717,7 @@ def build_relations():
     k1 = d.add_node("concl-unverified", node_type="conclusion", title="首次导入只能标 unverified", content="没有历史可核对时不得声称连续性已验证。", epistemic_status="inference", parent_topic=t1)
     k2 = d.add_node("concl-verify", node_type="conclusion", title="需要 Registry 才能 verified", content="只有 L2 Registry 历史才能给出 verified。", epistemic_status="inference", parent_topic=t1)
     r1 = d.add_node("rule-failclosed", node_type="rule", title="云端出站必须 fail-closed", content="无法证明授权的内容不发送到云端。", epistemic_status="claim")
-    e1 = d.add_node("expl-derive", node_type="explanation", title="derive 不限制技术处理", content="索引、哈希与格式转换属于 read/use 的组成部分。", epistemic_status="explanation")
+    e1 = d.add_node("expl-derive", node_type="explanation", title="derive 不限制技术处理", content="索引、哈希与格式转换属于 read/use 的组成部分。", epistemic_status="claim")
     q1 = d.add_node("proc-import", node_type="procedure", title="导入步骤", content="I1..I10 依次执行。", epistemic_status="fact")
     o1 = d.add_node("obs-reading", node_type="observation", title="一次导入读数", content="读取了 12 个节点。", epistemic_status="fact")
     qn = d.add_node("question-conflict", node_type="question", title="如何处理冲突声称", content="冲突是否应阻断导入？", epistemic_status="claim")
@@ -796,7 +796,7 @@ def build_permissions():
         attestation="publicly_sourced",
         observed_at="2026-12-12",
     )
-    n1 = d.add_node("n1", node_type="fact", title="权限样本节点", content="该包权限保守：仅 read/use/cite/discover 为真。", epistemic_status="fact", provenance_refs=[src])
+    n1 = d.add_node("n1", node_type="topic", title="权限样本节点", content="该包权限保守：仅 read/use/cite/discover 为真。", epistemic_status="fact", provenance_refs=[src])
     d.add_node("n2", node_type="conclusion", title="派生与云端处理被关闭", content="derive=false, external_model_processing=false。", epistemic_status="inference", parent_topic=n1)
     d.inherited_restrictions = [
         {
@@ -1409,11 +1409,12 @@ def build_adversarial():
     # 20. symmetric-duplicate -> KP-REL-005
     d, ids = base_draft("symmetric-duplicate")
     d.add_relation("conflicts_with", ids["a"], ids["b"])
+    first = d.relations[-1]
     rev = {
         "relation_id": None,
         "kind": "conflicts_with",
-        "from": ids["b"],
-        "to": ids["a"],
+        "from": first["to"],
+        "to": first["from"],
         "external": None,
         "unresolved": None,
         "boundary": "in_package",

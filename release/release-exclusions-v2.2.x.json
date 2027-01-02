@@ -395,7 +395,7 @@
     },
     {
       "path": "tools/golden/adversarial/symmetric-duplicate/package.vkpkg",
-      "sha256": "2206e401bdcc8334a0848939cd58e296c662042d82ead02db49f18654afc182a",
+      "sha256": "4e61e6628ebd61e6bf0b63fea17ae971260f64d4357160b7ea6a737cd30c39b0",
       "bytes": 6475,
       "reason": "non-UTF-8 source: redaction of it cannot be proven",
       "file_type": "non-UTF-8 binary",
@@ -615,8 +615,8 @@
     },
     {
       "path": "tools/golden/permissions/restricted/package.vkpkg",
-      "sha256": "3494076d5cd68a2944e8c76a79e2682d0e6edb2e7badd57c18ea78b1f9930eb3",
-      "bytes": 5218,
+      "sha256": "f1c11e5c50195f4861e99715afc00b61b2e7d1b8c864e4400a0d289f8634afc3",
+      "bytes": 5219,
       "reason": "non-UTF-8 source: redaction of it cannot be proven",
       "file_type": "non-UTF-8 binary",
       "repository_privacy_scan": {
@@ -635,8 +635,8 @@
     },
     {
       "path": "tools/golden/relations/package.vkpkg",
-      "sha256": "64ec73d4efc5fe7db45c9c3bbad9c0600647752e1f9b1213ffce2389312a518c",
-      "bytes": 12984,
+      "sha256": "463dc6d3693641442d645889a30a50bcf8dcfaaaac3948ed130bb6dfcd4395bd",
+      "bytes": 12978,
       "reason": "non-UTF-8 source: redaction of it cannot be proven",
       "file_type": "non-UTF-8 binary",
       "repository_privacy_scan": {

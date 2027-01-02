@@ -32,8 +32,8 @@
     "n_fc8e4e572605b1d644cb"
   ],
   "notes": "11 种关系各一条 in_package；另含 undisclosed_private / unverifiable / external_package 各一条；withheld=true。",
-  "package_digest": "8c1a7cebb6d4e7a894f1d2f5f5c4d64869bf71e9dd81b232d2adacbb48bc0205",
-  "package_id": "kp:8c1a7cebb6d4e7a894f1d2f5f5c4d64869bf71e9dd81b232d2adacbb48bc0205",
+  "package_digest": "84a57cd73db991b06797bb64a41967fc7b69437f744884b751418b0887a329ba",
+  "package_id": "kp:84a57cd73db991b06797bb64a41967fc7b69437f744884b751418b0887a329ba",
   "package_lineage_id": "kpl:46d3d87e93ef124c4db00302472b7bb07c8c19bef608406720f46eb1d95745e7",
   "package_name": "golden-relations",
   "package_version": "1.0.0",
