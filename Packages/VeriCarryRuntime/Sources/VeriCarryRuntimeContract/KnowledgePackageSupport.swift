@@ -180,15 +180,14 @@ public struct KnowledgePackagePaths: Sendable {
 /// process exits, so a crash never leaves a stale lock behind — which is what
 /// makes the orphan-recovery scan safe to run only while holding this lock.
 public final class KnowledgeFileLock {
-    private let fd: Int32
     #if os(Windows)
     private let handle: HANDLE
-    #endif
+
+    private init(handle: HANDLE) { self.handle = handle }
+    #else
+    private let fd: Int32
 
     private init(fd: Int32) { self.fd = fd }
-
-    #if os(Windows)
-    private init(handle: HANDLE) { self.fd = -1; self.handle = handle }
     #endif
 
     deinit { closeLock() }
