@@ -1,0 +1,36 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 1,
+    "nodes": 3,
+    "relations": 3,
+    "sources": 1
+  },
+  "expect_errors": [
+    "KP-REL-005"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/symmetric-duplicate",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "adversarial",
+  "node_ids": [
+    "n_e597f7a36b4dcbf5e0f5",
+    "n_f4f69346c0baddddf99c",
+    "n_f667881bfa46d9f96055"
+  ],
+  "package_digest": "37c0df362412108f2af0385eae94d17a17d76463ad206ee49626e6d2a0aafd4f",
+  "package_id": "kp:37c0df362412108f2af0385eae94d17a17d76463ad206ee49626e6d2a0aafd4f",
+  "package_lineage_id": "kpl:d61517dbeb419b6dff2683aefebdaf45db09e4a2534c37f834964a7020fc07e8",
+  "package_name": "golden-adversarial",
+  "package_version": "1.0.0",
+  "relation_ids": [
+    "r_16681f11fe672bd6b6e5dc10134f0886aade86c6fc99d231e09a71107747ceec",
+    "r_16681f11fe672bd6b6e5dc10134f0886aade86c6fc99d231e09a71107747ceec",
+    "r_f3579b64539ecf1d4aa8c134866573dc92bcdc99320635ee93612c87ceef6481"
+  ],
+  "spec_version": "vkpkg/0.1",
+  "stage": "schema",
+  "verdict": "reject",
+  "why": "对称关系 conflicts_with 同时写了 a→b 与 b→a（未按字节序归一化）→ 对称重复反向。"
+}

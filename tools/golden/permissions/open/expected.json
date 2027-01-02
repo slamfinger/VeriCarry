@@ -1,0 +1,40 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 0,
+    "nodes": 1,
+    "relations": 0,
+    "sources": 1
+  },
+  "expect_errors": [],
+  "expected_candidates": [],
+  "expected_import_state": "staged",
+  "fixture": "permissions/open",
+  "inherited_restrictions": [],
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "valid",
+  "node_ids": [
+    "n_1c5344f123c2ade1f61f"
+  ],
+  "notes": "9 个权限键全部为 true；无 inherited_restrictions；用于验证闸门在授权充足时放行。",
+  "package_digest": "833d573588a4be19c388f7d19ec1d5ca0b238313359c4b57fc6504bc6b969d6e",
+  "package_id": "kp:833d573588a4be19c388f7d19ec1d5ca0b238313359c4b57fc6504bc6b969d6e",
+  "package_lineage_id": "kpl:edbb5296843cc016c2d7f9ef66ec2f2707c02ce926b94eb9087205f12777c406",
+  "package_name": "golden-permissions-open",
+  "package_version": "1.0.0",
+  "permissions": {
+    "cite": true,
+    "commercial_use": true,
+    "derive": true,
+    "discover": true,
+    "external_model_processing": true,
+    "model_training": true,
+    "read": true,
+    "redistribute": true,
+    "use": true
+  },
+  "relation_ids": [],
+  "spec_version": "vkpkg/0.1",
+  "stage": null,
+  "verdict": "accept"
+}

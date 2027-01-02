@@ -1,0 +1,50 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 1,
+    "nodes": 4,
+    "relations": 2,
+    "sources": 1
+  },
+  "expect_errors": [],
+  "expected_candidates": [],
+  "expected_import_state": "staged",
+  "fixture": "lineage/v1.1",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "valid",
+  "node_ids": [
+    "n_3315d8b6e54ec0f67659",
+    "n_5ede0ea38b04640634f7",
+    "n_a1c0cc975215062fda91",
+    "n_eb5a73a13384eef9fc7c"
+  ],
+  "node_revisions": {
+    "n_3315d8b6e54ec0f67659": 2,
+    "n_5ede0ea38b04640634f7": 1,
+    "n_a1c0cc975215062fda91": 1,
+    "n_eb5a73a13384eef9fc7c": 1
+  },
+  "notes": "同一谱系第二版：node a 修订（revision 1→2，content_sha256 变化）；b 未变；c 未出现在 nodes 而被列入 retracted_nodes(last_revision=1)；新增 d；supersedes_packages 指向 v1.0 的 package_id。",
+  "package_digest": "0fe143e69e54a357bd86e983dd8bd3280efebc9dfbdd5da1d3211f84f979fd99",
+  "package_id": "kp:0fe143e69e54a357bd86e983dd8bd3280efebc9dfbdd5da1d3211f84f979fd99",
+  "package_lineage_id": "kpl:db60425162745cd1131d724d9e456b99ba32ae8472eeaa1bdc08baaacbb23111",
+  "package_name": "golden-lineage",
+  "package_version": "1.1.0",
+  "relation_ids": [
+    "r_8b2bbe379c65251cb5ac28d6cf7c10240f7d8d66fe1074e8af46140b7350e6f6",
+    "r_9df532fe684e62742b818a68e26bce4cb4b0556a8fe83aeb4fd67bbf000f3a59"
+  ],
+  "retracted_nodes": [
+    {
+      "last_revision": 1,
+      "node_id": "n_c671a7701e786fec68da",
+      "reason": "被新节点 d 取代，发布者显式撤回"
+    }
+  ],
+  "spec_version": "vkpkg/0.1",
+  "stage": null,
+  "supersedes_packages": [
+    "kp:7e04928f3f1c3d331864c7a0aa9f71929dd40e7e1dd48417ba0582705f33eb8f"
+  ],
+  "verdict": "accept"
+}

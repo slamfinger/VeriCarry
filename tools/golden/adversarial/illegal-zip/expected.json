@@ -1,0 +1,12 @@
+{
+  "expect_errors": [
+    "KP-STRUCT-001"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/illegal-zip",
+  "kind": "adversarial",
+  "stage": "bootstrap",
+  "verdict": "reject",
+  "why": "package.vkpkg 不是 ZIP（纯文本字节）。"
+}

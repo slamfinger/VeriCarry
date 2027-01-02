@@ -1,0 +1,32 @@
+{
+  "attachment_scan": "unscanned_waived",
+  "attachments": [
+    "attachments/92d4ef0d3bd81e9fe82b0920b20e8b02e81b98e79377609929b388ee763e7db5/scan.pdf"
+  ],
+  "counts": {
+    "attachments": 1,
+    "evidence": 1,
+    "nodes": 1,
+    "relations": 0,
+    "sources": 1
+  },
+  "expect_errors": [],
+  "expected_candidates": [],
+  "expected_import_state": "staged",
+  "fixture": "attachments/unscanned-waived",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "valid",
+  "node_ids": [
+    "n_bd6e67105b4007e6c768"
+  ],
+  "notes": "不可提取二进制附件，attachment_scan=unscanned_waived（不是已扫描）；接收端必须显示为「未扫描·豁免」而非 scanned。",
+  "package_digest": "b9ab89a660af5167c649c4d4705891aebb1f5fc2bf4ddd64f0b035c34faf75b5",
+  "package_id": "kp:b9ab89a660af5167c649c4d4705891aebb1f5fc2bf4ddd64f0b035c34faf75b5",
+  "package_lineage_id": "kpl:43d17717e5aaa40a5eb0b3b90d12223180c7fb5d30eb1720deca3122ecdedec9",
+  "package_name": "golden-attachment-waived",
+  "package_version": "1.0.0",
+  "relation_ids": [],
+  "spec_version": "vkpkg/0.1",
+  "stage": null,
+  "verdict": "accept"
+}

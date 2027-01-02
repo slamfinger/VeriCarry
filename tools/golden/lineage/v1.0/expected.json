@@ -1,0 +1,33 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 1,
+    "nodes": 4,
+    "relations": 1,
+    "sources": 1
+  },
+  "expect_errors": [],
+  "expected_candidates": [],
+  "expected_import_state": "staged",
+  "fixture": "lineage/v1.0",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "valid",
+  "node_ids": [
+    "n_3315d8b6e54ec0f67659",
+    "n_5ede0ea38b04640634f7",
+    "n_c671a7701e786fec68da",
+    "n_eb5a73a13384eef9fc7c"
+  ],
+  "notes": "同一谱系的第一次发布：3 节点（topic/a/b/c），revision 全为 1；首次导入 lineage_continuity=unverified。",
+  "package_digest": "7e04928f3f1c3d331864c7a0aa9f71929dd40e7e1dd48417ba0582705f33eb8f",
+  "package_id": "kp:7e04928f3f1c3d331864c7a0aa9f71929dd40e7e1dd48417ba0582705f33eb8f",
+  "package_lineage_id": "kpl:db60425162745cd1131d724d9e456b99ba32ae8472eeaa1bdc08baaacbb23111",
+  "package_name": "golden-lineage",
+  "package_version": "1.0.0",
+  "relation_ids": [
+    "r_8b2bbe379c65251cb5ac28d6cf7c10240f7d8d66fe1074e8af46140b7350e6f6"
+  ],
+  "spec_version": "vkpkg/0.1",
+  "stage": null,
+  "verdict": "accept"
+}

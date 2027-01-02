@@ -74,6 +74,646 @@
       "release_branch_whole_tree_scan_required": true
     },
     {
+      "path": "tools/golden/adversarial/bad-enum/package.vkpkg",
+      "sha256": "839666f03a8a55aa3d2c82a970fabb9c7ba89c71a39b0c3d20e1647f7811624b",
+      "bytes": 5903,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/bad-lineage-id/package.vkpkg",
+      "sha256": "9bfa6d27b9056ca41f204a8577735836bf409d7fb772503a45feac0ba682f4df",
+      "bytes": 5925,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/bad-policy/package.vkpkg",
+      "sha256": "7512ecabec60d1f89b68499703ab5f233e800d4f6726bd3f3574640f401a1ed2",
+      "bytes": 5886,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/bad-signature/package.vkpkg",
+      "sha256": "38d2f2b0da44ca30f0e5bbf19162aa40dd2e5aeab080aa37ae6cbb5138c3df7e",
+      "bytes": 5921,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/crc-mismatch/package.vkpkg",
+      "sha256": "1dc439812248574bf527b0ce0379b0fdde79a2bd42fdd03f17bef2e85f49a1e1",
+      "bytes": 5917,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/dangling-evidence-ref/package.vkpkg",
+      "sha256": "b3be3e2e5cc726ecbc49ca6409b72be2308bb690d8d39b77952c3558b3ad00bc",
+      "bytes": 5957,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/derive-expand/package.vkpkg",
+      "sha256": "19e5c40804a9bdd1d7168bd6e332d1efc8c4486bcfd7ca46bcbcd6d4ffc2381f",
+      "bytes": 6066,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/duplicate-json-key/package.vkpkg",
+      "sha256": "f9fa13a34d9aeb9fa403ad6c0bdaaf3ee44fb09c919dc9b62004c18ee367722f",
+      "bytes": 5977,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/duplicate-node-id/package.vkpkg",
+      "sha256": "16596aa3f853c9eb4f18d37cfc1dd2fc8b5b7728c93a1f64ed213fba724f7f30",
+      "bytes": 6403,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/float-in-json/package.vkpkg",
+      "sha256": "13cb33234f17b4ad379a18d23e95a9f67f60515ce7db5bcfb46edaa66f6a48e5",
+      "bytes": 5923,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/forbidden-path/package.vkpkg",
+      "sha256": "0f5f610388d75a8788e7cd072886ec1e8b27bac6703df1095c258593cdabd2d0",
+      "bytes": 6148,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/hidden-relation-duplicate/package.vkpkg",
+      "sha256": "f529ef085ea97c973bcb57c1b15cb16dc2f6dd2e8063e103e30c49824a681968",
+      "bytes": 6505,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/key-id-mismatch/package.vkpkg",
+      "sha256": "12036ef5b759fc868aea29bf7b554b0183d46dbc873a2df8f64a0ab0213d7faf",
+      "bytes": 5929,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/missing-field/package.vkpkg",
+      "sha256": "de615f21c3555de3d96d75a3e3691268c906e81646723092bbcd92eeb240266f",
+      "bytes": 5908,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/path-traversal/package.vkpkg",
+      "sha256": "5dcd91f9834b8caf390a4b04d0f5894b319aeed6fe7a6776df0ea57b52ee4335",
+      "bytes": 6032,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/read-false/package.vkpkg",
+      "sha256": "c1556440902dc1110819f7b80ff8cc52096ae32b5610b2a67cbd91bbd02970e6",
+      "bytes": 5910,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/symmetric-duplicate/package.vkpkg",
+      "sha256": "2206e401bdcc8334a0848939cd58e296c662042d82ead02db49f18654afc182a",
+      "bytes": 6475,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/tampered-content/package.vkpkg",
+      "sha256": "b1c18d3860e5c76a0d9012fd551b54445c8ce6704142d5a388fb655acf4c8e4b",
+      "bytes": 5933,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/too-many-entries/package.vkpkg",
+      "sha256": "98a10cd82dbeea6966ee88b1d4912bfddd5891f33edc6c01d27f8d99a589215b",
+      "bytes": 2102159,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/unknown-field/package.vkpkg",
+      "sha256": "78d3940f996d5a8eac83e528058530e22e3a21e641fda747588189c2ebc01f76",
+      "bytes": 5942,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/unsupported-major/package.vkpkg",
+      "sha256": "76429f80506507b7b103b9bd21d39cdd1dbe6c4c49c7e0fa2d32c72fc02af154",
+      "bytes": 5937,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/adversarial/wrong-signed-digest/package.vkpkg",
+      "sha256": "ed97cdae770f7a456cebf71d5e269f3950701dbe1d3022b0e931ff944b483a63",
+      "bytes": 5945,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/attachments/text-attachment/package.vkpkg",
+      "sha256": "5960ad8d765ca91c237837750f81180bf2a24a4e4f24944efad252210a580151",
+      "bytes": 5372,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/attachments/unscanned-waived/package.vkpkg",
+      "sha256": "eeac5317e147c2ac85fb457381450d3af8f1f87047a5948c267768a2003b5b3f",
+      "bytes": 5464,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/lineage/v1.0/package.vkpkg",
+      "sha256": "9bd57478106df4c1d1088435c17466566427f07a1a16f2ce18d03d8421d2ce04",
+      "bytes": 6148,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/lineage/v1.1/package.vkpkg",
+      "sha256": "bec8cfbadef84f3641fdd4f7764870b58780c6756a992ada2e73dd2f3ca6baff",
+      "bytes": 6687,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/permissions/open/package.vkpkg",
+      "sha256": "cba5246fe166171b958162b7b967551fe803ef6bc708c1ba8b7bcec4f08c3e0e",
+      "bytes": 4467,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/permissions/restricted/package.vkpkg",
+      "sha256": "3494076d5cd68a2944e8c76a79e2682d0e6edb2e7badd57c18ea78b1f9930eb3",
+      "bytes": 5218,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/relations/package.vkpkg",
+      "sha256": "64ec73d4efc5fe7db45c9c3bbad9c0600647752e1f9b1213ffce2389312a518c",
+      "bytes": 12984,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/tombstone/retracted-known/package.vkpkg",
+      "sha256": "a11ce1560bd1b79c79e6936cc9efa809168f751ef4d5a5985bfad2dd5e341102",
+      "bytes": 4267,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/tombstone/retracted-unknown/package.vkpkg",
+      "sha256": "a773a429d440c278958908921467df0317c7c7a2721410e7ff819f8c022644f1",
+      "bytes": 4261,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
+      "path": "tools/golden/valid-minimal/package.vkpkg",
+      "sha256": "01a6504ce6e1ab2daa9ec32815cf59759b991f7f5c4659076d692c2062d1494f",
+      "bytes": 6270,
+      "reason": "non-UTF-8 source: redaction of it cannot be proven",
+      "file_type": "non-UTF-8 binary",
+      "repository_privacy_scan": {
+        "covered": true,
+        "uncertifiable": false,
+        "engine": "text/binary",
+        "hits": 0,
+        "coverage": "raw bytes plus the utf-8 round trip; `git grep -I` skips binary files, so for non-UTF-8 content this engine is the only one that reaches them"
+      },
+      "applies_to_future_releases": {
+        "applies": true,
+        "while": "the file remains non-UTF-8, which is when its redaction cannot be proven",
+        "recheck_when": "the hash recorded here changes: a regenerated file is re-derived, not inherited"
+      },
+      "release_branch_whole_tree_scan_required": true
+    },
+    {
       "path": "tools/open_source_audit.sh",
       "sha256": "a17ea73ced538a15f63dada5225e438b487971f8e9c81b00e91e13c441d5079d",
       "bytes": 1985,

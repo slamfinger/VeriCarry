@@ -26,7 +26,14 @@ jobs:
       - name: Open source audit
         run: tools/open_source_audit.sh
       - name: Validate the release tooling
-        run: python3 -m py_compile tools/png_text_chunks.py tools/release_sanitize.py tools/release_staging_audit.py tools/release_artifact_audit.py tools/release_chain.py tools/release_manifest.py tools/ruling_landings.py tools/test_release_sanitize.py tools/test_release_staging_audit.py tools/test_repository_png_controls.py tools/test_release_chain.py tools/test_release_manifest.py tools/test_ruling_landings.py
+        run: python3 -m py_compile tools/png_text_chunks.py tools/release_sanitize.py tools/release_staging_audit.py tools/release_artifact_audit.py tools/release_chain.py tools/release_manifest.py tools/ruling_landings.py tools/golden/build_fixtures.py tools/test_release_sanitize.py tools/test_release_staging_audit.py tools/test_repository_png_controls.py tools/test_release_chain.py tools/test_release_manifest.py tools/test_ruling_landings.py
+      - name: Golden fixtures rebuild byte-for-byte
+        # tools/golden/ is the Phase A corpus for the Knowledge Package wire format
+        # (KNOWLEDGE_PACKAGE_SPEC v0.3.2). --check rebuilds in memory and diffs, so a
+        # fixture edited by hand without regenerating fails here.
+        run: |
+          python3 -c "import cryptography" 2>/dev/null || python3 -m pip install --quiet --break-system-packages cryptography
+          python3 tools/golden/build_fixtures.py --check
       - name: Show what the tracked tree would add to the manifest
         # Not the verdict -- `check` below is. This prints the exact entry a contributor
         # is missing instead of leaving them with "in neither document", and the empty

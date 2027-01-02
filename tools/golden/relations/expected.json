@@ -1,0 +1,73 @@
+{
+  "boundary_counts": {
+    "external_package": 1,
+    "in_package": 11,
+    "undisclosed_private": 1,
+    "unverifiable": 1
+  },
+  "counts": {
+    "attachments": 0,
+    "evidence": 1,
+    "nodes": 11,
+    "relations": 14,
+    "sources": 1
+  },
+  "expect_errors": [],
+  "expected_candidates": [],
+  "expected_import_state": "staged",
+  "fixture": "relations",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "valid",
+  "node_ids": [
+    "n_08c9e74df7a10350b19c",
+    "n_0ecf9916eab2cc6dad81",
+    "n_51e6f7f80d8275355154",
+    "n_9118086a38e8bc2108c8",
+    "n_921772d4d744e284f876",
+    "n_abd2b6fab0506258d951",
+    "n_ca4d9c7c567e14bd6ad0",
+    "n_e4358ab6a7d14ee3854d",
+    "n_ed5bd1a3a00418034bae",
+    "n_f78a7a2739e6b07b9369",
+    "n_fc8e4e572605b1d644cb"
+  ],
+  "notes": "11 种关系各一条 in_package；另含 undisclosed_private / unverifiable / external_package 各一条；withheld=true。",
+  "package_digest": "8c1a7cebb6d4e7a894f1d2f5f5c4d64869bf71e9dd81b232d2adacbb48bc0205",
+  "package_id": "kp:8c1a7cebb6d4e7a894f1d2f5f5c4d64869bf71e9dd81b232d2adacbb48bc0205",
+  "package_lineage_id": "kpl:46d3d87e93ef124c4db00302472b7bb07c8c19bef608406720f46eb1d95745e7",
+  "package_name": "golden-relations",
+  "package_version": "1.0.0",
+  "relation_ids": [
+    "r_0b1092af512d8c8ae2f28322b0563741414f0c8cd902446d9d9ca4fbcaccef30",
+    "r_355588005e54a2f19635c1db0286d809ae242f96cebfc7a2972d3155dc2a28ea",
+    "r_6a902212a609567ee8fff3275c758e3c12ac05aed2328538af83a95413904ddc",
+    "r_7f7000eec8d06f3e83c040debf0a4cc3d549b2c20af0ab789ec9bc62fa6697cc",
+    "r_82806ae339e9f0fabb984e081d24804ec86dd31a36ddf1901d9fa0f3a6f77155",
+    "r_87e6d032d67417dcda9f592d0634dd366b485ed71b0c61529326fbed4d0d9279",
+    "r_8b4271042c7e7bdb8c6a690668dfb6d1eb8bee62d8b12b02305eb760fe533db6",
+    "r_91a7ef0be59bb03648a21f7bc912fffa0060068357b0d3db7243ad37a4b80393",
+    "r_93b1a70e9fb331927d55d70815879461aaa8ed861f7e21626632efbdf529d796",
+    "r_a17cb89b72e9cbf381da8c8c7e7113ceba4b9b356d8a7a310d5a73b4ddac1464",
+    "r_add75b0a515199163a1f3915f12bc72dca6fa0bd20db858dc99f66cb846674de",
+    "r_d8d2a6e9d18bcd73e47847b60f084298de201b7d67043b45f97d807c49708903",
+    "r_f02e3717cd82ac3027b9c395f4f007ba4eb15664063e6d1f5f3f34a07a5002f5",
+    "r_f28d8038d4547100e0a5f6eed9727159a75b0a9156cd35c05017db82c4ce2461"
+  ],
+  "relation_kinds": [
+    "applies_under",
+    "conflicts_with",
+    "depends_on",
+    "derived_from",
+    "exception_to",
+    "part_of",
+    "qualifies",
+    "same_topic",
+    "supersedes",
+    "supplements",
+    "supports"
+  ],
+  "spec_version": "vkpkg/0.1",
+  "stage": null,
+  "verdict": "accept",
+  "withheld": true
+}

@@ -1,0 +1,38 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 1,
+    "nodes": 3,
+    "relations": 3,
+    "sources": 1
+  },
+  "expect_errors": [
+    "KP-REL-004",
+    "KP-SCHEMA-004"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/hidden-relation-duplicate",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "adversarial",
+  "node_ids": [
+    "n_e597f7a36b4dcbf5e0f5",
+    "n_f4f69346c0baddddf99c",
+    "n_f667881bfa46d9f96055"
+  ],
+  "notes": "去重键重复与 relation 主键重复同时成立，命中任一码即通过。",
+  "package_digest": "7aca7a3df991bcb65a662f78737fa13d1eb9c416a198a069d2bebb54e087de5c",
+  "package_id": "kp:7aca7a3df991bcb65a662f78737fa13d1eb9c416a198a069d2bebb54e087de5c",
+  "package_lineage_id": "kpl:d61517dbeb419b6dff2683aefebdaf45db09e4a2534c37f834964a7020fc07e8",
+  "package_name": "golden-adversarial",
+  "package_version": "1.0.0",
+  "relation_ids": [
+    "r_10e09acdd344a8a8f74e50537c8e7acf41b73811cc0c3e2070655a71d623e9a1",
+    "r_10e09acdd344a8a8f74e50537c8e7acf41b73811cc0c3e2070655a71d623e9a1",
+    "r_f3579b64539ecf1d4aa8c134866573dc92bcdc99320635ee93612c87ceef6481"
+  ],
+  "spec_version": "vkpkg/0.1",
+  "stage": "schema",
+  "verdict": "reject",
+  "why": "同一 (from, kind, 缺失 role) 的 undisclosed_private 关系重复两条（relation_id 也随之重复）。"
+}

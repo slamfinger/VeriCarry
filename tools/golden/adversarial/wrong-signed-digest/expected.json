@@ -1,0 +1,34 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 1,
+    "nodes": 3,
+    "relations": 1,
+    "sources": 1
+  },
+  "expect_errors": [
+    "KP-INTEGRITY-002"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/wrong-signed-digest",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "adversarial",
+  "node_ids": [
+    "n_e597f7a36b4dcbf5e0f5",
+    "n_f4f69346c0baddddf99c",
+    "n_f667881bfa46d9f96055"
+  ],
+  "package_digest": "c417af59fecee2d8566a88b2631ac4e85393c388641a800d50bb05e268c2c413",
+  "package_id": "kp:c417af59fecee2d8566a88b2631ac4e85393c388641a800d50bb05e268c2c413",
+  "package_lineage_id": "kpl:d61517dbeb419b6dff2683aefebdaf45db09e4a2534c37f834964a7020fc07e8",
+  "package_name": "golden-adversarial",
+  "package_version": "1.0.0",
+  "relation_ids": [
+    "r_f3579b64539ecf1d4aa8c134866573dc92bcdc99320635ee93612c87ceef6481"
+  ],
+  "spec_version": "vkpkg/0.1",
+  "stage": "integrity-signature",
+  "verdict": "reject",
+  "why": "signature.json.signed_digest 被改成另一个 sha256；重算的 package_digest 与 signed_digest 不符。"
+}

@@ -1,0 +1,32 @@
+{
+  "attachment_scan": "scanned",
+  "attachments": [
+    "attachments/29dc35505e1d89a363c604c2c68bd64bf598a8e4cd20040ff6adc813e1742d67/checklist.md"
+  ],
+  "counts": {
+    "attachments": 1,
+    "evidence": 1,
+    "nodes": 1,
+    "relations": 0,
+    "sources": 1
+  },
+  "expect_errors": [],
+  "expected_candidates": [],
+  "expected_import_state": "staged",
+  "fixture": "attachments/text-attachment",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "valid",
+  "node_ids": [
+    "n_4a256fd5f640640dacda"
+  ],
+  "notes": "可提取文本附件，attachment_scan=scanned；attachments/<sha>/<slug> 的 sha 与内容一致。",
+  "package_digest": "4d499011da92a1a2af7d54df53c173d553ec07fc444f1d01b0df8a879c816488",
+  "package_id": "kp:4d499011da92a1a2af7d54df53c173d553ec07fc444f1d01b0df8a879c816488",
+  "package_lineage_id": "kpl:51a7d4da46a5d6893758693a96bc7c82cb06be4849d233ff3c9902bdc958581f",
+  "package_name": "golden-attachment-text",
+  "package_version": "1.0.0",
+  "relation_ids": [],
+  "spec_version": "vkpkg/0.1",
+  "stage": null,
+  "verdict": "accept"
+}

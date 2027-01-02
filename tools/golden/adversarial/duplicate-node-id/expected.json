@@ -1,0 +1,35 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 1,
+    "nodes": 4,
+    "relations": 1,
+    "sources": 1
+  },
+  "expect_errors": [
+    "KP-SCHEMA-004"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/duplicate-node-id",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "adversarial",
+  "node_ids": [
+    "n_e597f7a36b4dcbf5e0f5",
+    "n_f4f69346c0baddddf99c",
+    "n_f4f69346c0baddddf99c",
+    "n_f667881bfa46d9f96055"
+  ],
+  "package_digest": "fdce81961ddde3aa01258c25aaada6ef8c22e51ac69673b689aa178883426df8",
+  "package_id": "kp:fdce81961ddde3aa01258c25aaada6ef8c22e51ac69673b689aa178883426df8",
+  "package_lineage_id": "kpl:d61517dbeb419b6dff2683aefebdaf45db09e4a2534c37f834964a7020fc07e8",
+  "package_name": "golden-adversarial",
+  "package_version": "1.0.0",
+  "relation_ids": [
+    "r_f3579b64539ecf1d4aa8c134866573dc92bcdc99320635ee93612c87ceef6481"
+  ],
+  "spec_version": "vkpkg/0.1",
+  "stage": "schema",
+  "verdict": "reject",
+  "why": "同一个 node_id 在 nodes.ndjson 出现两行（内容与 content_sha256 各自自洽）。"
+}

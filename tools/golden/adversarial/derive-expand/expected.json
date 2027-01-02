@@ -1,0 +1,36 @@
+{
+  "counts": {
+    "attachments": 0,
+    "evidence": 1,
+    "nodes": 3,
+    "relations": 1,
+    "sources": 1
+  },
+  "expect_errors": [
+    "KP-DERIVE-EXPAND",
+    "KP-POLICY-002"
+  ],
+  "expected_candidates": [],
+  "expected_import_state": "rejected",
+  "fixture": "adversarial/derive-expand",
+  "key_id": "sha256:J3GVKQVXwxsMDyJHGDHIacmmeRlHNMU0yEVuYT4L7Y0",
+  "kind": "adversarial",
+  "node_ids": [
+    "n_e597f7a36b4dcbf5e0f5",
+    "n_f4f69346c0baddddf99c",
+    "n_f667881bfa46d9f96055"
+  ],
+  "notes": "同一约束的两个既有写法（KP-POLICY-002 即 KP-DERIVE-EXPAND），命中任一码即通过。",
+  "package_digest": "da4ac89a1643beda9d033883994cc0c886ccac8f9a415d649d9e7b45b14989ef",
+  "package_id": "kp:da4ac89a1643beda9d033883994cc0c886ccac8f9a415d649d9e7b45b14989ef",
+  "package_lineage_id": "kpl:d61517dbeb419b6dff2683aefebdaf45db09e4a2534c37f834964a7020fc07e8",
+  "package_name": "golden-adversarial",
+  "package_version": "1.0.0",
+  "relation_ids": [
+    "r_f3579b64539ecf1d4aa8c134866573dc92bcdc99320635ee93612c87ceef6481"
+  ],
+  "spec_version": "vkpkg/0.1",
+  "stage": "schema",
+  "verdict": "reject",
+  "why": "permissions.derive=true 同时 inherited_restrictions 声明 restriction=derive, value=false → 权限收窄被放大。"
+}
