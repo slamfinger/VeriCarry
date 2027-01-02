@@ -1,0 +1,8 @@
+{
+ "exe_sha256": "e0005f9a32c5c21aca8d35f7606966696a222b3a8d66c007c52a7d53fdef0ac7",
+ "vericarry_pid": "97561",
+ "llama_server_pid": "97571",
+ "llama_server_cmd": "<HOME>/.vericarry/bin/llama-server --model <HOME>/.cache/huggingface/hub/models--LiquidAI--LFM2.5-24B-A2B-GGUF/snapshots/0912d33141f77e10705345a6732bfd83f0252fdc/LFM2.5-24B-A2B-Q6_K.gguf --port 61896 --host 127.0.0.1 --alias LiquidAI/LFM2.5-24B-A2B-GGUF --parallel 1 --cache-prompt --slots --cache-type-k q4_0 --cache-type-v q4_0 -ngl 99 -b 1024 -ub 512 --ctx-size 131072 --flash-attn on --temp 1.0 --top-p 0.9 --top-k 20 --min-p 0.05 --repeat-penalty 1.05 --presence-penalty 0.0",
+ "serves": "LiquidAI/LFM2.5-24B-A2B-GGUF",
+ "engine": "llama"
+}

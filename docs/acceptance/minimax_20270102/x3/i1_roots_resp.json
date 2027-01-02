@@ -1,0 +1,16 @@
+{
+ "root_id": "work-000000006bd2f551",
+ "path": "/tmp/vcmm-src-20270102",
+ "registered": true,
+ "content_settle": {
+  "invalidated_settlements": 0,
+  "deduplicated": 0,
+  "settled": 1,
+  "changed": 0,
+  "skipped": 0,
+  "reused": 0,
+  "objects_created": 1,
+  "scanned": 1,
+  "removed": 0
+ }
+}

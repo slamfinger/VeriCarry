@@ -1,0 +1,13 @@
+PASS  D0 /v1/models local loaded, engine=llama, serves the GGUF model :: http=200 state=loaded engine=llama serves=LiquidAI/LFM2.5-24B-A2B-GGUF
+PASS  D0 one VeriCarry pid and one llama-server with --cache-prompt :: pids=['97878'] servers=[('97888', '<HOME>/.vericarry/bin/llama-server --model <HOME>/.cache/hugging')]
+PASS  dc1-D1 real generation (vcmm-dc1) :: http=200 usage={'prompt': 3152, 'cached': 2636, 'comp': 1066} answer='VCD-B4B7'
+PASS  dc1-D2 digest transition (cached=0, folded>0, tool_call) :: http=200 tool_call=Y4V9VECfI2DvTcvwO9MncSBjfHBOzGy8 usage={'prompt': 3135, 'cached': 0, 'comp': 128} folded=[1, 1]
+PASS  dc1-D3a immediate TCP close (0.25 s) leaves VeriCarry alive :: abort={'mode': 'immediate', 'got': 'none (closed before reading)'} alive=['97878'] llama_events_before_retry=0
+PASS  dc1-D4a retry after disconnect keeps prefix (vcmm-dc1) :: http=200 dt=39.2s usage={'prompt': 3141, 'cached': 3137, 'comp': 1719} render={'prev': 5, 'cur': 5, 'lcp': 5, 'action': 'append'} tool_call=True content_len=0
+PASS  dc2-D1 real generation (vcmm-dc2) :: http=200 usage={'prompt': 3151, 'cached': 2636, 'comp': 3208} answer='VCD-F84B'
+PASS  dc2-D2 digest transition (cached=0, folded>0, tool_call) :: http=200 tool_call=3kxRXnpUfCHyMzEvDWVgr3b8P0Ldnzwc usage={'prompt': 3132, 'cached': 0, 'comp': 114} folded=[1, 1]
+PASS  dc2-D3b close after first SSE data chunk leaves VeriCarry alive :: abort={'mode': 'sse', 'got': 'HTTP/1.1 200 OK\r\nCache-Control: no-cache, no-store, must-revalidate\r\nConnection:'} alive=['97878']
+PASS  dc2-D4b retry after disconnect keeps prefix (vcmm-dc2) :: http=200 dt=12.9s usage={'prompt': 3138, 'cached': 3134, 'comp': 510} render={'prev': 5, 'cur': 5, 'lcp': 5, 'action': 'append'} tool_call=False content_len=8
+PASS  N1 fresh session same array: cached_tokens == 0 (no ledger -> no digest, no prefix) :: http=200 usage={'prompt': 3112, 'cached': 0, 'comp': 1671} render={'prev': 0, 'cur': 5, 'lcp': 0, 'action': 'first'}
+
+11 of 11 checks passed

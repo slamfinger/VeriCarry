@@ -1,0 +1,35 @@
+{
+ "vericarry": {
+  "source_state_id": "chat-222bb6b4-2208-4b61-93e9-1b741c71c41b",
+  "risk_notices": [
+   {
+    "settlement_id": "0CFEF287-93D0-45AF-8C39-B953275B896A",
+    "code": "invalidated",
+    "detail": "source-item-revision:da53b41f-fd99-4e6f-83b1-8bfdce6bb093"
+   },
+   {
+    "code": "upstream_invalidated",
+    "settlement_id": "is-retrieval:0cfe8e6029f9bf426abafcbd87dd0460df6eb99885bdc6282dc45bfe729454e2",
+    "detail": "source-item-revision:da53b41f-fd99-4e6f-83b1-8bfdce6bb093"
+   }
+  ],
+  "answer_reuse": true,
+  "settlement_id": "0CFEF287-93D0-45AF-8C39-B953275B896A",
+  "demand_id": "0cfe8e6029f9bf426abafcbd87dd0460df6eb99885bdc6282dc45bfe729454e2",
+  "model_calls": 0
+ },
+ "model": "LiquidAI/LFM2.5-24B-A2B-GGUF",
+ "object": "chat.completion",
+ "id": "chatcmpl-3436a2ee-f5a5-45e8-bcd3-77abc282b8e4",
+ "choices": [
+  {
+   "message": {
+    "content": "VCMM-B8F2",
+    "role": "assistant"
+   },
+   "finish_reason": "stop",
+   "index": 0
+  }
+ ],
+ "created": 1798890143
+}

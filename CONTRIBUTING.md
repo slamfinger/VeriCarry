@@ -53,6 +53,8 @@ cited as evidence that tests leave user state untouched.
 Do not commit local model paths, Hugging Face caches, device serials, signing
 team IDs, DMG files, build products, or model weights.
 
-GitHub Actions runs the open-source audit on every PR. The macOS targeted-test
-job uses `macos-26`; while the hosted SDK matrix is being validated, that job
-is allowed to fail without marking the workflow red.
+GitHub Actions runs the open-source audit on every PR. Every job in
+`.github/workflows/ci.yml` is blocking (no `continue-on-error`); the macOS jobs
+run on the hosted `xcode-27` runner. A macOS job queued without a runner for
+15 minutes can be marked `cancelled` by GitHub; rerun the failed jobs until a
+runner is assigned rather than treating the run as a test failure.

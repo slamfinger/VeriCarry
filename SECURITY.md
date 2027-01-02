@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes target the current main branch and any explicitly published release that is still supported. As of 2026-12-14, the latest published release is VeriCarry v2.2.8 (33), published 2026-12-13. Check the root [README.md](README.md) and [RELEASE.md](RELEASE.md) for current distribution and support status.
+Security fixes target the current main branch and any explicitly published release that is still supported. This file does not pin a build number: the current published release and its artifact hashes are recorded in [RELEASE.md](RELEASE.md), and [README.md](README.md) carries the distribution and support status.
 
 ## Reporting a vulnerability
 

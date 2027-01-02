@@ -1,0 +1,33 @@
+{
+ "candidates_examined": 0,
+ "reused": false,
+ "empty_reason": "",
+ "echo_excluded": 0,
+ "status": "settled",
+ "hits": [
+  {
+   "path": "plan.md",
+   "root_id": "work-000000006bd2f551",
+   "text": "预算上限编号 = VCMM-B8F2",
+   "line": 2
+  }
+ ],
+ "index": "fts5-trigram",
+ "items": [
+  {
+   "text": "预算上限编号 = VCMM-B8F2",
+   "source_sha256": "bcdff02216c46aacc4418064375e375c5dba6710c6463392775c3f73c1514f4a",
+   "kind": "file",
+   "locator": "file:work-000000006bd2f551/plan.md",
+   "item_id": "file:work-000000006bd2f551/plan.md",
+   "line": 2
+  }
+ ],
+ "retrieval_settlement_id": "is-retrieval:871404dd335d900820e828c0249b39816b5a88e38edfcc87dc632644557c6eac",
+ "unavailable_sources": [],
+ "changed_sources": [],
+ "result_sha256": "5e366fb7c13cdd317225c29156af2a34a15cdbbfb7f9bc2f385856793e9d79ba",
+ "demand_id": "871404dd335d900820e828c0249b39816b5a88e38edfcc87dc632644557c6eac",
+ "stale_items": [],
+ "unindexed_terms": []
+}

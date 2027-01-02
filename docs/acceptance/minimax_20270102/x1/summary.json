@@ -1,0 +1,142 @@
+{
+ "session": "vcmm-x1",
+ "carrier": "llama.cpp/gguf",
+ "model": "LiquidAI/LFM2.5-24B-A2B-GGUF",
+ "time": "2027-01-02 19:33:45",
+ "identity": {
+  "exe_sha256": "e0005f9a32c5c21aca8d35f7606966696a222b3a8d66c007c52a7d53fdef0ac7",
+  "vericarry_pid": "78371",
+  "llama_server_pid": "97233",
+  "llama_server_cmd": "<HOME>/.vericarry/bin/llama-server --model <HOME>/.cache/huggingface/hub/models--LiquidAI--LFM2.5-24B-A2B-GGUF/snapshots/0912d33141f77e10705345a6732bfd83f0252fdc/LFM2.5-24B-A2B-Q6_K.gguf --port 61525 --host 127.0.0.1 --alias LiquidAI/LFM2.5-24B-A2B-GGUF --parallel 1 --cache-prompt --slots --cache-type-k q4_0 --cache-type-v q4_0 -ngl 99 -b 1024 -ub 512 --ctx-size 131072 --flash-attn on --temp 1.0 --top-p 0.9 --top-k 20 --min-p 0.05 --repeat-penalty 1.05 --presence-penalty 0.0",
+  "serves": "LiquidAI/LFM2.5-24B-A2B-GGUF",
+  "engine": "llama"
+ },
+ "restart": {
+  "pid_before": "78371",
+  "pid_after": "97561",
+  "kill_rc": 0,
+  "seconds_kill_to_listener": 1.3,
+  "exe_sha_before": "e0005f9a32c5c21aca8d35f7606966696a222b3a8d66c007c52a7d53fdef0ac7",
+  "exe_sha_after": "e0005f9a32c5c21aca8d35f7606966696a222b3a8d66c007c52a7d53fdef0ac7",
+  "state_before_load": "on_disk",
+  "llama_server_pid_before": "97233",
+  "llama_server_pid_after": "97571"
+ },
+ "checks": [
+  {
+   "label": "G0 /v1/models 200, local loaded, engine=llama, serves=GGUF model",
+   "ok": true,
+   "detail": "http=200 state=loaded engine=llama serves=LiquidAI/LFM2.5-24B-A2B-GGUF"
+  },
+  {
+   "label": "G0 one llama-server child with --cache-prompt serving the GGUF",
+   "ok": true,
+   "detail": "servers=[('97233', '<HOME>/.vericarry/bin/llama-server --model <HOME>/.cache/huggingface/hub/models--LiquidAI--LFM2.5-24B-A2')]"
+  },
+  {
+   "label": "G1 real generation (no answer_reuse, prompt>0, completion>0, llama.cpp activity)",
+   "ok": true,
+   "detail": "http=200 usage={'prompt': 3152, 'cached': 0, 'comp': 582} answer='VCG-F6D8' llama_activity=3 render=None"
+  },
+  {
+   "label": "G2 digest transition = first inconsistency (cached=0, digest span folded, tool_call)",
+   "ok": true,
+   "detail": "http=200 tool_call=WQaY41GTZntPsXMSw8BNEM7N2rJQtR6s usage={'prompt': 3135, 'cached': 0, 'comp': 125} digest_spans=[1, 1]"
+  },
+  {
+   "label": "G3 tool-leg continuation reuses prefix (cached_tokens>0, append)",
+   "ok": true,
+   "detail": "http=200 usage={'prompt': 3170, 'cached': 2619, 'comp': 774} render={'prev': 3, 'cur': 5, 'lcp': 3, 'action': 'append'}"
+  },
+  {
+   "label": "G3.2 repeated tool-leg continuation reuses prefix",
+   "ok": true,
+   "detail": "http=200 usage={'prompt': 3228, 'cached': 3166, 'comp': 1717} render={'prev': 5, 'cur': 7, 'lcp': 5, 'action': 'append'}"
+  },
+  {
+   "label": "G3.3 repeated tool-leg continuation reuses prefix",
+   "ok": true,
+   "detail": "http=200 usage={'prompt': 3258, 'cached': 3224, 'comp': 3651} render={'prev': 7, 'cur': 9, 'lcp': 7, 'action': 'append'}"
+  },
+  {
+   "label": "G3a exactly one VeriCarry pid before SIGKILL",
+   "ok": true,
+   "detail": "pids=['78371']"
+  },
+  {
+   "label": "G3a kill -9 accepted (rc=0)",
+   "ok": true,
+   "detail": "pid=78371 rc=0 err=''"
+  },
+  {
+   "label": "G3a old pid gone after SIGKILL",
+   "ok": true,
+   "detail": "old_pid=78371 alive=False"
+  },
+  {
+   "label": "G3a listener closed after SIGKILL (GET /v1/models not 200)",
+   "ok": true,
+   "detail": "http=0"
+  },
+  {
+   "label": "G3b app restarted and listener back",
+   "ok": true,
+   "detail": "http=200 after_s=1.3"
+  },
+  {
+   "label": "G3b new process: exactly one pid and pid != old pid",
+   "ok": true,
+   "detail": "before=78371 after=['97561']"
+  },
+  {
+   "label": "G3b restarted process runs the same executable (sha256 equal)",
+   "ok": true,
+   "detail": "before=e0005f9a32c5c21a after=e0005f9a32c5c21a exe=/Applications/VeriCarry.app/Contents/MacOS/VeriCarry"
+  },
+  {
+   "label": "G3b fresh process starts cold: local.state != loaded before models/load",
+   "ok": true,
+   "detail": "state='on_disk'"
+  },
+  {
+   "label": "G3c local GGUF model loaded after restart",
+   "ok": true,
+   "detail": "state=loaded"
+  },
+  {
+   "label": "G3c engine restarted: one llama-server, new pid != old llama-server pid",
+   "ok": true,
+   "detail": "before=97233 after=['97571']"
+  },
+  {
+   "label": "G4 after SIGKILL: answer_reuse=true, model_calls=0, same answer, no llama.cpp activity",
+   "ok": true,
+   "detail": "answer_reuse=True model_calls=0 settlement=33257934-C6E4-4023-9D22-50D99F5E1C1F same_answer=True llama_activity=0 usage=None"
+  },
+  {
+   "label": "G5 negative control: no answer_reuse, real generation (cached=0, llama activity)",
+   "ok": true,
+   "detail": "http=200 answer='' usage={'prompt': 3151, 'cached': 0, 'comp': 4096} llama_activity=27"
+  },
+  {
+   "label": "G6 post-restart digest transition (cached=0, digest span folded, tool_call)",
+   "ok": false,
+   "detail": "http=200 tool_call=ZEcPZwdXn6NKaRV3qGJK8OqQvA3Uuir0 usage={'prompt': 3099, 'cached': 0, 'comp': 245} digest_spans=[]"
+  },
+  {
+   "label": "G7 post-restart tool-leg continuation reuses prefix (cached>0, append)",
+   "ok": false,
+   "detail": "http=200 usage={'prompt': 3133, 'cached': 2583, 'comp': 657} render={'prev': 0, 'cur': 5, 'lcp': 0, 'action': 'first'}"
+  },
+  {
+   "label": "G7.2 repeated tool-leg continuation reuses prefix",
+   "ok": true,
+   "detail": "http=200 usage={'prompt': 3190, 'cached': 3129, 'comp': 3147} render={'prev': 5, 'cur': 7, 'lcp': 5, 'action': 'append'}"
+  },
+  {
+   "label": "G7.3 repeated tool-leg continuation reuses prefix",
+   "ok": true,
+   "detail": "http=200 usage={'prompt': 3220, 'cached': 3186, 'comp': 297} render={'prev': 7, 'cur': 9, 'lcp': 7, 'action': 'append'}"
+  }
+ ]
+}
